@@ -8,10 +8,18 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-change-in-production")
-DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
-ALLOWED_HOSTS = [h.strip() for h in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
-_render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+
+def _clean_env(name: str, default: str = "") -> str:
+    val = os.getenv(name, default).strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+        val = val[1:-1].strip()
+    return val
+
+
+SECRET_KEY = _clean_env("DJANGO_SECRET_KEY", "dev-insecure-change-in-production")
+DEBUG = _clean_env("DJANGO_DEBUG", "False").lower() == "true"
+ALLOWED_HOSTS = [h.strip() for h in _clean_env("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+_render_host = _clean_env("RENDER_EXTERNAL_HOSTNAME", "")
 if _render_host and _render_host not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(_render_host)
 
@@ -70,8 +78,8 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # Database: Lakebase Postgres on Neon (pooled -pooler at runtime; direct non-pooler for migrations)
-DATABASE_URL = os.getenv("DATABASE_URL", "")
-DIRECT_DATABASE_URL = os.getenv("DIRECT_DATABASE_URL", "")
+DATABASE_URL = _clean_env("DATABASE_URL", "")
+DIRECT_DATABASE_URL = _clean_env("DIRECT_DATABASE_URL", "")
 _cmd = sys.argv[1] if len(sys.argv) > 1 else ""
 _is_test_cmd = _cmd == "test" and os.getenv("USE_LIVE_TEST_DB", "").lower() != "true"
 _is_migration_cmd = _cmd in {"migrate", "makemigrations", "showmigrations", "dbshell"}
@@ -112,26 +120,26 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # CORS & CSRF
 CORS_ALLOWED_ORIGINS = [
-    o.strip()
-    for o in os.getenv(
+    o.strip().strip('"').strip("'")
+    for o in _clean_env(
         "CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
     ).split(",")
     if o.strip()
 ]
 _cors_regexes = [
     r.strip()
-    for r in os.getenv("CORS_ALLOWED_ORIGIN_REGEXES", "").split(",")
+    for r in _clean_env("CORS_ALLOWED_ORIGIN_REGEXES", "").split(",")
     if r.strip()
 ]
 if _cors_regexes:
     CORS_ALLOWED_ORIGIN_REGEXES = _cors_regexes
 
 CSRF_TRUSTED_ORIGINS = [
-    o.strip()
-    for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
+    o.strip().strip('"').strip("'")
+    for o in _clean_env("CSRF_TRUSTED_ORIGINS", "").split(",")
     if o.strip()
 ]
-for _origin in [*CORS_ALLOWED_ORIGINS, os.getenv("RENDER_EXTERNAL_URL", "").strip()]:
+for _origin in [*CORS_ALLOWED_ORIGINS, _clean_env("RENDER_EXTERNAL_URL", "")]:
     if _origin and _origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(_origin)
 
@@ -177,8 +185,8 @@ SPECTACULAR_SETTINGS = {
 }
 
 # Neon Auth (Managed Better Auth)
-NEON_AUTH_BASE_URL = os.getenv("NEON_AUTH_BASE_URL", "")
-NEON_AUTH_JWKS_URL = os.getenv(
+NEON_AUTH_BASE_URL = _clean_env("NEON_AUTH_BASE_URL", "")
+NEON_AUTH_JWKS_URL = _clean_env(
     "NEON_AUTH_JWKS_URL",
     f"{NEON_AUTH_BASE_URL.rstrip('/')}/.well-known/jwks.json" if NEON_AUTH_BASE_URL else "",
 )
@@ -188,7 +196,7 @@ _neon_auth_origin = (
     if _neon_auth_parts and _neon_auth_parts.scheme and _neon_auth_parts.netloc
     else ""
 )
-_env_issuer = os.getenv("NEON_AUTH_ISSUER", "").strip()
+_env_issuer = _clean_env("NEON_AUTH_ISSUER", "")
 NEON_AUTH_ISSUER = (
     [_env_issuer]
     if _env_issuer
@@ -196,12 +204,12 @@ NEON_AUTH_ISSUER = (
 )
 
 # Neon Object Storage (S3-compatible, path-style)
-AWS_ENDPOINT_URL_S3 = os.getenv("AWS_ENDPOINT_URL_S3", "")
-AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
-AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
-AWS_REGION = os.getenv("AWS_REGION", "us-east-2")
-NEON_PRIVATE_BUCKET = os.getenv("NEON_PRIVATE_BUCKET", "explorefunaab")
-NEON_PUBLIC_BUCKET = os.getenv("NEON_PUBLIC_BUCKET", "funaab-public")
+AWS_ENDPOINT_URL_S3 = _clean_env("AWS_ENDPOINT_URL_S3", "")
+AWS_ACCESS_KEY_ID = _clean_env("AWS_ACCESS_KEY_ID", "")
+AWS_SECRET_ACCESS_KEY = _clean_env("AWS_SECRET_ACCESS_KEY", "")
+AWS_REGION = _clean_env("AWS_REGION", "us-east-2")
+NEON_PRIVATE_BUCKET = _clean_env("NEON_PRIVATE_BUCKET", "explorefunaab")
+NEON_PUBLIC_BUCKET = _clean_env("NEON_PUBLIC_BUCKET", "funaab-public")
 
 # Feature switches (mirrored via /api/v1/features/)
 FEATURES = {

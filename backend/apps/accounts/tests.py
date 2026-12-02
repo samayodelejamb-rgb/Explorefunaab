@@ -335,3 +335,14 @@ class ExploreFunaabBackendTests(TestCase):
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.data["description"], "Hot jollof & small chops")
         self.assertEqual([p["name"] for p in detail.data["products"]], ["Jollof Rice Bowl"])
+
+    def test_jwks_client_error_returns_401_json_not_500(self):
+        with override_settings(NEON_AUTH_JWKS_URL="https://example.invalid/.well-known/jwks.json"):
+            with patch("apps.accounts.authentication.get_jwks_client") as mock_get_client:
+                mock_get_client.return_value.get_signing_key_from_jwt.side_effect = jwt.PyJWKClientConnectionError(
+                    "Fail to fetch data from the url"
+                )
+                res = self.client.get("/api/v1/me/", HTTP_AUTHORIZATION="Bearer dummy.jwt.token")
+        self.assertEqual(res.status_code, 401)
+        self.assertFalse(res.data["success"])
+        self.assertIn("Authentication verification error", res.data["error"]["message"])

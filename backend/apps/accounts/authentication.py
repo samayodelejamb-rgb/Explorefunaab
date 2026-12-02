@@ -1,10 +1,13 @@
 from functools import lru_cache
+import logging
 import jwt
 from jwt import PyJWKClient
 from django.conf import settings
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from apps.accounts.models import UserProfile
+
+logger = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=4)
@@ -50,6 +53,9 @@ class NeonJWTAuthentication(BaseAuthentication):
             raise AuthenticationFailed("Session token expired. Refresh and retry.")
         except jwt.InvalidTokenError as exc:
             raise AuthenticationFailed(f"Invalid authentication token: {exc}")
+        except (jwt.PyJWTError, ValueError, OSError) as exc:
+            logger.warning("Neon JWT verification error: %s", exc)
+            raise AuthenticationFailed(f"Authentication verification error: {exc}")
 
         auth_user_id = payload["sub"]
         email = (payload.get("email") or "").lower().strip()
