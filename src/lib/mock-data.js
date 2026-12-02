@@ -1,0 +1,935 @@
+// Mock data for the Student Platform home screen.
+// Every shape here mirrors what Phase 2's real tables will return, so
+// swapping this for a live Supabase query later should be a drop-in change
+// per section, not a rewrite.
+
+// Photo slots. Each item points at where its picture goes, without an
+// extension: drop e.g. public/images/events/techfest-2026.jpg in and the app
+// shows it; until then a designed fallback is drawn. See public/images/README.md
+// for the full shot list.
+const photo = (folder, name) =>
+  `/images/${folder}/${name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`;
+
+export const currentStudent = {
+  firstName: "Kehinde",
+  fullName: "Kehinde Adewale",
+  level: "300L",
+  department: "Agricultural Economics",
+  college: "COLAMRUD",
+  email: "kehinde.adewale@funaab.edu.ng",
+  bio: "Agric Economics student · FUNAAB Tech Community organizer · occasional suya reviewer.",
+  verified: true,
+  joinedAt: "September 2023",
+};
+
+export const levels = ["100L", "200L", "300L", "400L", "500L"];
+
+export const colleges = [
+  {
+    id: "COLAMRUD",
+    name: "College of Agricultural Management and Rural Development",
+    departments: ["Agricultural Economics", "Agricultural Extension and Rural Development", "Agricultural Administration"],
+  },
+  {
+    id: "COLENG",
+    name: "College of Engineering",
+    departments: ["Civil Engineering", "Electrical/Electronics Engineering", "Agricultural Engineering", "Mechanical Engineering"],
+  },
+  {
+    id: "COLERM",
+    name: "College of Environmental Resources Management",
+    departments: ["Forestry and Wildlife Management", "Water Resources Management", "Environmental Management"],
+  },
+  {
+    id: "COLPHYS",
+    name: "College of Physical Sciences",
+    departments: ["Physics", "Chemistry", "Mathematics", "Computer Science"],
+  },
+  {
+    id: "COLMAS",
+    name: "College of Management Sciences",
+    departments: ["Accounting", "Business Administration", "Economics"],
+  },
+];
+
+// Administrative timetable/course updates. Admin is the sole author of
+// academic data now (the old College Rep portal is gone) — each entry is a
+// semester-level "update package" for one college: changes the listed
+// courses and timetable for the college's departments, published directly
+// by Admin. /academics matches the signed-in student's college + department
+// against the newest package.
+export const timetableUpdates = [
+  {
+    id: "tu1",
+    college: "COLAMRUD",
+    semesterLabel: "2026/2027 First Semester",
+    note: "Venue changes for AEC 301 and STA 205, plus a new elective (GNS 301) added to the timetable.",
+    publishedAt: "1 day ago",
+    courses: [
+      { id: "tuc1", code: "AEC 301", title: "Farm Management", units: 3, lecturer: "Prof. K. Sowunmi", department: "Agricultural Economics", level: "300L" },
+      { id: "tuc2", code: "STA 205", title: "Statistics for Agric", units: 2, lecturer: "Dr. F. Ogundele", department: "Agricultural Economics", level: "300L" },
+      { id: "tuc3", code: "GNS 301", title: "Entrepreneurship Studies", units: 2, lecturer: "Dr. A. Yusuf", department: "Agricultural Economics", level: "300L" },
+      { id: "tuc4", code: "AEC 315", title: "Agribusiness", units: 3, lecturer: "Dr. O. Fashina", department: "Agricultural Economics", level: "300L" },
+      { id: "tuc5", code: "AEX 302", title: "Rural Sociology", units: 2, lecturer: "Dr. T. Balogun", department: "Agricultural Extension and Rural Development", level: "300L" },
+    ],
+    timetable: [
+      { id: "tut1", day: "Monday", time: "9:00 – 11:00", course: "AEC 301", venue: "COLAMRUD LT 1 (moved)", department: "Agricultural Economics", level: "300L" },
+      { id: "tut2", day: "Tuesday", time: "11:00 – 1:00", course: "STA 205", venue: "New Lecture Theatre", department: "Agricultural Economics", level: "300L" },
+      { id: "tut3", day: "Wednesday", time: "2:00 – 4:00", course: "AEC 315", venue: "COLAMRUD LT 2", department: "Agricultural Economics", level: "300L" },
+      { id: "tut4", day: "Friday", time: "10:00 – 12:00", course: "GNS 301", venue: "Julius Okojie Auditorium", department: "Agricultural Economics", level: "300L" },
+      { id: "tut5", day: "Thursday", time: "1:00 – 3:00", course: "AEX 302", venue: "COLAMRUD LT 3", department: "Agricultural Extension and Rural Development", level: "300L" },
+    ],
+  },
+];
+
+export const profileStats = [
+  { label: "Communities", value: 2 },
+  { label: "Listings", value: 1 },
+  { label: "Events Attending", value: 3 },
+];
+
+export const notifications = [
+  {
+    id: "ntf1",
+    title: "New announcement: School Resumption Date",
+    body: "FUNAAB Management posted an update about next week's resumption.",
+    time: "2h ago",
+    read: false,
+    tag: "Academic",
+  },
+  {
+    id: "ntf2",
+    title: "Course Registration Deadline is tomorrow",
+    body: "Don't forget to complete registration before 11:59 PM.",
+    time: "5h ago",
+    read: false,
+    tag: "Important",
+  },
+  {
+    id: "ntf3",
+    title: "Freshers Hangout starts at 6:00 PM",
+    body: "Main Auditorium — see you there!",
+    time: "1d ago",
+    read: false,
+    tag: "Event",
+  },
+  {
+    id: "ntf4",
+    title: "Library Extended Hours begin this week",
+    body: "Open until midnight through exam week.",
+    time: "1d ago",
+    read: true,
+    tag: "Notice",
+  },
+];
+
+export const weather = {
+  location: "Abeokuta, Ogun State",
+  condition: "Partly Cloudy",
+  tempC: 28,
+  feelsLikeC: 31,
+  highC: 32,
+  lowC: 24,
+};
+
+export const quickActions = [
+  { id: "qa1", href: "/academics", label: "Academics", blurb: "Courses, timetable, materials & more", tone: "amber" },
+  { id: "qa2", href: "/events", label: "Events", blurb: "Happenings, parties, seminars & more", tone: "brand" },
+  { id: "qa3", href: "/marketplace", label: "Marketplace", blurb: "Food, fashion, services & student listings", tone: "amber" },
+  { id: "qa4", href: "/explore", label: "Explore", blurb: "Food, hangouts, date spots & more", tone: "brand" },
+  { id: "qa5", href: "/communities", label: "Communities", blurb: "Join groups, start discussions", tone: "violet" },
+];
+
+export const todaysClasses = [
+  { id: "c1", course: "CSC 301", venue: "Lecture Hall 2", time: "8:00 – 10:00" },
+  { id: "c2", course: "MTH 221", venue: "Lecture Hall 4", time: "11:00 – 1:00" },
+  { id: "c3", course: "EEE 201", venue: "Engineering Lecture Theatre", time: "3:00 – 5:00" },
+];
+
+export const registeredCourses = [
+  { id: "co1", code: "CSC 301", title: "Data Structures & Algorithms", units: 3, lecturer: "Dr. O. Fashina" },
+  { id: "co2", code: "MTH 221", title: "Linear Algebra II", units: 3, lecturer: "Dr. B. Adegoke" },
+  { id: "co3", code: "EEE 201", title: "Circuit Theory", units: 2, lecturer: "Engr. T. Bakare" },
+  { id: "co4", code: "AEC 301", title: "Farm Management", units: 3, lecturer: "Prof. K. Sowunmi" },
+  { id: "co5", code: "STA 205", title: "Statistics for Agric", units: 2, lecturer: "Dr. F. Ogundele" },
+  { id: "co6", code: "GNS 301", title: "Entrepreneurship Studies", units: 2, lecturer: "Dr. A. Yusuf" },
+];
+
+// One entry per class per day; timetable UI groups these by day.
+export const weeklyTimetable = [
+  { id: "tt1", day: "Monday", time: "8:00 – 10:00", course: "CSC 301", venue: "Lecture Hall 2" },
+  { id: "tt2", day: "Monday", time: "11:00 – 1:00", course: "MTH 221", venue: "Lecture Hall 4" },
+  { id: "tt3", day: "Tuesday", time: "8:00 – 10:00", course: "CSC 301", venue: "Lecture Hall 2" },
+  { id: "tt4", day: "Tuesday", time: "11:00 – 1:00", course: "MTH 221", venue: "Lecture Hall 4" },
+  { id: "tt5", day: "Tuesday", time: "3:00 – 5:00", course: "EEE 201", venue: "Engineering Lecture Theatre" },
+  { id: "tt6", day: "Wednesday", time: "9:00 – 11:00", course: "AEC 301", venue: "COLAMRUD LT 2" },
+  { id: "tt7", day: "Wednesday", time: "11:00 – 1:00", course: "STA 205", venue: "New Lecture Theatre" },
+  { id: "tt8", day: "Thursday", time: "2:00 – 4:00", course: "AEC 301", venue: "COLAMRUD LT 1" },
+  { id: "tt9", day: "Friday", time: "10:00 – 12:00", course: "GNS 301", venue: "Julius Okojie Auditorium" },
+];
+
+export const allDeadlines = [
+  { id: "d4", title: "STA 205 CA test", course: "STA 205", due: "Mon, 2 Nov · 10:00 AM" },
+  { id: "d1", title: "Course Registration Deadline", course: "General", due: "Fri, 6 Nov · 11:59 PM" },
+  { id: "d5", title: "GNS 301 business plan draft", course: "GNS 301", due: "Wed, 11 Nov" },
+  { id: "d2", title: "AEC 301 term paper submission", course: "AEC 301", due: "Fri, 13 Nov · 11:59 PM" },
+  { id: "d3", title: "Hostel rent balance payment", course: "General", due: "Fri, 20 Nov" },
+];
+
+export const upcomingDeadlines = allDeadlines.slice(0, 1);
+
+// Notices say WHO posted them and whether that source is verified. Students
+// said they can't tell which information to trust (survey, Oct 2026), so the
+// UI shows the source on every notice. `kind` flags class/venue changes.
+export const NOTICE_KINDS = ["Class change", "Venue change", "General"];
+
+export const allNotices = [
+  {
+    id: "n1",
+    kind: "Class change",
+    text: "The STA 205 CA test holds on Monday 2 Nov at 10:00 AM in the New Lecture Theatre. Bring your student ID.",
+    source: "Dept. of Agricultural Economics",
+    sourceRole: "Department",
+    verified: true,
+    postedAt: "Today",
+  },
+  {
+    id: "n2",
+    kind: "Venue change",
+    text: "Wednesday's AEC 301 lecture has moved from COLAMRUD LT 2 to COLAMRUD LT 1.",
+    source: "300L class rep",
+    sourceRole: "Class rep",
+    verified: false,
+    postedAt: "Yesterday",
+  },
+  {
+    id: "n3",
+    kind: "General",
+    text: "Library extended hours begin this week ahead of exams.",
+    source: "University Library",
+    sourceRole: "Admin",
+    verified: true,
+    postedAt: "3 days ago",
+  },
+  {
+    id: "n4",
+    kind: "General",
+    text: "The shuttle route to Camp Gate is temporarily diverted for construction work.",
+    source: "Explore FUNAAB admin",
+    sourceRole: "Admin",
+    verified: true,
+    postedAt: "4 days ago",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Course materials. Stored PER COURSE (not per class set), so a course's notes
+// and past questions stay available to every new set. `verified` means a
+// lecturer, department or admin has confirmed the file; student uploads start
+// unverified. SAMPLE DATA — real files arrive with the backend (file storage).
+// ---------------------------------------------------------------------------
+export const MATERIAL_KINDS = ["Lecture notes", "Slides", "Past questions", "Assignment", "Template"];
+
+export const courseMaterials = [
+  { id: "m1", college: "COLAMRUD", department: "Agricultural Economics", level: "300L", courseCode: "AEC 301", courseTitle: "Farm Management", title: "Farm Management: lecture notes, weeks 1 to 6", kind: "Lecture notes", session: "2025/2026", uploadedBy: "Prof. K. Sowunmi", uploaderRole: "Lecturer", verified: true, format: "PDF", size: "2.4 MB", addedAt: "12 Oct 2026" },
+  { id: "m2", college: "COLAMRUD", department: "Agricultural Economics", level: "300L", courseCode: "AEC 301", courseTitle: "Farm Management", title: "Farm Management past questions", kind: "Past questions", session: "2023/2024", uploadedBy: "300L class rep", uploaderRole: "Class rep", verified: true, format: "PDF", size: "1.1 MB", addedAt: "3 Oct 2026" },
+  { id: "m3", college: "COLAMRUD", department: "Agricultural Economics", level: "300L", courseCode: "AEC 301", courseTitle: "Farm Management", title: "Term paper guidelines and marking scheme", kind: "Assignment", session: "2025/2026", uploadedBy: "Prof. K. Sowunmi", uploaderRole: "Lecturer", verified: true, format: "PDF", size: "340 KB", addedAt: "20 Oct 2026" },
+  { id: "m4", college: "COLAMRUD", department: "Agricultural Economics", level: "300L", courseCode: "AEC 301", courseTitle: "Farm Management", title: "Farm Management notes, 2024/2025 set", kind: "Lecture notes", session: "2024/2025", uploadedBy: "A. Bello", uploaderRole: "Student", verified: false, format: "PDF", size: "3.0 MB", addedAt: "28 Sep 2026" },
+  { id: "m5", college: "COLAMRUD", department: "Agricultural Economics", level: "300L", courseCode: "STA 205", courseTitle: "Statistics for Agric", title: "Probability basics: slides", kind: "Slides", session: "2025/2026", uploadedBy: "Dr. F. Ogundele", uploaderRole: "Lecturer", verified: true, format: "PPTX", size: "5.2 MB", addedAt: "14 Oct 2026" },
+  { id: "m6", college: "COLAMRUD", department: "Agricultural Economics", level: "300L", courseCode: "STA 205", courseTitle: "Statistics for Agric", title: "STA 205 CA past questions", kind: "Past questions", session: "2024/2025", uploadedBy: "300L class rep", uploaderRole: "Class rep", verified: true, format: "PDF", size: "780 KB", addedAt: "1 Oct 2026" },
+  { id: "m7", college: "COLAMRUD", department: "Agricultural Economics", level: "300L", courseCode: "GNS 301", courseTitle: "Entrepreneurship Studies", title: "Business plan template", kind: "Template", session: "2025/2026", uploadedBy: "Explore FUNAAB admin", uploaderRole: "Admin", verified: true, format: "DOCX", size: "120 KB", addedAt: "9 Oct 2026" },
+  { id: "m8", college: "COLAMRUD", department: "Agricultural Economics", level: "300L", courseCode: "GNS 301", courseTitle: "Entrepreneurship Studies", title: "Entrepreneurship Studies past questions", kind: "Past questions", session: "2023/2024", uploadedBy: "T. Adeyemi", uploaderRole: "Student", verified: false, format: "PDF", size: "950 KB", addedAt: "30 Sep 2026" },
+  { id: "m9", college: "COLPHYS", department: "Computer Science", level: "300L", courseCode: "CSC 301", courseTitle: "Data Structures & Algorithms", title: "Stacks and queues: lecture notes", kind: "Lecture notes", session: "2025/2026", uploadedBy: "Dr. O. Fashina", uploaderRole: "Lecturer", verified: true, format: "PDF", size: "1.8 MB", addedAt: "16 Oct 2026" },
+  { id: "m10", college: "COLPHYS", department: "Computer Science", level: "300L", courseCode: "CSC 301", courseTitle: "Data Structures & Algorithms", title: "CSC 301 past questions", kind: "Past questions", session: "2023/2024", uploadedBy: "300L class rep", uploaderRole: "Class rep", verified: true, format: "PDF", size: "1.3 MB", addedAt: "2 Oct 2026" },
+  { id: "m11", college: "COLPHYS", department: "Mathematics", level: "200L", courseCode: "MTH 221", courseTitle: "Linear Algebra II", title: "Tutorial sheet 3: eigenvalues", kind: "Assignment", session: "2025/2026", uploadedBy: "Dr. B. Adegoke", uploaderRole: "Lecturer", verified: true, format: "PDF", size: "410 KB", addedAt: "18 Oct 2026" },
+  { id: "m12", college: "COLENG", department: "Electrical/Electronics Engineering", level: "200L", courseCode: "EEE 201", courseTitle: "Circuit Theory", title: "Circuit Theory slides: Thevenin and Norton", kind: "Slides", session: "2025/2026", uploadedBy: "Engr. T. Bakare", uploaderRole: "Lecturer", verified: true, format: "PPTX", size: "4.6 MB", addedAt: "15 Oct 2026" },
+];
+
+export const importantNotice = allNotices[0];
+
+export const todaysEvents = [
+  { id: "e1", title: "FUNAAB Tech Talk", venue: "ICT Centre", time: "10:00 AM" },
+  { id: "e2", title: "Freshers Hangout", venue: "Main Auditorium", time: "6:00 PM" },
+];
+
+export const announcements = [
+  {
+    id: "a1",
+    title: "School Resumption Date",
+    source: "FUNAAB Management",
+    postedAt: "2h ago",
+    tag: "Academic",
+  },
+  {
+    id: "a2",
+    title: "2025/2026 School Fees Update",
+    source: "Bursary Department",
+    postedAt: "5h ago",
+    tag: "Important",
+  },
+  {
+    id: "a3",
+    title: "Hackers Secret 4.0 Recap",
+    source: "FUNAAB Tech Community",
+    postedAt: "1d ago",
+    tag: "Event",
+  },
+  {
+    id: "a4",
+    title: "Library Extended Hours",
+    source: "Library Services",
+    postedAt: "1d ago",
+    tag: "Notice",
+  },
+];
+
+export const eventCategories = ["All", "Entertainment", "Food Festival", "Sports", "Career", "Academic"];
+
+export const popularEvents = [
+  {
+    id: "ev1",
+    title: "TechFest 2026",
+    category: "Entertainment",
+    day: "06",
+    month: "NOV",
+    date: "Fri, 6 Nov",
+    venue: "Main Auditorium",
+    interested: "2.4k",
+    price: "₦1,500",
+    description:
+      "A full day of tech talks, product demos, and live coding battles hosted by the FUNAAB Tech Community.",
+  },
+  {
+    id: "ev2",
+    title: "Food Festival",
+    category: "Food Festival",
+    day: "08",
+    month: "NOV",
+    date: "Sun, 8 Nov",
+    venue: "Student Centre",
+    interested: "1.8k",
+    price: "₦500",
+    description:
+      "Campus vendors and local food businesses set up stalls across the Student Centre grounds.",
+  },
+  {
+    id: "ev3",
+    title: "Inter-College Football",
+    category: "Sports",
+    day: "10",
+    month: "NOV",
+    date: "Tue, 10 Nov",
+    venue: "Sports Complex",
+    interested: "1.2k",
+    price: "Free",
+    description: "Group-stage matches in this semester's Inter-College football tournament.",
+  },
+  {
+    id: "ev4",
+    title: "Career Fair 2026",
+    category: "Career",
+    day: "13",
+    month: "NOV",
+    date: "Fri, 13 Nov",
+    venue: "ICT Centre",
+    interested: "986",
+    price: "Free",
+    description:
+      "Meet recruiters from agribusiness, tech, and finance employers hiring FUNAAB graduates and interns.",
+  },
+  {
+    id: "ev5",
+    title: "Hall Week: Amosun Hall",
+    category: "Entertainment",
+    day: "15",
+    month: "NOV",
+    date: "Sun, 15 Nov",
+    venue: "Amosun Hall Grounds",
+    interested: "631",
+    price: "₦1,000",
+    description: "A week of games, music, and inter-room competitions closing with a live concert.",
+  },
+  {
+    id: "ev6",
+    title: "Agric Economics Dept Dinner",
+    category: "Academic",
+    day: "16",
+    month: "NOV",
+    date: "Mon, 16 Nov",
+    venue: "Conference Hotel, Abeokuta",
+    interested: "158",
+    price: "₦3,500",
+    description: "End-of-session dinner and awards night for the Department of Agricultural Economics.",
+  },
+];
+popularEvents.forEach((e) => { e.image = photo("events", e.title); });
+
+export const marketplaceCategories = ["Food", "Fashion", "Electronics", "Services", "Student to Student"];
+
+export const marketplaceItems = [
+  {
+    id: "m1",
+    title: "Mama T's Kitchen",
+    category: "Food",
+    rating: 4.8,
+    ratingCount: "1.2k",
+    status: "Open",
+    hours: "Closes 10:00 PM",
+    cta: "View Menu",
+    verified: true,
+  },
+  {
+    id: "m2",
+    title: "The Sneaker Plug",
+    category: "Fashion",
+    rating: 4.6,
+    ratingCount: "856",
+    status: "Open",
+    hours: "Closes 9:00 PM",
+    cta: "View Products",
+    verified: true,
+  },
+  {
+    id: "m3",
+    title: "FUNAAB Tech Hub",
+    category: "Electronics",
+    rating: 4.7,
+    ratingCount: "643",
+    status: "Open",
+    hours: "Closes 7:00 PM",
+    cta: "View Products",
+    verified: true,
+  },
+  {
+    id: "m4",
+    title: "Glow & Style",
+    category: "Fashion",
+    rating: 4.5,
+    ratingCount: "492",
+    status: "Open",
+    hours: "Closes 8:00 PM",
+    cta: "View Products",
+    verified: true,
+  },
+  {
+    id: "m5",
+    title: "Iya Kudi Suya Spot",
+    category: "Food",
+    rating: 4.9,
+    ratingCount: "2.1k",
+    status: "Open",
+    hours: "Closes 11:00 PM",
+    cta: "View Menu",
+    verified: true,
+  },
+  {
+    id: "m6",
+    title: "CampusPrint Hub",
+    category: "Services",
+    rating: 4.4,
+    ratingCount: "312",
+    status: "Open",
+    hours: "Closes 6:00 PM",
+    cta: "View Products",
+    verified: true,
+  },
+  {
+    id: "m7",
+    title: "QuickFix Phone Repairs",
+    category: "Services",
+    rating: 4.3,
+    ratingCount: "201",
+    status: "Closed",
+    hours: "Opens 9:00 AM",
+    cta: "View Products",
+    verified: false,
+  },
+  {
+    id: "m8",
+    title: "GadgetZone Abeokuta",
+    category: "Electronics",
+    rating: 4.5,
+    ratingCount: "378",
+    status: "Open",
+    hours: "Closes 7:30 PM",
+    cta: "View Products",
+    verified: false,
+  },
+];
+marketplaceItems.forEach((m) => { m.image = photo("vendors", m.title); });
+
+export const studentListings = [
+  {
+    id: "sl1",
+    title: "Reading table + chair, barely used",
+    category: "Student to Student",
+    price: "₦12,000",
+    seller: "Femi O.",
+    postedAgo: "5 hours ago",
+  },
+  {
+    id: "sl2",
+    title: "Used HP EliteBook, 8GB RAM",
+    category: "Student to Student",
+    price: "₦185,000",
+    seller: "Chidera A.",
+    postedAgo: "3 days ago",
+  },
+  {
+    id: "sl3",
+    title: "MTH 101–301 textbook bundle",
+    category: "Student to Student",
+    price: "₦8,500",
+    seller: "Blessing N.",
+    postedAgo: "1 day ago",
+  },
+  {
+    id: "sl4",
+    title: "Mini fridge, works perfectly",
+    category: "Student to Student",
+    price: "₦25,000",
+    seller: "Emeka U.",
+    postedAgo: "2 days ago",
+  },
+];
+studentListings.forEach((l) => { l.image = photo("listings", l.title); });
+
+export const trending = {
+  Events: [
+    { id: "t-ev1", title: "FUNAAB Tech Talk", meta: "ICT Centre · 10:00 AM", interested: "1.2k" },
+    { id: "t-ev2", title: "Freshers Hangout", meta: "Main Auditorium · 6:00 PM", interested: "856" },
+    { id: "t-ev3", title: "Comedy Night", meta: "Main Auditorium · 7:00 PM", interested: "642" },
+    { id: "t-ev4", title: "Inter-Departmental Football Tournament", meta: "Sports Complex · 9:00 AM", interested: "523" },
+  ],
+  Vendors: [
+    { id: "t-v1", title: "Mama T's Kitchen", meta: "Food · Verified", interested: "1.2k" },
+    { id: "t-v2", title: "FUNAAB Tech Hub", meta: "Electronics · Verified", interested: "643" },
+    { id: "t-v3", title: "The Sneaker Plug", meta: "Fashion · Verified", interested: "856" },
+  ],
+  Places: [
+    { id: "t-p1", title: "Main Library", meta: "Extended hours this week", interested: "912" },
+    { id: "t-p2", title: "Sports Complex", meta: "Hosting Inter-College Football", interested: "1.1k" },
+    { id: "t-p3", title: "Student Centre", meta: "Hosting Food Festival", interested: "780" },
+  ],
+  Listings: [
+    { id: "t-l1", title: "Reading table + chair", meta: "₦12,000", interested: "64" },
+    { id: "t-l2", title: "Used HP EliteBook", meta: "₦185,000", interested: "121" },
+    { id: "t-l3", title: "Ankara sew-on-request", meta: "From ₦6,000", interested: "48" },
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// Campus places. SAMPLE DATA: names are the venues already used by the
+// timetable and events. Coordinates are left null on purpose: until the team
+// collects real ones, "Get directions" searches Google Maps by name. Once a
+// place has lat/lng it opens an exact pin instead. Lecture halls and CBT
+// centres are here because students asked for them in the survey.
+// ---------------------------------------------------------------------------
+export const PLACE_CATEGORIES = ["Lecture halls", "CBT centres", "Food", "Hangouts", "Sports", "Services"];
+
+export const campusPlaces = [
+  { id: "pl1", name: "COLAMRUD LT 1", category: "Lecture halls", note: "Used for AEC 301 on Thursdays", lat: null, lng: null },
+  { id: "pl2", name: "COLAMRUD LT 2", category: "Lecture halls", note: "Used for AEC 301 on Wednesdays", lat: null, lng: null },
+  { id: "pl3", name: "New Lecture Theatre", category: "Lecture halls", note: "Used for STA 205", lat: null, lng: null },
+  { id: "pl4", name: "Engineering Lecture Theatre", category: "Lecture halls", note: "Used for EEE 201", lat: null, lng: null },
+  { id: "pl5", name: "Julius Okojie Auditorium", category: "Lecture halls", note: "Used for GNS 301 on Fridays", lat: null, lng: null },
+  { id: "pl6", name: "Main Auditorium", category: "Lecture halls", note: "Hosts big events such as TechFest", lat: null, lng: null },
+  { id: "pl7", name: "ICT Centre", category: "CBT centres", note: "Hosts ICT events. Check your exam notice for your exact CBT venue.", lat: null, lng: null },
+  { id: "pl8", name: "Iya Kudi Suya Spot", category: "Food", note: "Popular after dark", lat: null, lng: null },
+  { id: "pl9", name: "Mama T's Kitchen", category: "Food", note: "Best jollof on campus", lat: null, lng: null },
+  { id: "pl10", name: "Camp Gate Grill", category: "Food", note: "Quick bites", lat: null, lng: null },
+  { id: "pl11", name: "Student Centre Lounge", category: "Hangouts", note: "Good wifi", lat: null, lng: null },
+  { id: "pl12", name: "COLENG Courtyard", category: "Hangouts", note: "Quiet and shaded", lat: null, lng: null },
+  { id: "pl13", name: "Sports Complex", category: "Sports", note: "Football, courts, gym", lat: null, lng: null },
+  { id: "pl14", name: "University Library", category: "Services", note: "Extended hours ahead of exams", lat: null, lng: null },
+  { id: "pl15", name: "Camp Gate", category: "Services", note: "Shuttle stop. The route is diverted for now, see notices.", lat: null, lng: null },
+];
+campusPlaces.forEach((p) => { p.image = photo("places", p.name); });
+
+// Category tiles for the home screen, with real counts (no invented numbers).
+export const explorePlaces = PLACE_CATEGORIES.map((label, i) => {
+  const n = campusPlaces.filter((p) => p.category === label).length;
+  return { id: `pc${i + 1}`, label, count: `${n} ${n === 1 ? "place" : "places"}` };
+});
+explorePlaces.forEach((c) => { c.image = photo("categories", c.label); });
+
+export const communities = [
+  {
+    id: "cm1",
+    name: "Agric Economics Class of 2027",
+    category: "Department",
+    members: 214,
+    description: "Official group for 300L Agricultural Economics students — announcements and study groups.",
+    joined: true,
+  },
+  {
+    id: "cm2",
+    name: "FUNAAB Tech Community",
+    category: "Club",
+    members: 1189,
+    description: "Coding, hackathons, and tech talks for students across all departments.",
+    joined: true,
+  },
+  {
+    id: "cm3",
+    name: "Amosun Hall Residents",
+    category: "Hall",
+    members: 842,
+    description: "Hall announcements, maintenance requests, and Hall Week planning.",
+    joined: false,
+  },
+  {
+    id: "cm4",
+    name: "FUNAAB Entrepreneurs Network",
+    category: "Club",
+    members: 356,
+    description: "Student founders and side-hustlers sharing resources and finding co-founders.",
+    joined: false,
+  },
+  {
+    id: "cm5",
+    name: "Debate & Public Speaking Society",
+    category: "Club",
+    members: 128,
+    description: "Weekly debates, public speaking workshops, and inter-university competitions.",
+    joined: false,
+  },
+  {
+    id: "cm6",
+    name: "Sports Science Class of 2026",
+    category: "Department",
+    members: 97,
+    description: "Course updates, practicals scheduling, and past questions for Sports Science majors.",
+    joined: false,
+  },
+];
+
+// ---------------------------------------------------------------------
+// Business Portal (vendor-facing) mock data
+// ---------------------------------------------------------------------
+
+export const businessProfile = {
+  name: "Mama T's Kitchen",
+  category: "Food",
+  status: "approved", // "pending" | "approved" | "suspended" — per the brief's onboarding rules
+  phone: "0803 555 0142",
+  location: "Behind Student Centre, FUNAAB Camp",
+  description: "Home-style Nigerian meals — jollof, swallow, and grilled sides — made fresh daily.",
+  website: "mamatskitchen.ng",
+  operatingHours: "8:00 AM – 10:00 PM, Mon–Sat",
+  ownerName: "Titilayo Adeyemi",
+  joinedAt: "March 2024",
+  email: "titilayo@mamatskitchen.ng",
+};
+
+export const businessStats = [
+  { label: "Orders this month", value: "312", change: "+18%" },
+  { label: "Revenue this month", value: "₦486,000", change: "+9%" },
+  { label: "Active Products", value: "14", change: null },
+  { label: "Avg. Rating", value: "4.8", change: null },
+];
+
+export const businessProducts = [
+  {
+    id: "bp1",
+    name: "Jollof Rice & Chicken Combo",
+    category: "Meals",
+    price: "₦1,500",
+    stock: 24,
+    available: true,
+    variants: "Regular / Large",
+    updatedAgo: "2 days ago",
+  },
+  {
+    id: "bp2",
+    name: "Pounded Yam & Egusi",
+    category: "Meals",
+    price: "₦1,800",
+    stock: 12,
+    available: true,
+    variants: "—",
+    updatedAgo: "1 day ago",
+  },
+  {
+    id: "bp3",
+    name: "Suya Platter (Large)",
+    category: "Grills",
+    price: "₦4,000",
+    stock: 0,
+    available: false,
+    variants: "Beef / Chicken",
+    updatedAgo: "6 hours ago",
+  },
+  {
+    id: "bp4",
+    name: "Chapman (1L)",
+    category: "Drinks",
+    price: "₦2,000",
+    stock: 30,
+    available: true,
+    variants: "—",
+    updatedAgo: "5 days ago",
+  },
+  {
+    id: "bp5",
+    name: "Fried Rice & Turkey",
+    category: "Meals",
+    price: "₦2,000",
+    stock: 8,
+    available: true,
+    variants: "Regular / Large",
+    updatedAgo: "3 days ago",
+  },
+];
+
+export const businessOrders = [
+  { id: "bo1", customer: "Kehinde A.", item: "Jollof Rice & Chicken Combo ×2", total: "₦3,000", status: "Pending", placedAt: "10 mins ago" },
+  { id: "bo2", customer: "Ngozi E.", item: "Suya Platter (Large)", total: "₦4,000", status: "Confirmed", placedAt: "1 hour ago" },
+  { id: "bo3", customer: "Femi O.", item: "Pounded Yam & Egusi ×1, Chapman ×1", total: "₦3,800", status: "Completed", placedAt: "Yesterday" },
+  { id: "bo4", customer: "Blessing N.", item: "Fried Rice & Turkey", total: "₦2,000", status: "Completed", placedAt: "Yesterday" },
+  { id: "bo5", customer: "Emeka U.", item: "Jollof Rice & Chicken Combo ×1", total: "₦1,500", status: "Cancelled", placedAt: "2 days ago" },
+];
+
+export const businessPromotions = [
+  {
+    id: "promo1",
+    title: "Freshers Week Discount",
+    description: "15% off all combo meals for new students",
+    discount: "15%",
+    active: true,
+    expiresAt: "30 Sep, 2026",
+  },
+  {
+    id: "promo2",
+    title: "Buy 1 Get 1 — Chapman",
+    description: "Applies to any meal order above ₦3,000",
+    discount: "BOGO",
+    active: true,
+    expiresAt: "15 Oct, 2026",
+  },
+  {
+    id: "promo3",
+    title: "End of Semester Bundle",
+    description: "20% off orders above ₦5,000",
+    discount: "20%",
+    active: false,
+    expiresAt: "Ended",
+  },
+];
+
+export const businessReviews = [
+  {
+    id: "rev1",
+    reviewer: "Chidera A.",
+    rating: 5,
+    comment: "Best jollof on campus, hands down. Always fresh and hot.",
+    date: "3 days ago",
+    reply: null,
+  },
+  {
+    id: "rev2",
+    reviewer: "Tolu S.",
+    rating: 4,
+    comment: "Great food but the suya sold out before I could order.",
+    date: "5 days ago",
+    reply: "Thank you! We've increased our suya stock for the weekend 🙏",
+  },
+  {
+    id: "rev3",
+    reviewer: "Femi O.",
+    rating: 5,
+    comment: "Delivery was quick and the portion size is generous.",
+    date: "1 week ago",
+    reply: null,
+  },
+];
+
+export const revenueByDay = [
+  { day: "Mon", revenue: 52000 },
+  { day: "Tue", revenue: 61000 },
+  { day: "Wed", revenue: 48000 },
+  { day: "Thu", revenue: 73000 },
+  { day: "Fri", revenue: 95000 },
+  { day: "Sat", revenue: 88000 },
+  { day: "Sun", revenue: 69000 },
+];
+
+export const ordersByDay = [
+  { day: "Mon", orders: 34 },
+  { day: "Tue", orders: 41 },
+  { day: "Wed", orders: 29 },
+  { day: "Thu", orders: 47 },
+  { day: "Fri", orders: 58 },
+  { day: "Sat", orders: 55 },
+  { day: "Sun", orders: 44 },
+];
+
+export const topProducts = [
+  { id: "tp1", name: "Jollof Rice & Chicken Combo", orders: 128 },
+  { id: "tp2", name: "Suya Platter (Large)", orders: 96 },
+  { id: "tp3", name: "Pounded Yam & Egusi", orders: 74 },
+  { id: "tp4", name: "Fried Rice & Turkey", orders: 51 },
+];
+
+// ---------------------------------------------------------------------
+// Admin Platform mock data
+// ---------------------------------------------------------------------
+
+export const currentAdmin = {
+  name: "Yusuf Abdullahi",
+  email: "admin.yusuf@funaab.edu.ng",
+  password: "demo1234",
+  role: "Platform Admin",
+};
+
+export const adminStats = [
+  { label: "Pending Approvals", value: "4" },
+  { label: "Total Users", value: "6,842" },
+  { label: "Total Businesses", value: "218" },
+  { label: "Open Reports", value: "3" },
+];
+
+export const adminBusinesses = [
+  {
+    id: "ab1",
+    name: "Mama T's Kitchen",
+    category: "Food",
+    phone: "0803 555 0142",
+    location: "Behind Student Centre, FUNAAB Camp",
+    submittedAt: "March 2024",
+    status: "approved",
+  },
+  {
+    id: "ab2",
+    name: "The Sneaker Plug",
+    category: "Fashion",
+    phone: "0806 221 9034",
+    location: "Shop 4, Camp Gate Complex",
+    submittedAt: "January 2025",
+    status: "approved",
+  },
+  {
+    id: "ab3",
+    name: "Naija Bites Express",
+    category: "Food",
+    phone: "0812 440 7761",
+    location: "Amosun Hall Frontage",
+    submittedAt: "2 days ago",
+    status: "pending",
+  },
+  {
+    id: "ab4",
+    name: "PixelWorks Design Studio",
+    category: "Services",
+    phone: "0701 998 2213",
+    location: "Off Idi-Aba Road",
+    submittedAt: "5 hours ago",
+    status: "pending",
+  },
+  {
+    id: "ab5",
+    name: "Fresh Cuts Barbing Salon",
+    category: "Services",
+    phone: "0909 112 6650",
+    location: "Student Centre Annex",
+    submittedAt: "1 day ago",
+    status: "pending",
+  },
+  {
+    id: "ab6",
+    name: "QuickFix Phone Repairs",
+    category: "Electronics",
+    phone: "0815 330 9982",
+    location: "Camp Gate Complex",
+    submittedAt: "9 months ago",
+    status: "suspended",
+  },
+];
+
+export const adminUsers = [
+  { id: "au1", name: "Kehinde Adewale", email: "kehinde.adewale@funaab.edu.ng", role: "student", status: "active", joinedAt: "Sep 2023" },
+  { id: "au2", name: "Titilayo Adeyemi", email: "titilayo@mamatskitchen.ng", role: "business", status: "active", joinedAt: "Mar 2024" },
+  { id: "au3", name: "Blessing Nwachukwu", email: "blessing.n@funaab.edu.ng", role: "student", status: "active", joinedAt: "Oct 2022" },
+  { id: "au4", name: "Emeka Uzoma", email: "emeka.u@funaab.edu.ng", role: "student", status: "suspended", joinedAt: "Feb 2023" },
+  { id: "au5", name: "Yusuf Abdullahi", email: "admin.yusuf@funaab.edu.ng", role: "admin", status: "active", joinedAt: "Jan 2022" },
+  { id: "au6", name: "Chidera Anyanwu", email: "chidera.a@funaab.edu.ng", role: "student", status: "active", joinedAt: "Sep 2024" },
+];
+
+export const moderationQueue = [
+  {
+    id: "mq1",
+    type: "Listing",
+    title: "Used HP EliteBook, 8GB RAM",
+    reason: "Suspected duplicate listing",
+    reportedBy: "System",
+    reportedAt: "3 hours ago",
+  },
+  {
+    id: "mq2",
+    type: "Event",
+    title: "Off-Campus Party — Free Entry",
+    reason: "Unverified organizer, no venue confirmation",
+    reportedBy: "2 students",
+    reportedAt: "1 day ago",
+  },
+  {
+    id: "mq3",
+    type: "Listing",
+    title: "iPhone 14 Pro — Too Good Deal",
+    reason: "Price flagged as potential scam",
+    reportedBy: "1 student",
+    reportedAt: "2 days ago",
+  },
+];
+
+export const reports = [
+  {
+    id: "rp1",
+    target: "Listing: iPhone 14 Pro — Too Good Deal",
+    reason: "Seller asking for payment before meeting in person",
+    reportedBy: "Anonymous",
+    reportedAt: "2 days ago",
+    status: "open",
+  },
+  {
+    id: "rp2",
+    target: "User: @quickcash_deals",
+    reason: "Repeatedly messaging students off-platform",
+    reportedBy: "Femi O.",
+    reportedAt: "3 days ago",
+    status: "open",
+  },
+  {
+    id: "rp3",
+    target: "Business: QuickFix Phone Repairs",
+    reason: "Multiple complaints about undelivered repairs",
+    reportedBy: "3 students",
+    reportedAt: "1 week ago",
+    status: "open",
+  },
+  {
+    id: "rp4",
+    target: "Event: Hall Week: Amosun Hall",
+    reason: "Wrong venue listed",
+    reportedBy: "Blessing N.",
+    reportedAt: "2 weeks ago",
+    status: "resolved",
+  },
+];
+
+export const signupsByWeek = [
+  { week: "W1", students: 82, businesses: 3 },
+  { week: "W2", students: 104, businesses: 5 },
+  { week: "W3", students: 96, businesses: 2 },
+  { week: "W4", students: 128, businesses: 6 },
+  { week: "W5", students: 141, businesses: 4 },
+  { week: "W6", students: 119, businesses: 7 },
+];
+
+export const platformCategoryBreakdown = [
+  { category: "Food", count: 86 },
+  { category: "Fashion", count: 44 },
+  { category: "Services", count: 51 },
+  { category: "Electronics", count: 22 },
+  { category: "Student to Student", count: 15 },
+];

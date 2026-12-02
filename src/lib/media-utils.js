@@ -1,0 +1,99 @@
+import { formatNaira } from "@/lib/business-portal-context";
+
+export function resolveMediaImage(imageUrl, imageKey, folder, title) {
+  if (imageUrl) return imageUrl;
+  if (imageKey) {
+    if (imageKey.startsWith("http") || imageKey.startsWith("/")) return imageKey;
+    return `/images/${imageKey.replace(/\.[^.]+$/, "")}`;
+  }
+  const slug = String(title || "")
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+  return `/images/${folder}/${slug}`;
+}
+
+export function mapApiBusiness(b) {
+  return {
+    id: b.id,
+    title: b.name,
+    category: b.category,
+    description: b.description || "",
+    location: b.location || "",
+    phone: b.phone || "",
+    website: b.website || "",
+    status: b.is_open ? "Open" : "Closed",
+    hours: b.hours || "Opens 8:00 AM",
+    cta: b.category === "Food" ? "View Menu" : "View Products",
+    verified: b.verified,
+    productsCount: b.products_count ?? 0,
+    image: resolveMediaImage(b.image_url, b.image_key, "vendors", b.name),
+  };
+}
+
+export function mapApiListing(l) {
+  return {
+    id: l.id,
+    title: l.title,
+    category: l.category,
+    price: formatNaira(l.price_kobo),
+    seller: l.seller_name,
+    phone: l.phone || "",
+    location: l.location || "",
+    condition: l.condition || "Used",
+    postedAgo: l.created_at
+      ? new Date(l.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+      : "Recently",
+    image: resolveMediaImage(l.image_url, l.image_key, "listings", l.title),
+  };
+}
+
+export function mapApiEvent(e) {
+  const dateLabel = e.date_label || "";
+  const dayMatch = dateLabel.match(/\b(\d{1,2})\b/);
+  const monthMatch = dateLabel.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/i);
+  const count = Number(e.interested_count || 0);
+  const interested =
+    count >= 1000 ? `${(count / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(count);
+
+  return {
+    id: e.id,
+    title: e.title,
+    category: e.category,
+    day: dayMatch ? dayMatch[1].padStart(2, "0") : "01",
+    month: monthMatch ? monthMatch[1].toUpperCase() : "NOV",
+    date: dateLabel,
+    venue: e.venue,
+    interested,
+    price: String(e.price_label || "Free").replace(/^NGN\s+/i, "₦"),
+    description: e.description || "",
+    image: resolveMediaImage(e.image_url, e.image_key, "events", e.title),
+  };
+}
+
+export function mapApiPlace(p) {
+  return {
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    note: p.note || "",
+    lat: p.latitude ? Number(p.latitude) : null,
+    lng: p.longitude ? Number(p.longitude) : null,
+    image: resolveMediaImage(null, p.image_key, "places", p.id || p.name),
+  };
+}
+
+export function mapApiAnnouncement(a) {
+  return {
+    id: a.id,
+    title: a.title,
+    source: a.source,
+    tag: a.tag,
+    body: a.body || "",
+    verified: Boolean(a.verified),
+    postedAt: a.created_at
+      ? new Date(a.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+      : "Recently",
+  };
+}

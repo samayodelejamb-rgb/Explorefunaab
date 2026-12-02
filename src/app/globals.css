@@ -1,0 +1,245 @@
+@import "tailwindcss";
+
+:root {
+  /* Deep agricultural green — FUNAAB's identity, not a generic SaaS green */
+  --color-brand-50: #EDF4EE;
+  --color-brand-100: #D3E5D6;
+  --color-brand-200: #A7CBAD;
+  --color-brand-300: #7BAA87;
+  --color-brand-400: #4F8A64;
+  --color-brand-500: #2B6B45;
+  --color-brand-600: #1F5D3C;
+  --color-brand-700: #16472E;
+  --color-brand-800: #0F3521;
+  --color-brand-900: #0A2717;
+
+  /* Harvest gold accent — used sparingly */
+  --color-accent-400: #DDA85E;
+  --color-accent-500: #C98A3A;
+  --color-accent-600: #A96F28;
+
+  /* Tile / tag pastels */
+  --color-amber-50: #F6ECDD;
+  --color-amber-600: #B07C3C;
+  --color-violet-50: #EFEAFB;
+  --color-violet-600: #6E56C8;
+  --color-rose-50: #FBEAF0;
+  --color-rose-600: #C24E82;
+
+  /* Announcement tag pills */
+  --color-tag-blue-bg: #E4EEFB;
+  --color-tag-blue-text: #2A5FA6;
+  --color-tag-red-bg: #FBE7E7;
+  --color-tag-red-text: #B03A3A;
+  --color-tag-green-bg: #E4F3E8;
+  --color-tag-green-text: #2E7D46;
+  --color-tag-yellow-bg: #FBF3D6;
+  --color-tag-yellow-text: #91751C;
+
+  --color-ink: #111A14;
+  --color-ink-soft: #4A5851;
+  --color-ink-faint: #6E7C73;
+
+  --color-surface: #FFFFFF;
+  --color-bg: #F5F7F3;
+  --color-line: #E2E8E0;
+
+  /* Elevation: soft, green-tinted shadows rather than flat grey */
+  --shadow-card: 0 1px 2px rgba(16, 42, 27, 0.04), 0 1px 3px rgba(16, 42, 27, 0.05);
+  --shadow-lift: 0 14px 30px -12px rgba(16, 42, 27, 0.22), 0 2px 6px rgba(16, 42, 27, 0.06);
+}
+
+@theme inline {
+  --color-brand-50: var(--color-brand-50);
+  --color-brand-100: var(--color-brand-100);
+  --color-brand-200: var(--color-brand-200);
+  --color-brand-300: var(--color-brand-300);
+  --color-brand-400: var(--color-brand-400);
+  --color-brand-500: var(--color-brand-500);
+  --color-brand-600: var(--color-brand-600);
+  --color-brand-700: var(--color-brand-700);
+  --color-brand-800: var(--color-brand-800);
+  --color-brand-900: var(--color-brand-900);
+
+  --color-accent-400: var(--color-accent-400);
+  --color-accent-500: var(--color-accent-500);
+  --color-accent-600: var(--color-accent-600);
+
+  --color-amber-50: var(--color-amber-50);
+  --color-amber-600: var(--color-amber-600);
+  --color-violet-50: var(--color-violet-50);
+  --color-violet-600: var(--color-violet-600);
+  --color-rose-50: var(--color-rose-50);
+  --color-rose-600: var(--color-rose-600);
+
+  --color-tagblue-bg: var(--color-tag-blue-bg);
+  --color-tagblue-text: var(--color-tag-blue-text);
+  --color-tagred-bg: var(--color-tag-red-bg);
+  --color-tagred-text: var(--color-tag-red-text);
+  --color-taggreen-bg: var(--color-tag-green-bg);
+  --color-taggreen-text: var(--color-tag-green-text);
+  --color-tagyellow-bg: var(--color-tag-yellow-bg);
+  --color-tagyellow-text: var(--color-tag-yellow-text);
+
+  --color-ink: var(--color-ink);
+  --color-ink-soft: var(--color-ink-soft);
+  --color-ink-faint: var(--color-ink-faint);
+
+  --color-surface: var(--color-surface);
+  --color-bg: var(--color-bg);
+  --color-line: var(--color-line);
+
+  --font-sans: "Sora Variable", "Sora", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-body: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-hand: "Caveat Variable", "Caveat", cursive, ui-sans-serif, system-ui;
+}
+
+.font-hand {
+  font-family: var(--font-hand);
+  font-style: italic;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+}
+
+.font-display {
+  font-family: var(--font-sans);
+  letter-spacing: -0.015em;
+}
+
+/* Horizontal carousels: visible on touch, invisible scrollbar on desktop */
+.scroll-row {
+  scrollbar-width: none;
+}
+.scroll-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* ------------------------------------------------------------------
+   Refinement layer: shared surfaces, focus, motion
+   ------------------------------------------------------------------ */
+html {
+  scroll-behavior: smooth;
+}
+body {
+  font-feature-settings: "cv11", "ss01";
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: var(--color-brand-100);
+  color: var(--color-brand-900);
+}
+
+/* One consistent keyboard focus ring across the whole app */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* The standard surface: white, hairline border, a whisper of shadow */
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card);
+  }
+  /* Cards that are links/buttons rise slightly on hover */
+  .card-lift {
+    transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s ease,
+      border-color 0.25s ease;
+  }
+  .card-lift:hover {
+    transform: translateY(-3px);
+    border-color: var(--color-brand-200);
+    box-shadow: var(--shadow-lift);
+  }
+  .eyebrow {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-brand-600);
+  }
+  /* Soft staggered entrance for page sections */
+  .rise {
+    animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .rise-1 { animation-delay: 0.04s; }
+  .rise-2 { animation-delay: 0.1s; }
+  .rise-3 { animation-delay: 0.16s; }
+  .rise-4 { animation-delay: 0.22s; }
+}
+
+/* Menus and dialogs ease in rather than snapping */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background-color: rgba(17, 26, 20, 0.45);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.pop {
+  animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: top right;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The browser's default blue "x" in search boxes clashes with the brand; use a quiet one */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  cursor: pointer;
+  background: center / contain no-repeat
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236E7C73' stroke-width='2.5' stroke-linecap='round'><path d='M18 6 6 18M6 6l12 12'/></svg>");
+}
+
+/* Tactile press feedback on anything clickable */
+button:not(:disabled):active,
+a.card:active {
+  transform: scale(0.985);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+}

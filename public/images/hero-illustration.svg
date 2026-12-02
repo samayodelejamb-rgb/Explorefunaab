@@ -1,0 +1,44 @@
+<svg viewBox="0 0 800 320" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EAF3EC" />
+      <stop offset="100%" stop-color="#C7DFCE" />
+    </linearGradient>
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3F7A55" />
+      <stop offset="100%" stop-color="#2B6B45" />
+    </linearGradient>
+    <linearGradient id="hillNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F5D3C" />
+      <stop offset="100%" stop-color="#163F29" />
+    </linearGradient>
+    <linearGradient id="arch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F3521" />
+      <stop offset="100%" stop-color="#0B2818" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="320" fill="url(#sky)" />
+
+  <circle cx="670" cy="70" r="46" fill="#DDA85E" opacity="0.55" />
+  <circle cx="670" cy="70" r="30" fill="#DDA85E" opacity="0.8" />
+
+  <!-- Far rolling field -->
+  <path d="M0,190 C120,150 220,170 340,155 C470,138 560,175 800,150 L800,320 L0,320 Z" fill="url(#hillFar)" opacity="0.55" />
+
+  <!-- Stylised gate arch, evocative rather than a literal crest -->
+  <g opacity="0.9">
+    <path d="M330,320 C330,230 360,190 400,190 C440,190 470,230 470,320" fill="none" stroke="url(#arch)" stroke-width="14" stroke-linecap="round" />
+    <circle cx="400" cy="176" r="16" fill="#0F3521" />
+    <path d="M392,176 L400,166 L408,176 L400,186 Z" fill="#DDA85E" />
+  </g>
+
+  <!-- Near rolling field -->
+  <path d="M0,230 C140,200 260,245 400,225 C540,205 660,250 800,220 L800,320 L0,320 Z" fill="url(#hillNear)" />
+
+  <!-- Leaf accents -->
+  <g fill="#A7CBAD" opacity="0.7">
+    <path d="M90,250 C110,230 140,232 150,255 C130,265 100,268 90,250 Z" />
+    <path d="M700,260 C722,240 752,244 760,268 C740,278 710,280 700,260 Z" />
+  </g>
+</svg>

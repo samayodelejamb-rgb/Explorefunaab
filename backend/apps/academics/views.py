@@ -1,0 +1,295 @@
+from django.conf import settings
+from django.core.cache import cache
+from django.db import transaction
+from django.db.models import F
+from rest_framework import generics, status
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from apps.accounts.models import UserProfile
+from apps.accounts.permissions import IsApprovedCollegePresidentOrAdmin
+from apps.academics.models import College, Course, CourseMaterial, TimetablePackage, TimetableSlot
+from apps.academics.serializers import (
+    CollegeSerializer,
+    CourseMaterialSerializer,
+    MaterialUploadUrlSerializer,
+    TimetablePackageSerializer,
+    TimetablePublishSerializer,
+)
+from apps.academics.tasks import verify_uploaded_material
+from core.audit import record_audit_log
+from core.storage import ALLOWED_MATERIAL_MIME_TYPES, generate_presigned_download, generate_presigned_upload
+
+
+MAX_MATERIAL_BYTES = 25 * 1024 * 1024  # 25 MB
+
+
+class CollegeListView(generics.ListAPIView):
+    permission_classes = [AllowAny]
+    serializer_class = CollegeSerializer
+    pagination_class = None
+
+    def list(self, request, *args, **kwargs):
+        cached = cache.get("academics:colleges")
+        if cached is not None:
+            return Response(cached)
+        data = CollegeSerializer(College.objects.prefetch_related("departments").all(), many=True).data
+        cache.set("academics:colleges", data, timeout=3600)
+        return Response(data)
+
+
+def _row_matches_scope(row: dict, department: str, level: str) -> bool:
+    if department and (row.get("department") or "").strip().lower() != department.lower():
+        return False
+    if level:
+        row_level = (row.get("level") or "").strip().upper()
+        if row_level and row_level != level:
+            return False
+    return True
+
+
+class ActiveTimetableView(APIView):
+    """Returns the newest published timetable package for a college (optionally filtered by department and level)."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        college_id = (request.query_params.get("college") or "COLAMRUD").strip().upper()
+        department = (request.query_params.get("department") or "").strip()
+        level = (request.query_params.get("level") or "").strip().upper()
+        if level == "ALL":
+            level = ""
+
+        cache_key = f"academics:timetables:{college_id}"
+        packages = cache.get(cache_key)
+        if packages is None:
+            qs = (
+                TimetablePackage.objects.filter(college_id=college_id, is_published=True)
+                .prefetch_related("courses", "timetable")[:25]
+            )
+            packages = TimetablePackageSerializer(qs, many=True).data
+            cache.set(cache_key, packages, timeout=1800)
+
+        if not packages:
+            return Response({"package": None, "courses": [], "timetable": []})
+
+        selected = None
+        if department or level:
+            for pkg in packages:
+                if any(_row_matches_scope(c, department, level) for c in pkg["courses"]) or any(
+                    _row_matches_scope(s, department, level) for s in pkg["timetable"]
+                ):
+                    selected = pkg
+                    break
+        else:
+            selected = packages[0]
+
+        if not selected:
+            return Response({"package": None, "courses": [], "timetable": []})
+
+        courses = [c for c in selected["courses"] if _row_matches_scope(c, department, level)]
+        slots = [s for s in selected["timetable"] if _row_matches_scope(s, department, level)]
+
+        return Response(
+            {
+                "package": {
+                    "id": selected["id"],
+                    "college_id": selected["college_id"],
+                    "semester_label": selected["semester_label"],
+                    "note": selected["note"],
+                    "author_name": selected["author_name"],
+                    "author_role": selected["author_role"],
+                    "published_at": selected["published_at"],
+                },
+                "courses": courses,
+                "timetable": slots,
+            }
+        )
+
+
+class TimetablePublishListView(generics.ListCreateAPIView):
+    """List published packages or publish a new package (Admin or approved College President)."""
+
+    serializer_class = TimetablePackageSerializer
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsApprovedCollegePresidentOrAdmin()]
+        return [AllowAny()]
+
+    def get_queryset(self):
+        qs = TimetablePackage.objects.filter(is_published=True).prefetch_related("courses", "timetable")
+        college = self.request.query_params.get("college")
+        if college:
+            qs = qs.filter(college_id=college.strip().upper())
+        return qs
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        serializer = TimetablePublishSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        user = request.user
+        # Force College Presidents to publish strictly for their own college
+        if user.role == UserProfile.Role.COLLEGE_PRESIDENT:
+            college_id = user.college_id
+            author_role = "College President"
+        else:
+            college_id = (data.get("college_id") or "").strip().upper()
+            author_role = "Admin"
+
+        college = generics.get_object_or_404(College, id=college_id)
+
+        package = TimetablePackage.objects.create(
+            college=college,
+            semester_label=data["semester_label"],
+            note=data.get("note", ""),
+            author=user,
+            author_name=user.full_name,
+            author_role=author_role,
+        )
+
+        Course.objects.bulk_create(
+            [Course(package=package, **c) for c in data.get("courses", [])]
+        )
+        TimetableSlot.objects.bulk_create(
+            [TimetableSlot(package=package, **s) for s in data.get("timetable", [])]
+        )
+
+        cache.delete(f"academics:timetables:{college.id}")
+        record_audit_log(
+            actor=user,
+            action="Published timetable update for",
+            target=f"{college.id} — {package.semester_label}",
+            request=request,
+        )
+        return Response(TimetablePackageSerializer(package).data, status=status.HTTP_201_CREATED)
+
+
+class TimetableDetailView(generics.DestroyAPIView):
+    permission_classes = [IsApprovedCollegePresidentOrAdmin]
+    queryset = TimetablePackage.objects.all()
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        cache.delete(f"academics:timetables:{instance.college_id}")
+        record_audit_log(
+            actor=self.request.user,
+            action="Removed timetable update for",
+            target=f"{instance.college_id} — {instance.semester_label}",
+            request=self.request,
+        )
+        instance.delete()
+
+
+class MaterialUploadUrlView(APIView):
+    """Generates a 120s presigned POST URL to Neon Object Storage (funaab-private)."""
+
+    permission_classes = [IsApprovedCollegePresidentOrAdmin]
+
+    def post(self, request):
+        serializer = MaterialUploadUrlSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        college_id = (
+            request.user.college_id
+            if request.user.role == UserProfile.Role.COLLEGE_PRESIDENT
+            else (request.data.get("college_id") or "GENERAL").upper()
+        )
+        prefix = f"materials/{college_id}/{data['course_code'].strip().upper().replace(' ', '')}"
+        presigned = generate_presigned_upload(
+            bucket=settings.NEON_PRIVATE_BUCKET,
+            prefix=prefix,
+            filename=data["filename"],
+            content_type=data["content_type"],
+            max_bytes=MAX_MATERIAL_BYTES,
+        )
+        return Response(presigned, status=status.HTTP_200_OK)
+
+
+class CourseMaterialListCreateView(generics.ListCreateAPIView):
+    serializer_class = CourseMaterialSerializer
+    filterset_fields = ["college_id", "department", "level", "course_code", "kind", "session"]
+    search_fields = ["title", "course_code", "course_title", "department"]
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsApprovedCollegePresidentOrAdmin()]
+        return [AllowAny()]
+
+    def get_queryset(self):
+        return CourseMaterial.objects.exclude(scan_status=CourseMaterial.ScanStatus.REJECTED)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        user = self.request.user
+        requested_college = serializer.validated_data.pop("college_id", None)
+        college_id = user.college_id if user.role == UserProfile.Role.COLLEGE_PRESIDENT else requested_college
+        college = College.objects.filter(id=college_id).first() if college_id else None
+        uploader_role = "College President" if user.role == UserProfile.Role.COLLEGE_PRESIDENT else "Admin"
+        mime = serializer.validated_data.get("mime_type", "application/pdf")
+        fmt = serializer.validated_data.get("format") or ALLOWED_MATERIAL_MIME_TYPES.get(mime, "PDF")
+
+        material = serializer.save(
+            college=college,
+            course_code=serializer.validated_data["course_code"].strip().upper(),
+            format=fmt,
+            uploader=user,
+            uploaded_by=user.full_name,
+            uploader_role=uploader_role,
+            verified=True,
+            scan_status=CourseMaterial.ScanStatus.CLEAN if not settings.AWS_ENDPOINT_URL_S3 else CourseMaterial.ScanStatus.PENDING,
+        )
+        if material.file_key and settings.AWS_ENDPOINT_URL_S3:
+            verify_uploaded_material(str(material.id))
+            material.refresh_from_db()
+            if material.scan_status == CourseMaterial.ScanStatus.REJECTED:
+                raise ValidationError("Uploaded file contents do not match the selected file format.")
+
+        record_audit_log(
+            actor=user,
+            action="Uploaded course material:",
+            target=f"{material.course_code} — {material.title}",
+            request=self.request,
+        )
+
+
+class CourseMaterialDetailView(generics.DestroyAPIView):
+    permission_classes = [IsApprovedCollegePresidentOrAdmin]
+    queryset = CourseMaterial.objects.all()
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        record_audit_log(
+            actor=self.request.user,
+            action="Removed course material:",
+            target=f"{instance.course_code} — {instance.title}",
+            request=self.request,
+        )
+        instance.delete()
+
+
+class CourseMaterialDownloadView(APIView):
+    """Increments download count and returns a 5-min presigned GET URL from Neon Object Storage."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk):
+        material = generics.get_object_or_404(CourseMaterial, pk=pk)
+        CourseMaterial.objects.filter(pk=pk).update(download_count=F("download_count") + 1)
+        url = (
+            generate_presigned_download(material.file_key)
+            if material.file_key and settings.AWS_ENDPOINT_URL_S3
+            else None
+        )
+        return Response(
+            {
+                "id": str(material.id),
+                "title": material.title,
+                "course_code": material.course_code,
+                "download_url": url,
+            }
+        )

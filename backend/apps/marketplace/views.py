@@ -1,0 +1,230 @@
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import Http404
+from rest_framework import generics, status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from apps.accounts.models import UserProfile
+from apps.accounts.permissions import IsApprovedBusinessOwner, IsPlatformAdmin
+from apps.marketplace.models import Business, Product, StudentListing
+from apps.marketplace.serializers import (
+    AdminBusinessStatusSerializer,
+    BusinessApplySerializer,
+    BusinessMediaUploadUrlSerializer,
+    BusinessSerializer,
+    ProductSerializer,
+    StudentListingSerializer,
+)
+from core.audit import record_audit_log
+from core.storage import generate_presigned_upload, get_public_object_url
+
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+def _get_owned_business(user: UserProfile) -> Business:
+    biz = Business.objects.filter(owner=user).order_by("-submitted_at").first()
+    if not biz:
+        raise Http404("Business profile not found.")
+    return biz
+
+
+class PublicBusinessListView(generics.ListAPIView):
+    permission_classes = [AllowAny]
+    serializer_class = BusinessSerializer
+    filterset_fields = ["category", "verified"]
+    search_fields = ["name", "category", "location"]
+
+    def get_queryset(self):
+        return Business.objects.filter(status=Business.Status.APPROVED).annotate(
+            available_products_count=Count("products", filter=Q(products__is_available=True))
+        )
+
+
+class PublicBusinessDetailView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk):
+        biz = generics.get_object_or_404(Business, pk=pk, status=Business.Status.APPROVED)
+        data = BusinessSerializer(biz).data
+        data["products"] = ProductSerializer(biz.products.filter(is_available=True), many=True).data
+        return Response(data)
+
+
+class BusinessApplyView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request):
+        serializer = BusinessApplySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        profile = request.user
+        if profile.role == UserProfile.Role.STUDENT:
+            profile.role = UserProfile.Role.BUSINESS
+            profile.status = UserProfile.Status.PENDING
+            profile.save(update_fields=["role", "status", "updated_at"])
+
+        business = Business.objects.create(
+            owner=profile,
+            name=data["name"].strip(),
+            category=data["category"].strip(),
+            phone=data["phone"].strip(),
+            location=data["location"].strip(),
+            status=Business.Status.PENDING,
+        )
+        return Response(BusinessSerializer(business).data, status=status.HTTP_201_CREATED)
+
+
+class StudentListingListCreateView(generics.ListCreateAPIView):
+    serializer_class = StudentListingSerializer
+    filterset_fields = ["category"]
+    search_fields = ["title", "location"]
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAuthenticated()]
+        return [AllowAny()]
+
+    def get_queryset(self):
+        return StudentListing.objects.filter(status=StudentListing.Status.ACTIVE)
+
+    def perform_create(self, serializer):
+        serializer.save(seller=self.request.user, seller_name=self.request.user.full_name)
+
+
+class BusinessPortalProfileView(generics.RetrieveUpdateAPIView):
+    permission_classes = [IsApprovedBusinessOwner]
+    serializer_class = BusinessSerializer
+
+    def get_object(self):
+        return _get_owned_business(self.request.user)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        biz = serializer.save()
+        if biz.owner and biz.name and biz.owner.full_name != biz.name:
+            biz.owner.full_name = biz.name
+            biz.owner.save(update_fields=["full_name", "updated_at"])
+        record_audit_log(
+            actor=self.request.user,
+            action="Updated store profile for",
+            target=f"Business: {biz.name}",
+            request=self.request,
+        )
+
+
+class BusinessPortalProductListCreateView(generics.ListCreateAPIView):
+    permission_classes = [IsApprovedBusinessOwner]
+    serializer_class = ProductSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        biz = _get_owned_business(self.request.user)
+        return Product.objects.filter(business=biz)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        biz = _get_owned_business(self.request.user)
+        product = serializer.save(business=biz)
+        record_audit_log(
+            actor=self.request.user,
+            action="Added product",
+            target=f"{biz.name} — {product.name}",
+            request=self.request,
+        )
+
+
+class BusinessPortalProductDetailView(generics.RetrieveUpdateDestroyAPIView):
+    permission_classes = [IsApprovedBusinessOwner]
+    serializer_class = ProductSerializer
+
+    def get_queryset(self):
+        return Product.objects.filter(business__owner=self.request.user)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        product = serializer.save()
+        record_audit_log(
+            actor=self.request.user,
+            action="Updated product",
+            target=f"{product.business.name} — {product.name}",
+            request=self.request,
+        )
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        record_audit_log(
+            actor=self.request.user,
+            action="Removed product",
+            target=f"{instance.business.name} — {instance.name}",
+            request=self.request,
+        )
+        instance.delete()
+
+
+class BusinessMediaUploadUrlView(APIView):
+    """Generates a 120s presigned POST URL to Neon Object Storage (funaab-public)."""
+
+    permission_classes = [IsApprovedBusinessOwner]
+
+    def post(self, request):
+        serializer = BusinessMediaUploadUrlSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        biz = _get_owned_business(request.user)
+        presigned = generate_presigned_upload(
+            bucket=settings.NEON_PUBLIC_BUCKET,
+            prefix=f"uploads/businesses/{biz.id}",
+            filename=data["filename"],
+            content_type=data["content_type"],
+            max_bytes=MAX_IMAGE_BYTES,
+        )
+        presigned["public_url"] = get_public_object_url(presigned["key"])
+        return Response(presigned, status=status.HTTP_200_OK)
+
+
+class AdminBusinessListView(generics.ListAPIView):
+    permission_classes = [IsPlatformAdmin]
+    serializer_class = BusinessSerializer
+    filterset_fields = ["status", "category"]
+    search_fields = ["name", "location"]
+    queryset = Business.objects.all()
+
+
+class AdminBusinessDetailView(generics.RetrieveUpdateAPIView):
+    permission_classes = [IsPlatformAdmin]
+    queryset = Business.objects.all()
+    serializer_class = BusinessSerializer
+
+    @transaction.atomic
+    def patch(self, request, *args, **kwargs):
+        biz = self.get_object()
+        serializer = AdminBusinessStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        next_status = serializer.validated_data["status"]
+
+        biz.status = next_status
+        biz.verified = next_status == Business.Status.APPROVED
+        biz.save(update_fields=["status", "verified"])
+
+        if biz.owner and biz.owner.role == UserProfile.Role.BUSINESS:
+            biz.owner.status = (
+                UserProfile.Status.APPROVED
+                if next_status == Business.Status.APPROVED
+                else UserProfile.Status.SUSPENDED
+                if next_status == Business.Status.SUSPENDED
+                else UserProfile.Status.PENDING
+            )
+            biz.owner.save(update_fields=["status", "updated_at"])
+
+        record_audit_log(
+            actor=request.user,
+            action=f"Set business status ({next_status}) for",
+            target=f"Business: {biz.name}",
+            request=request,
+        )
+        return Response(BusinessSerializer(biz).data)
