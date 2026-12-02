@@ -37,7 +37,19 @@ function SubCard({ icon: Icon, tint, title, count, children, empty, footer, foot
   );
 }
 
-export function YourDayPanel({ classes, deadlines, events, notice }) {
+export function YourDayPanel({
+  classes = [],
+  deadlines = [],
+  events = [],
+  notice = null,
+  loading = false,
+  loadingClasses = false,
+}) {
+  const safeClasses = Array.isArray(classes) ? classes : [];
+  const safeDeadlines = Array.isArray(deadlines) ? deadlines : [];
+  const safeEvents = Array.isArray(events) ? events : [];
+  const noticeText = typeof notice?.text === "string" ? notice.text.trim() : "";
+
   const today = new Date().toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -59,12 +71,12 @@ export function YourDayPanel({ classes, deadlines, events, notice }) {
           icon={CalendarDays}
           tint="bg-brand-100 text-brand-700"
           title="Today's Classes"
-          count={classes.length}
-          empty="No classes today."
+          count={safeClasses.length}
+          empty={loadingClasses ? "Loading classes…" : "No classes today."}
           footer="View timetable"
           footerHref="/academics"
         >
-          {classes.map((c, i) => (
+          {safeClasses.map((c, i) => (
             <div key={c.id} className="flex gap-2.5">
               <span className={`w-1 shrink-0 rounded-full ${BAR_COLORS[i % BAR_COLORS.length]}`} />
               <div className="min-w-0">
@@ -82,12 +94,12 @@ export function YourDayPanel({ classes, deadlines, events, notice }) {
           icon={ClipboardList}
           tint="bg-tagred-bg text-tagred-text"
           title="Upcoming Deadline"
-          count={deadlines.length}
+          count={safeDeadlines.length}
           empty="Nothing due soon."
           footer="View details"
           footerHref="/academics"
         >
-          {deadlines.map((d) => (
+          {safeDeadlines.map((d) => (
             <div key={d.id} className="flex gap-2.5">
               <span className="w-1 shrink-0 rounded-full bg-red-400" />
               <div className="min-w-0">
@@ -102,12 +114,12 @@ export function YourDayPanel({ classes, deadlines, events, notice }) {
           icon={PartyPopper}
           tint="bg-violet-50 text-violet-600"
           title="Today's Events"
-          count={events.length}
-          empty="No events today."
+          count={safeEvents.length}
+          empty={loading ? "Loading events…" : "No events today."}
           footer="View all events"
           footerHref="/events"
         >
-          {events.map((e) => (
+          {safeEvents.map((e) => (
             <div key={e.id} className="flex gap-2.5">
               <span className="w-1 shrink-0 rounded-full bg-violet-500" />
               <div className="min-w-0">
@@ -124,10 +136,13 @@ export function YourDayPanel({ classes, deadlines, events, notice }) {
           icon={AlertCircle}
           tint="bg-amber-50 text-amber-600"
           title="Important Notice"
+          empty={loading ? "Loading notice…" : "No important notices yet."}
           footer="View details"
           footerHref="/academics"
         >
-          <p className="text-sm leading-relaxed text-ink-soft">{notice.text}</p>
+          {noticeText ? (
+            <p className="text-sm leading-relaxed text-ink-soft">{noticeText}</p>
+          ) : null}
         </SubCard>
       </div>
     </section>

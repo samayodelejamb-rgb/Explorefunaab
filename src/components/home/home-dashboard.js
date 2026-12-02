@@ -23,7 +23,7 @@ import {
 import { weather, quickActions, marketplaceCategories } from "@/lib/mock-data";
 
 export function HomeDashboard() {
-  const { weeklyTimetable } = useMyAcademics();
+  const { weeklyTimetable, loadingAcademics } = useMyAcademics();
   const [events, setEvents] = useState([]);
   const [businesses, setBusinesses] = useState([]);
   const [listings, setListings] = useState([]);
@@ -151,6 +151,8 @@ export function HomeDashboard() {
             deadlines={[]}
             events={todaysEventsSummary}
             notice={latestNotice}
+            loading={loading}
+            loadingClasses={loadingAcademics}
           />
           <PopularEventsCarousel events={events} loading={loading} />
           <MarketplacePreview categories={marketplaceCategories} items={businesses} loading={loading} />
