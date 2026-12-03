@@ -169,7 +169,7 @@ export function AuthProvider({ children }) {
     }
     const { error } = await authClient.requestPasswordReset({
       email: cleanEmail,
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${window.location.origin}/reset-password`,
     });
     if (error) {
       return { success: false, error: error.message || "Could not send reset instructions." };
@@ -178,6 +178,24 @@ export function AuthProvider({ children }) {
       success: true,
       message: "If an account exists with that email, we sent password reset instructions.",
     };
+  }
+
+  async function resetPassword({ token, newPassword }) {
+    if (!token) {
+      return { success: false, error: "Reset link is invalid or missing a token." };
+    }
+    if (!newPassword || newPassword.length < 6) {
+      return { success: false, error: "Password must be at least 6 characters." };
+    }
+    const { error } = await authClient.resetPassword({
+      token,
+      newPassword,
+    });
+    if (error) {
+      return { success: false, error: error.message || "This reset link is invalid or has expired." };
+    }
+    clearAuthTokenCache();
+    return { success: true };
   }
 
   async function logout() {
@@ -195,7 +213,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, login, signup, logout, refreshSession, requestPasswordReset }}>
+    <AuthContext.Provider value={{ session, login, signup, logout, refreshSession, requestPasswordReset, resetPassword }}>
       {children}
     </AuthContext.Provider>
   );
