@@ -263,7 +263,7 @@ export default function MarketplacePage() {
                       scrim="bg-gradient-to-t from-black/35 via-transparent to-transparent"
                     />
                     {item.verified && (
-                      <span className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full bg-white/95 px-2 py-1 text-[10px] font-bold text-brand-700 shadow-sm">
+                      <span className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full border border-line bg-surface/90 px-2 py-1 text-[10px] font-bold text-brand-700 shadow-sm backdrop-blur-md">
                         <BadgeCheck className="h-3 w-3" /> Verified
                       </span>
                     )}
@@ -344,7 +344,7 @@ export default function MarketplacePage() {
                         imgClassName="transition duration-500 group-hover:scale-105"
                         scrim="bg-gradient-to-t from-black/35 via-transparent to-transparent"
                       />
-                      <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-2.5 py-1 text-sm font-bold text-ink shadow-sm">
+                      <span className="absolute bottom-3 left-3 rounded-full border border-line bg-surface/90 px-2.5 py-1 text-sm font-bold text-ink shadow-sm backdrop-blur-md">
                         {item.price}
                       </span>
                       {item.condition && (

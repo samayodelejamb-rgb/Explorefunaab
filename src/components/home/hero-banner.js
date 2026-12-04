@@ -62,7 +62,7 @@ export function HeroBanner() {
               e.preventDefault();
               go(query);
             }}
-            className="flex items-center gap-2 rounded-full bg-white p-1.5 pl-5 shadow-lg ring-1 ring-black/5"
+            className="flex items-center gap-2 rounded-full border border-line bg-surface/95 p-1.5 pl-5 shadow-lg backdrop-blur-md"
           >
             <Search className="h-4 w-4 shrink-0 text-ink-faint" />
             <input

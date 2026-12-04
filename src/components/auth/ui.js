@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/lib/auth-context";
 
 // ---------------------------------------------------------------------------
@@ -92,16 +93,21 @@ export function AuthShell({ title, subtitle, cta, ctaHref, children }) {
       {/* Form half */}
       <div className="flex min-h-screen flex-col px-5 py-8 sm:px-10 lg:min-h-0 lg:justify-center">
         <div className="mx-auto w-full max-w-md">
-          <div className="flex items-center justify-between lg:justify-end">
-            <MobileBrandHeader />
-            {cta && (
-              <p className="text-sm text-ink-faint lg:hidden">
-                {cta}{" "}
-                <Link href={ctaHref} className="font-medium text-brand-600 hover:text-brand-700">
-                  {cta === "New to Explore FUNAAB?" ? "Sign up" : "Log in"}
-                </Link>
-              </p>
-            )}
+          <div className="flex items-center justify-between gap-2">
+            <div className="lg:hidden">
+              <MobileBrandHeader />
+            </div>
+            <div className="ml-auto flex items-center gap-3">
+              {cta && (
+                <p className="text-sm text-ink-faint lg:hidden">
+                  {cta}{" "}
+                  <Link href={ctaHref} className="font-medium text-brand-600 hover:text-brand-700">
+                    {cta === "New to Explore FUNAAB?" ? "Sign up" : "Log in"}
+                  </Link>
+                </p>
+              )}
+              <ThemeToggle />
+            </div>
           </div>
 
           <div className="mt-8 lg:mt-0">

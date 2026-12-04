@@ -6,6 +6,7 @@ import { Store, ShieldCheck, Clock, LogOut } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useBusinessPortalOptional } from "@/lib/business-portal-context";
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const STATUS_STYLES = {
   approved: { label: "Verified Business", icon: ShieldCheck, className: "bg-brand-50 text-brand-700" },
@@ -41,6 +42,7 @@ export function BusinessTopHeader() {
       </Link>
 
       <div className="ml-auto flex items-center gap-3">
+        <ThemeToggle />
         <span
           className={`hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium sm:flex ${status.className}`}
         >

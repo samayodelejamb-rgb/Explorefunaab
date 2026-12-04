@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { GraduationCap, Building2, BookOpen, Mail, CalendarDays, ShoppingBag, Store, Users2, Ticket, ArrowRight } from "lucide-react";
+import { GraduationCap, Building2, BookOpen, Mail, CalendarDays, ShoppingBag, Store, Users2, Ticket, ArrowRight, Palette } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { SectionHeader } from "@/components/home/section-header";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Photo } from "@/components/photo";
 import { apiRequest, unwrapList } from "@/lib/api";
 import { mapApiListing } from "@/lib/media-utils";
@@ -175,6 +176,11 @@ export default function ProfilePage() {
 
         <div className="flex min-w-0 flex-col gap-6">
           <section className="rise card p-5">
+            <SectionHeader icon={Palette} title="Appearance" subtitle="Choose Light or Dark Glossy mode" />
+            <ThemeToggle variant="segmented" />
+          </section>
+
+          <section className="rise card p-5">
             <SectionHeader icon={Mail} title="Account" />
             <dl className="flex flex-col divide-y divide-line text-sm">
               <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
@@ -201,7 +207,7 @@ export default function ProfilePage() {
             <p className="relative mt-1 text-sm text-white/80">Apply to be listed on the Explore FUNAAB marketplace.</p>
             <Link
               href="/business/apply"
-              className="relative mt-4 flex w-full items-center justify-center rounded-xl bg-white py-2.5 text-sm font-semibold text-brand-800 transition hover:bg-brand-50"
+              className="relative mt-4 flex w-full items-center justify-center rounded-xl bg-white py-2.5 text-sm font-semibold text-[#0F3521] transition hover:bg-[#EDF4EE]"
             >
               Apply for a Business Account
             </Link>

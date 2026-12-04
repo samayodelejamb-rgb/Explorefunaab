@@ -1,52 +1,95 @@
 @import "tailwindcss";
 
 :root {
-  /* Deep agricultural green — FUNAAB's identity, not a generic SaaS green */
-  --color-brand-50: #EDF4EE;
-  --color-brand-100: #D3E5D6;
-  --color-brand-200: #A7CBAD;
-  --color-brand-300: #7BAA87;
-  --color-brand-400: #4F8A64;
-  --color-brand-500: #2B6B45;
-  --color-brand-600: #1F5D3C;
-  --color-brand-700: #16472E;
-  --color-brand-800: #0F3521;
-  --color-brand-900: #0A2717;
+  /* Automatically follow OS preference unless pinned via <meta name="color-scheme"> */
+  color-scheme: light dark;
+  --color-scheme: light;
 
-  /* Harvest gold accent — used sparingly */
-  --color-accent-400: #DDA85E;
-  --color-accent-500: #C98A3A;
-  --color-accent-600: #A96F28;
+  /* Deep agricultural green — FUNAAB's identity, adapting cleanly for Dark Mode Glossy */
+  --color-brand-50: light-dark(#EDF4EE, #112A1C);
+  --color-brand-100: light-dark(#D3E5D6, #193C28);
+  --color-brand-200: light-dark(#A7CBAD, #285E40);
+  --color-brand-300: light-dark(#7BAA87, #489D6C);
+  --color-brand-400: light-dark(#4F8A64, #62C88C);
+  --color-brand-500: light-dark(#2B6B45, #2E9158);
+  --color-brand-600: light-dark(#1F5D3C, #237A4B);
+  --color-brand-700: light-dark(#16472E, #1B613B);
+  --color-brand-800: light-dark(#0F3521, #103A23);
+  --color-brand-900: light-dark(#0A2717, #081C11);
 
-  /* Tile / tag pastels */
-  --color-amber-50: #F6ECDD;
-  --color-amber-600: #B07C3C;
-  --color-violet-50: #EFEAFB;
-  --color-violet-600: #6E56C8;
-  --color-rose-50: #FBEAF0;
-  --color-rose-600: #C24E82;
+  /* Readable emerald text tokens for surfaces/pills */
+  --color-brand-ink-600: light-dark(#1F5D3C, #6CE09C);
+  --color-brand-ink-700: light-dark(#16472E, #84EEB0);
+  --color-brand-ink-800: light-dark(#0F3521, #A6F6C7);
+
+  /* Harvest gold accent */
+  --color-accent-400: light-dark(#DDA85E, #E6B56E);
+  --color-accent-500: light-dark(#C98A3A, #D99B48);
+  --color-accent-600: light-dark(#A96F28, #F2BA68);
+
+  /* Tile / tag pastels (translucent tinted glass in Dark Glossy mode) */
+  --color-amber-50: light-dark(#F6ECDD, rgba(217, 152, 67, 0.16));
+  --color-amber-600: light-dark(#B07C3C, #F2BE72);
+  --color-violet-50: light-dark(#EFEAFB, rgba(139, 114, 240, 0.18));
+  --color-violet-600: light-dark(#6E56C8, #C4B5FD);
+  --color-rose-50: light-dark(#FBEAF0, rgba(229, 98, 154, 0.18));
+  --color-rose-600: light-dark(#C24E82, #FF96C2);
 
   /* Announcement tag pills */
-  --color-tag-blue-bg: #E4EEFB;
-  --color-tag-blue-text: #2A5FA6;
-  --color-tag-red-bg: #FBE7E7;
-  --color-tag-red-text: #B03A3A;
-  --color-tag-green-bg: #E4F3E8;
-  --color-tag-green-text: #2E7D46;
-  --color-tag-yellow-bg: #FBF3D6;
-  --color-tag-yellow-text: #91751C;
+  --color-tag-blue-bg: light-dark(#E4EEFB, rgba(59, 130, 246, 0.18));
+  --color-tag-blue-text: light-dark(#2A5FA6, #93C5FD);
+  --color-tag-red-bg: light-dark(#FBE7E7, rgba(239, 68, 68, 0.18));
+  --color-tag-red-text: light-dark(#B03A3A, #FCA5A5);
+  --color-tag-green-bg: light-dark(#E4F3E8, rgba(46, 179, 98, 0.18));
+  --color-tag-green-text: light-dark(#2E7D46, #86EFAC);
+  --color-tag-yellow-bg: light-dark(#FBF3D6, rgba(234, 179, 8, 0.18));
+  --color-tag-yellow-text: light-dark(#91751C, #FDE047);
 
-  --color-ink: #111A14;
-  --color-ink-soft: #4A5851;
-  --color-ink-faint: #6E7C73;
+  --color-ink: light-dark(#111A14, #EFF6F1);
+  --color-ink-soft: light-dark(#4A5851, #B6C7BC);
+  --color-ink-faint: light-dark(#6E7C73, #8A9E92);
 
-  --color-surface: #FFFFFF;
-  --color-bg: #F5F7F3;
-  --color-line: #E2E8E0;
+  --color-surface: light-dark(#FFFFFF, rgba(15, 25, 19, 0.78));
+  --color-bg: light-dark(#F5F7F3, #070C09);
+  --color-line: light-dark(#E2E8E0, rgba(186, 228, 202, 0.15));
 
-  /* Elevation: soft, green-tinted shadows rather than flat grey */
-  --shadow-card: 0 1px 2px rgba(16, 42, 27, 0.04), 0 1px 3px rgba(16, 42, 27, 0.05);
-  --shadow-lift: 0 14px 30px -12px rgba(16, 42, 27, 0.22), 0 2px 6px rgba(16, 42, 27, 0.06);
+  /* Glossy glass & atmospheric depth tokens (transparent in Light mode) */
+  --color-backdrop-glow-1: light-dark(transparent, rgba(46, 155, 92, 0.18));
+  --color-backdrop-glow-2: light-dark(transparent, rgba(217, 152, 67, 0.10));
+  --color-backdrop-glow-3: light-dark(transparent, rgba(22, 71, 46, 0.22));
+  --color-card-sheen: light-dark(transparent, rgba(255, 255, 255, 0.055));
+  --color-card-specular: light-dark(transparent, rgba(255, 255, 255, 0.12));
+  --color-card-specular-hover: light-dark(transparent, rgba(255, 255, 255, 0.22));
+  --color-card-shadow-drop: light-dark(rgba(16, 42, 27, 0.05), rgba(0, 0, 0, 0.70));
+  --color-card-lift-drop: light-dark(rgba(16, 42, 27, 0.22), rgba(0, 0, 0, 0.88));
+  --color-card-lift-glow: light-dark(transparent, rgba(74, 222, 128, 0.22));
+  --color-scrim-modal: light-dark(rgba(17, 26, 20, 0.45), rgba(4, 9, 6, 0.72));
+
+  /* Browser UI theming */
+  --color-scrollbar-track: light-dark(#EFF3EE, #080E0A);
+  --color-scrollbar-thumb: light-dark(#B9C8BE, #2A3F32);
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+
+  /* Elevation + crisp specular glass top rim */
+  --shadow-card: 0 2px 10px -2px var(--color-card-shadow-drop), inset 0 1px 0 var(--color-card-specular);
+  --shadow-lift: 0 18px 36px -12px var(--color-card-lift-drop), 0 0 24px -6px var(--color-card-lift-glow),
+    inset 0 1px 0 var(--color-card-specular-hover);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-scheme: dark;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  --color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+  --color-scheme: light;
 }
 
 @theme inline {
@@ -99,10 +142,22 @@
   font-style: italic;
 }
 
+html {
+  scroll-behavior: smooth;
+  accent-color: light-dark(#1F5D3C, #4ADE80);
+}
+
 body {
-  background: var(--color-bg);
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(60rem 36rem at 10% -6%, var(--color-backdrop-glow-1), transparent 62%),
+    radial-gradient(50rem 32rem at 92% 4%, var(--color-backdrop-glow-2), transparent 60%),
+    radial-gradient(48rem 34rem at 50% 105%, var(--color-backdrop-glow-3), transparent 65%);
+  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-body);
+  font-feature-settings: "cv11", "ss01";
+  text-rendering: optimizeLegibility;
 }
 
 .font-display {
@@ -118,19 +173,73 @@ body {
   display: none;
 }
 
-/* ------------------------------------------------------------------
-   Refinement layer: shared surfaces, focus, motion
-   ------------------------------------------------------------------ */
-html {
-  scroll-behavior: smooth;
-}
-body {
-  font-feature-settings: "cv11", "ss01";
-  text-rendering: optimizeLegibility;
-}
 ::selection {
   background: var(--color-brand-100);
-  color: var(--color-brand-900);
+  color: var(--color-brand-ink-800);
+}
+
+/* Theme toggle pre-hydration visibility branching */
+.if-dark {
+  display: none;
+}
+.if-light {
+  display: inline-flex;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .if-dark {
+    display: inline-flex;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .if-light {
+    display: none;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .if-dark {
+  display: inline-flex;
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .if-light {
+  display: none;
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]) .if-dark {
+  display: none;
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]) .if-light {
+  display: inline-flex;
+}
+
+/* Readable brand-ink text on dark glass surfaces while keeping bg-brand-600..900 vibrant for white text */
+@layer utilities {
+  .text-brand-600 {
+    color: var(--color-brand-ink-600);
+  }
+  .text-brand-700 {
+    color: var(--color-brand-ink-700);
+  }
+  .text-brand-800,
+  .text-brand-900 {
+    color: var(--color-brand-ink-800);
+  }
+  .hover\:text-brand-700:hover,
+  .hover\:text-brand-800:hover,
+  .group:hover .group-hover\:text-brand-600 {
+    color: var(--color-brand-ink-700);
+  }
+  .text-red-600 {
+    color: light-dark(#DC2626, #FCA5A5);
+  }
+  .text-emerald-700 {
+    color: light-dark(#047857, #6EE7B7);
+  }
+  .bg-emerald-50 {
+    background-color: light-dark(#ECFDF5, rgba(16, 185, 129, 0.16));
+  }
+  .ring-emerald-200 {
+    --tw-ring-color: light-dark(#A7F3D0, rgba(52, 211, 153, 0.35));
+  }
+  .text-amber-700 {
+    color: light-dark(#B45309, #FCD34D);
+  }
 }
 
 /* One consistent keyboard focus ring across the whole app */
@@ -139,14 +248,17 @@ button:focus-visible,
 summary:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--color-brand-500);
+  outline: 2px solid var(--color-brand-400);
   outline-offset: 2px;
 }
 
 @layer components {
-  /* The standard surface: white, hairline border, a whisper of shadow */
+  /* Crisp card in Light Mode; translucent obsidian glass with top specular sheen in Dark Mode Glossy */
   .card {
-    background: var(--color-surface);
+    background-color: var(--color-surface);
+    background-image: linear-gradient(180deg, var(--color-card-sheen) 0%, transparent 45%);
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
     border: 1px solid var(--color-line);
     border-radius: 1rem;
     box-shadow: var(--shadow-card);
@@ -158,7 +270,7 @@ select:focus-visible,
   }
   .card-lift:hover {
     transform: translateY(-3px);
-    border-color: var(--color-brand-200);
+    border-color: var(--color-brand-300);
     box-shadow: var(--shadow-lift);
   }
   .eyebrow {
@@ -166,7 +278,7 @@ select:focus-visible,
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--color-brand-600);
+    color: var(--color-brand-ink-600);
   }
   /* Soft staggered entrance for page sections */
   .rise {
@@ -178,19 +290,28 @@ select:focus-visible,
   .rise-4 { animation-delay: 0.22s; }
 }
 
+/* Glossy translucent header & sidebar panels in Dark Glossy mode */
+header,
+aside {
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
 /* Menus and dialogs ease in rather than snapping */
 dialog:modal {
   overscroll-behavior: contain;
 }
 dialog::backdrop {
-  background-color: rgba(17, 26, 20, 0.45);
-  backdrop-filter: blur(2px);
+  background-color: var(--color-scrim-modal);
+  backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 .pop {
   animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   transform-origin: top right;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
 }
 @keyframes pop {
   from {
@@ -228,6 +349,14 @@ a.card:active {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .card {
+    background-image: none;
+    box-shadow: none;
+    border-color: CanvasText;
   }
 }
 

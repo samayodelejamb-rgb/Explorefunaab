@@ -30,7 +30,7 @@ function monthLabel(m) {
 
 function DateBadge({ e }) {
   return (
-    <div className="absolute left-3 top-3 flex w-12 flex-col items-center rounded-xl bg-white px-1.5 py-1.5 shadow-md">
+    <div className="absolute left-3 top-3 flex w-12 flex-col items-center rounded-xl border border-line bg-surface/95 px-1.5 py-1.5 shadow-md backdrop-blur-md">
       <span className="font-display text-base font-semibold leading-none text-ink">{e.day}</span>
       <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-600">{monthLabel(e.month)}</span>
     </div>
@@ -183,7 +183,7 @@ export default function EventsPage() {
                       scrim="bg-gradient-to-t from-black/40 via-transparent to-black/10"
                     />
                     <DateBadge e={e} />
-                    <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-ink shadow-sm">
+                    <span className="absolute bottom-3 left-3 rounded-full border border-line bg-surface/90 px-2.5 py-1 text-xs font-bold text-ink shadow-sm backdrop-blur-md">
                       {e.price}
                     </span>
                   </div>

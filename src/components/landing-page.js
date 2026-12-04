@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Photo } from "@/components/photo";
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest, unwrapList } from "@/lib/api";
 import { mapApiBusiness, mapApiEvent } from "@/lib/media-utils";
 import { routeEnabled, FEATURES } from "@/lib/features";
@@ -149,6 +150,7 @@ export function LandingPage() {
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          <ThemeToggle />
           <Link
             href="/search"
             aria-label="Search"
@@ -207,7 +209,7 @@ export function LandingPage() {
 
               <form
                 onSubmit={handleSearch}
-                className="mt-2 flex w-full items-center gap-2 rounded-full bg-white p-1.5 pl-4 shadow-lg"
+                className="mt-2 flex w-full items-center gap-2 rounded-full border border-line bg-surface/95 p-1.5 pl-4 shadow-lg backdrop-blur-md"
               >
                 <Search className="h-4 w-4 shrink-0 text-ink-faint" />
                 <input

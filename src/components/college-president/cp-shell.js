@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Crown, Clock, ShieldX, RefreshCw, LogOut } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { RequireAuth } from "@/components/require-auth";
 import { ComingSoonCard } from "@/components/coming-soon";
 import { CPSidebarNav, CPMobileNav } from "@/components/college-president/cp-nav";
@@ -32,6 +33,7 @@ function CPTopHeader() {
       </Link>
 
       <div className="ml-auto flex items-center gap-3">
+        <ThemeToggle />
         {collegeName && (
           <span className="hidden items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 sm:flex">
             <Crown className="h-3.5 w-3.5" /> {collegeName}

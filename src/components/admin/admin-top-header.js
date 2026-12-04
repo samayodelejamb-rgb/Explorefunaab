@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ShieldCheck, LogOut } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function AdminTopHeader({ admin }) {
   const router = useRouter();
@@ -30,6 +31,7 @@ export function AdminTopHeader({ admin }) {
       </Link>
 
       <div className="ml-auto flex items-center gap-3">
+        <ThemeToggle tone="dark-header" />
         <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white sm:flex">
           <ShieldCheck className="h-3.5 w-3.5" /> Restricted Access
         </span>

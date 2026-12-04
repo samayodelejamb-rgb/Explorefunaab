@@ -197,7 +197,7 @@ function BusinessDashboardContent() {
                           scrim="bg-gradient-to-t from-black/35 via-transparent to-transparent"
                         />
                         {business.verified && (
-                          <span className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-brand-700 shadow-sm">
+                          <span className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full border border-line bg-surface/90 px-2.5 py-1 text-[11px] font-bold text-brand-700 shadow-sm backdrop-blur-md">
                             <BadgeCheck className="h-3.5 w-3.5" /> Verified
                           </span>
                         )}

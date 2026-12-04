@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   TextField,
   PasswordField,
@@ -268,7 +269,7 @@ export default function BusinessApplyPage() {
                     {selectedCategoryObj.sampleTag}
                   </span>
 
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-brand-800 shadow-sm">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/90 px-2.5 py-0.5 text-[10px] font-bold text-brand-700 shadow-sm backdrop-blur-md">
                     <ShieldCheck className="h-3.5 w-3.5 text-brand-600" /> Verified Merchant
                   </span>
                 </div>
@@ -368,12 +369,15 @@ export default function BusinessApplyPage() {
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> Back to Explore FUNAAB
               </Link>
-              <Link
-                href="/login"
-                className="text-xs font-semibold text-brand-700 transition hover:text-brand-800 hover:underline"
-              >
-                Already registered? Sign in
-              </Link>
+              <div className="flex items-center gap-3">
+                <Link
+                  href="/login"
+                  className="text-xs font-semibold text-brand-700 transition hover:text-brand-800 hover:underline"
+                >
+                  Already registered? Sign in
+                </Link>
+                <ThemeToggle />
+              </div>
             </header>
 
             {/* Mobile Header Banner */}

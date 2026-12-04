@@ -17,6 +17,7 @@ import { apiRequest, unwrapList } from "@/lib/api";
 import { mapApiAnnouncement } from "@/lib/media-utils";
 import { useAuth } from "@/lib/auth-context";
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const TAG_ICONS = {
   Academic: BookOpen,
@@ -152,7 +153,7 @@ export function TopHeader() {
             own row below so it never has to fight the icons for space. */}
         <SearchInput className="mx-auto hidden max-w-xl md:block" />
 
-        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
           <Link
             href="/search"
             aria-label="Search"
@@ -160,6 +161,8 @@ export function TopHeader() {
           >
             <Search className="h-5 w-5" />
           </Link>
+
+          <ThemeToggle />
 
           <div ref={notifRef} className="relative">
             <button
