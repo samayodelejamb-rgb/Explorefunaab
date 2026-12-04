@@ -6,6 +6,29 @@ import { apiRequest, clearAuthTokenCache, getAuthToken } from "@/lib/api";
 
 const AuthContext = createContext(null);
 
+function extractAuthError(err, fallback) {
+  if (!err) return null;
+  const code = err.code ?? err.body?.code ?? err.error?.code ?? null;
+  const message =
+    (typeof err.message === "string" && err.message) ||
+    (typeof err.body?.message === "string" && err.body.message) ||
+    (typeof err.error?.message === "string" && err.error.message) ||
+    fallback;
+  return { code, message };
+}
+
+async function runAuthCall(fn, fallbackMessage) {
+  try {
+    const result = await fn();
+    if (result?.error) {
+      return { data: null, error: extractAuthError(result.error, fallbackMessage) };
+    }
+    return { data: result?.data ?? result ?? null, error: null };
+  } catch (err) {
+    return { data: null, error: extractAuthError(err, fallbackMessage) };
+  }
+}
+
 async function completeOnboarding({
   name,
   role = "student",
@@ -112,18 +135,24 @@ export function AuthProvider({ children }) {
     }
 
     clearAuthTokenCache();
-    const { error } = await authClient.signIn.email({
-      email: cleanEmail,
-      password,
-    });
+    const { error } = await runAuthCall(
+      () => authClient.signIn.email({ email: cleanEmail, password }),
+      "Incorrect email or password."
+    );
 
     if (error) {
-      const msg = error.message || "Incorrect email or password.";
-      if (error.code === "EMAIL_NOT_VERIFIED" || /not verified|verify your email/i.test(msg)) {
-        await authClient.emailOtp.sendVerificationOtp({
-          email: cleanEmail,
-          type: "email-verification",
-        });
+      if (error.code === "EMAIL_NOT_VERIFIED" || /not verified|verify your email/i.test(error.message)) {
+        const { error: otpError } = await runAuthCall(
+          () =>
+            authClient.emailOtp.sendVerificationOtp({
+              email: cleanEmail,
+              type: "email-verification",
+            }),
+          "Could not send verification code."
+        );
+        if (otpError) {
+          return { success: false, error: otpError.message };
+        }
         return {
           success: false,
           requiresVerification: true,
@@ -131,7 +160,7 @@ export function AuthProvider({ children }) {
           error: "Please enter the verification code sent to your email.",
         };
       }
-      return { success: false, error: msg };
+      return { success: false, error: error.message };
     }
 
     const profile = await loadProfile({ allowOfflineFallback: false });
@@ -167,14 +196,18 @@ export function AuthProvider({ children }) {
     }
 
     clearAuthTokenCache();
-    const { error: signUpError } = await authClient.signUp.email({
-      email: cleanEmail,
-      password,
-      name: cleanName,
-    });
+    const { error: signUpError } = await runAuthCall(
+      () =>
+        authClient.signUp.email({
+          email: cleanEmail,
+          password,
+          name: cleanName,
+        }),
+      "Could not create account."
+    );
 
     if (signUpError) {
-      return { success: false, error: signUpError.message || "Could not create account." };
+      return { success: false, error: signUpError.message };
     }
 
     clearAuthTokenCache();
@@ -218,12 +251,16 @@ export function AuthProvider({ children }) {
     }
 
     clearAuthTokenCache();
-    const { error } = await authClient.emailOtp.verifyEmail({
-      email: cleanEmail,
-      otp: cleanOtp,
-    });
+    const { error } = await runAuthCall(
+      () =>
+        authClient.emailOtp.verifyEmail({
+          email: cleanEmail,
+          otp: cleanOtp,
+        }),
+      "Invalid or expired verification code."
+    );
     if (error) {
-      return { success: false, error: error.message || "Invalid or expired verification code." };
+      return { success: false, error: error.message };
     }
 
     clearAuthTokenCache();
@@ -242,12 +279,16 @@ export function AuthProvider({ children }) {
   async function resendVerificationOtp(email) {
     const cleanEmail = String(email ?? "").trim().toLowerCase();
     if (!cleanEmail) return { success: false, error: "Email address is missing." };
-    const { error } = await authClient.emailOtp.sendVerificationOtp({
-      email: cleanEmail,
-      type: "email-verification",
-    });
+    const { error } = await runAuthCall(
+      () =>
+        authClient.emailOtp.sendVerificationOtp({
+          email: cleanEmail,
+          type: "email-verification",
+        }),
+      "Could not resend verification code."
+    );
     if (error) {
-      return { success: false, error: error.message || "Could not resend verification code." };
+      return { success: false, error: error.message };
     }
     return { success: true };
   }
@@ -257,12 +298,16 @@ export function AuthProvider({ children }) {
     if (!cleanEmail) {
       return { success: false, error: "Please enter your email address." };
     }
-    const { error } = await authClient.requestPasswordReset({
-      email: cleanEmail,
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
+    const { error } = await runAuthCall(
+      () =>
+        authClient.requestPasswordReset({
+          email: cleanEmail,
+          redirectTo: `${window.location.origin}/reset-password`,
+        }),
+      "Could not send reset instructions."
+    );
     if (error) {
-      return { success: false, error: error.message || "Could not send reset instructions." };
+      return { success: false, error: error.message };
     }
     return {
       success: true,
@@ -277,12 +322,16 @@ export function AuthProvider({ children }) {
     if (!newPassword || newPassword.length < 6) {
       return { success: false, error: "Password must be at least 6 characters." };
     }
-    const { error } = await authClient.resetPassword({
-      token,
-      newPassword,
-    });
+    const { error } = await runAuthCall(
+      () =>
+        authClient.resetPassword({
+          token,
+          newPassword,
+        }),
+      "This reset link is invalid or has expired."
+    );
     if (error) {
-      return { success: false, error: error.message || "This reset link is invalid or has expired." };
+      return { success: false, error: error.message };
     }
     clearAuthTokenCache();
     return { success: true };

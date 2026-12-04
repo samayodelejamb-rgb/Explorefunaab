@@ -42,20 +42,25 @@ function LoginForm() {
     setError(null);
     setLoading(true);
 
-    login({ email, password }).then((result) => {
-      setLoading(false);
+    login({ email, password })
+      .then((result) => {
+        setLoading(false);
 
-      if (!result.success) {
-        if (result.requiresVerification) {
-          setPendingVerifyEmail(result.email);
+        if (!result.success) {
+          if (result.requiresVerification) {
+            setPendingVerifyEmail(result.email);
+            return;
+          }
+          setError(result.error);
           return;
         }
-        setError(result.error);
-        return;
-      }
 
-      router.push(nextDestination ?? ROLE_HOME[result.account.role] ?? "/");
-    });
+        router.push(nextDestination ?? ROLE_HOME[result.account.role] ?? "/");
+      })
+      .catch((err) => {
+        setLoading(false);
+        setError(err?.message || "Could not log in. Please try again.");
+      });
   }
 
   return (
