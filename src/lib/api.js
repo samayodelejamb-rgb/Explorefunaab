@@ -167,13 +167,31 @@ export async function uploadToPresignedPost(upload, file) {
   for (const [k, v] of Object.entries(upload.fields || {})) {
     formData.append(k, v);
   }
-  formData.append("file", file);
+  const signedType = upload?.fields?.["Content-Type"];
+  const uploadFile =
+    signedType && file && file.type !== signedType
+      ? new File([file], file.name, { type: signedType })
+      : file;
+  formData.append("file", uploadFile);
 
   const res = await fetch(upload.url, {
     method: "POST",
     body: formData,
   });
   if (!res.ok) {
-    throw new Error("Direct upload to Neon Object Storage failed.");
+    let detail = "";
+    try {
+      const text = await res.text();
+      const codeMatch = text.match(/<Code>([^<]+)<\/Code>/i);
+      const msgMatch = text.match(/<Message>([^<]+)<\/Message>/i);
+      detail = [codeMatch?.[1], msgMatch?.[1]].filter(Boolean).join(": ");
+    } catch {
+      // ignore body parse errors
+    }
+    throw new Error(
+      detail
+        ? `Direct upload to Neon Object Storage failed (${res.status} ${detail}).`
+        : `Direct upload to Neon Object Storage failed (${res.status}).`
+    );
   }
 }
