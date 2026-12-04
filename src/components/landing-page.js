@@ -246,7 +246,7 @@ export function LandingPage() {
       </section>
 
       {/* Explore by Category */}
-      <section className="bg-brand-50 px-4 py-12 lg:px-8">
+      <section className="border-y border-line/70 bg-brand-50 px-4 py-12 lg:px-8">
         <div className="mx-auto max-w-5xl">
           <div className="mb-6 flex items-end justify-between">
             <div>
@@ -262,7 +262,7 @@ export function LandingPage() {
                 href={href}
                 className="card card-lift flex flex-col items-center gap-2 px-3 py-5 text-center"
               >
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border border-brand-200/70 bg-brand-50 text-brand-600">
                   <Icon className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <span className="text-sm font-semibold text-ink">{label}</span>
@@ -407,7 +407,7 @@ export function LandingPage() {
       )}
 
       {/* Explore Campus */}
-      <section className="bg-brand-50 px-4 py-12 lg:px-8">
+      <section className="border-y border-line/70 bg-brand-50 px-4 py-12 lg:px-8">
         <div className="mx-auto grid max-w-5xl items-center gap-6 lg:grid-cols-[240px_1fr]">
           <div>
             <h2 className="font-display flex items-center gap-2 text-xl font-semibold text-ink">
@@ -455,7 +455,7 @@ export function LandingPage() {
                 key={step}
                 className="card relative flex flex-col gap-3 p-5"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-200/70 bg-brand-50 text-brand-600">
                   <Icon className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <span className="font-hand absolute right-4 top-4 text-xl text-ink-faint/70">

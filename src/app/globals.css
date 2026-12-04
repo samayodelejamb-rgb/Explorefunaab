@@ -6,73 +6,73 @@
   --color-scheme: light;
 
   /* Deep agricultural green — FUNAAB's identity, adapting cleanly for Dark Mode Glossy */
-  --color-brand-50: light-dark(#EDF4EE, #112A1C);
-  --color-brand-100: light-dark(#D3E5D6, #193C28);
-  --color-brand-200: light-dark(#A7CBAD, #285E40);
-  --color-brand-300: light-dark(#7BAA87, #489D6C);
-  --color-brand-400: light-dark(#4F8A64, #62C88C);
-  --color-brand-500: light-dark(#2B6B45, #2E9158);
-  --color-brand-600: light-dark(#1F5D3C, #237A4B);
-  --color-brand-700: light-dark(#16472E, #1B613B);
-  --color-brand-800: light-dark(#0F3521, #103A23);
+  --color-brand-50: light-dark(#EDF4EE, rgba(22, 68, 42, 0.34));
+  --color-brand-100: light-dark(#D3E5D6, rgba(31, 93, 60, 0.45));
+  --color-brand-200: light-dark(#A7CBAD, rgba(72, 157, 108, 0.36));
+  --color-brand-300: light-dark(#7BAA87, #56B47E);
+  --color-brand-400: light-dark(#4F8A64, #6CD496);
+  --color-brand-500: light-dark(#2B6B45, #2F995D);
+  --color-brand-600: light-dark(#1F5D3C, #248450);
+  --color-brand-700: light-dark(#16472E, #1B683E);
+  --color-brand-800: light-dark(#0F3521, #124227);
   --color-brand-900: light-dark(#0A2717, #081C11);
 
   /* Readable emerald text tokens for surfaces/pills */
-  --color-brand-ink-600: light-dark(#1F5D3C, #6CE09C);
-  --color-brand-ink-700: light-dark(#16472E, #84EEB0);
-  --color-brand-ink-800: light-dark(#0F3521, #A6F6C7);
+  --color-brand-ink-600: light-dark(#1F5D3C, #6EE7A0);
+  --color-brand-ink-700: light-dark(#16472E, #8FF2B8);
+  --color-brand-ink-800: light-dark(#0F3521, #B0F8CE);
 
   /* Harvest gold accent */
-  --color-accent-400: light-dark(#DDA85E, #E6B56E);
-  --color-accent-500: light-dark(#C98A3A, #D99B48);
-  --color-accent-600: light-dark(#A96F28, #F2BA68);
+  --color-accent-400: light-dark(#DDA85E, #ECC07E);
+  --color-accent-500: light-dark(#C98A3A, #DF9F4A);
+  --color-accent-600: light-dark(#A96F28, #F5C375);
 
   /* Tile / tag pastels (translucent tinted glass in Dark Glossy mode) */
-  --color-amber-50: light-dark(#F6ECDD, rgba(217, 152, 67, 0.16));
-  --color-amber-600: light-dark(#B07C3C, #F2BE72);
-  --color-violet-50: light-dark(#EFEAFB, rgba(139, 114, 240, 0.18));
-  --color-violet-600: light-dark(#6E56C8, #C4B5FD);
-  --color-rose-50: light-dark(#FBEAF0, rgba(229, 98, 154, 0.18));
-  --color-rose-600: light-dark(#C24E82, #FF96C2);
+  --color-amber-50: light-dark(#F6ECDD, rgba(223, 159, 74, 0.20));
+  --color-amber-600: light-dark(#B07C3C, #F6C67E);
+  --color-violet-50: light-dark(#EFEAFB, rgba(145, 118, 245, 0.22));
+  --color-violet-600: light-dark(#6E56C8, #CBBDFD);
+  --color-rose-50: light-dark(#FBEAF0, rgba(235, 108, 162, 0.22));
+  --color-rose-600: light-dark(#C24E82, #FFA3CA);
 
   /* Announcement tag pills */
-  --color-tag-blue-bg: light-dark(#E4EEFB, rgba(59, 130, 246, 0.18));
-  --color-tag-blue-text: light-dark(#2A5FA6, #93C5FD);
-  --color-tag-red-bg: light-dark(#FBE7E7, rgba(239, 68, 68, 0.18));
-  --color-tag-red-text: light-dark(#B03A3A, #FCA5A5);
-  --color-tag-green-bg: light-dark(#E4F3E8, rgba(46, 179, 98, 0.18));
-  --color-tag-green-text: light-dark(#2E7D46, #86EFAC);
-  --color-tag-yellow-bg: light-dark(#FBF3D6, rgba(234, 179, 8, 0.18));
-  --color-tag-yellow-text: light-dark(#91751C, #FDE047);
+  --color-tag-blue-bg: light-dark(#E4EEFB, rgba(59, 130, 246, 0.22));
+  --color-tag-blue-text: light-dark(#2A5FA6, #A5CCFE);
+  --color-tag-red-bg: light-dark(#FBE7E7, rgba(239, 68, 68, 0.22));
+  --color-tag-red-text: light-dark(#B03A3A, #FEB2B2);
+  --color-tag-green-bg: light-dark(#E4F3E8, rgba(46, 179, 98, 0.22));
+  --color-tag-green-text: light-dark(#2E7D46, #94F5B8);
+  --color-tag-yellow-bg: light-dark(#FBF3D6, rgba(234, 179, 8, 0.22));
+  --color-tag-yellow-text: light-dark(#91751C, #FEE566);
 
-  --color-ink: light-dark(#111A14, #EFF6F1);
-  --color-ink-soft: light-dark(#4A5851, #B6C7BC);
-  --color-ink-faint: light-dark(#6E7C73, #8A9E92);
+  --color-ink: light-dark(#111A14, #F3F8F5);
+  --color-ink-soft: light-dark(#4A5851, #C5D5CB);
+  --color-ink-faint: light-dark(#6E7C73, #96AB9F);
 
-  --color-surface: light-dark(#FFFFFF, rgba(15, 25, 19, 0.78));
-  --color-bg: light-dark(#F5F7F3, #070C09);
-  --color-line: light-dark(#E2E8E0, rgba(186, 228, 202, 0.15));
+  --color-surface: light-dark(#FFFFFF, rgba(21, 35, 26, 0.86));
+  --color-bg: light-dark(#F5F7F3, #060A07);
+  --color-line: light-dark(#E2E8E0, rgba(168, 226, 190, 0.22));
 
   /* Glossy glass & atmospheric depth tokens (transparent in Light mode) */
-  --color-backdrop-glow-1: light-dark(transparent, rgba(46, 155, 92, 0.18));
-  --color-backdrop-glow-2: light-dark(transparent, rgba(217, 152, 67, 0.10));
-  --color-backdrop-glow-3: light-dark(transparent, rgba(22, 71, 46, 0.22));
-  --color-card-sheen: light-dark(transparent, rgba(255, 255, 255, 0.055));
-  --color-card-specular: light-dark(transparent, rgba(255, 255, 255, 0.12));
-  --color-card-specular-hover: light-dark(transparent, rgba(255, 255, 255, 0.22));
-  --color-card-shadow-drop: light-dark(rgba(16, 42, 27, 0.05), rgba(0, 0, 0, 0.70));
-  --color-card-lift-drop: light-dark(rgba(16, 42, 27, 0.22), rgba(0, 0, 0, 0.88));
-  --color-card-lift-glow: light-dark(transparent, rgba(74, 222, 128, 0.22));
-  --color-scrim-modal: light-dark(rgba(17, 26, 20, 0.45), rgba(4, 9, 6, 0.72));
+  --color-backdrop-glow-1: light-dark(transparent, rgba(46, 165, 98, 0.20));
+  --color-backdrop-glow-2: light-dark(transparent, rgba(223, 159, 74, 0.12));
+  --color-backdrop-glow-3: light-dark(transparent, rgba(22, 82, 49, 0.24));
+  --color-card-sheen: light-dark(transparent, rgba(255, 255, 255, 0.085));
+  --color-card-specular: light-dark(transparent, rgba(255, 255, 255, 0.18));
+  --color-card-specular-hover: light-dark(transparent, rgba(167, 243, 208, 0.30));
+  --color-card-shadow-drop: light-dark(rgba(16, 42, 27, 0.05), rgba(0, 0, 0, 0.72));
+  --color-card-lift-drop: light-dark(rgba(16, 42, 27, 0.22), rgba(0, 0, 0, 0.90));
+  --color-card-lift-glow: light-dark(transparent, rgba(74, 222, 128, 0.26));
+  --color-scrim-modal: light-dark(rgba(17, 26, 20, 0.45), rgba(4, 9, 6, 0.76));
 
   /* Browser UI theming */
-  --color-scrollbar-track: light-dark(#EFF3EE, #080E0A);
-  --color-scrollbar-thumb: light-dark(#B9C8BE, #2A3F32);
+  --color-scrollbar-track: light-dark(#EFF3EE, #070C09);
+  --color-scrollbar-thumb: light-dark(#B9C8BE, #344F3E);
   scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
 
   /* Elevation + crisp specular glass top rim */
-  --shadow-card: 0 2px 10px -2px var(--color-card-shadow-drop), inset 0 1px 0 var(--color-card-specular);
-  --shadow-lift: 0 18px 36px -12px var(--color-card-lift-drop), 0 0 24px -6px var(--color-card-lift-glow),
+  --shadow-card: 0 4px 16px -4px var(--color-card-shadow-drop), inset 0 1px 0 var(--color-card-specular);
+  --shadow-lift: 0 20px 40px -12px var(--color-card-lift-drop), 0 0 28px -6px var(--color-card-lift-glow),
     inset 0 1px 0 var(--color-card-specular-hover);
 }
 
@@ -239,6 +239,12 @@ body {
   }
   .text-amber-700 {
     color: light-dark(#B45309, #FCD34D);
+  }
+  .bg-brand-600 {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 8px -2px rgba(10, 39, 23, 0.30);
+  }
+  .bg-brand-800 {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
 }
 

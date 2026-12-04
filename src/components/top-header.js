@@ -44,7 +44,7 @@ function SearchInput({ className = "" }) {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="Search events, courses, vendors, places…"
-        className="w-full rounded-full border border-transparent bg-bg py-2.5 pl-10 pr-4 text-sm text-ink transition placeholder:text-ink-faint focus:border-brand-300 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-brand-100"
+        className="w-full rounded-full border border-line/80 bg-bg/90 py-2.5 pl-10 pr-4 text-sm text-ink transition placeholder:text-ink-faint focus:border-brand-300 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-brand-100"
       />
     </form>
   );
@@ -242,7 +242,7 @@ export function TopHeader() {
               aria-expanded={profileOpen}
               className="flex items-center gap-2 rounded-full"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-bold text-white shadow-sm ring-2 ring-white">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-bold text-white shadow-sm ring-2 ring-surface">
                 {initials}
               </span>
               <span className="hidden text-left leading-tight sm:block">

@@ -31,7 +31,9 @@ export function SidebarNav() {
               href={href}
               aria-current={active ? "page" : undefined}
               className={`group relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition ${
-                active ? "bg-brand-50 text-brand-700" : "text-ink-soft hover:bg-bg hover:text-ink"
+                active
+                  ? "border border-brand-200 bg-brand-50 text-brand-700 shadow-xs"
+                  : "border border-transparent text-ink-soft hover:bg-bg hover:text-ink"
               }`}
             >
               {active && <span className="absolute -left-3.5 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-brand-600" />}

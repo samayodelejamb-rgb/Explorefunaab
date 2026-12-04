@@ -75,7 +75,7 @@ export default function AcademicsPage() {
           <section className="card p-5">
             <SectionHeader icon={Clock} title="Timetable" />
 
-            <div role="tablist" className="mb-5 grid grid-cols-5 gap-1 rounded-2xl bg-bg p-1">
+            <div role="tablist" className="mb-5 grid grid-cols-5 gap-1 rounded-2xl border border-line bg-bg p-1">
               {DAYS.map((d) => (
                 <button
                   key={d}
@@ -83,7 +83,9 @@ export default function AcademicsPage() {
                   aria-selected={day === d}
                   onClick={() => setDay(d)}
                   className={`relative rounded-xl px-1 py-2 text-xs font-semibold transition sm:text-[13px] ${
-                    day === d ? "bg-surface text-brand-700 shadow-sm ring-1 ring-line" : "text-ink-faint hover:text-ink-soft"
+                    day === d
+                      ? "bg-surface text-brand-700 shadow-sm ring-1 ring-brand-200"
+                      : "text-ink-faint hover:text-ink-soft"
                   }`}
                 >
                   <span className="sm:hidden">{d.slice(0, 3)}</span>
@@ -95,7 +97,7 @@ export default function AcademicsPage() {
 
             <div className="flex flex-col gap-3">
               {dayClasses.map((c, i) => (
-                <div key={c.id} className="flex items-stretch gap-3 rounded-2xl border border-line bg-bg/60 p-3.5">
+                <div key={c.id} className="flex items-stretch gap-3 rounded-2xl border border-line bg-bg/75 p-3.5 transition hover:border-brand-300/60">
                   <span className={`w-1 shrink-0 rounded-full ${BAR_COLORS[i % BAR_COLORS.length]}`} />
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
