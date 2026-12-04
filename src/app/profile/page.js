@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { GraduationCap, Building2, BookOpen, Mail, CalendarDays, ShoppingBag, Store, Users2, Ticket, ArrowRight, Palette } from "lucide-react";
+import { GraduationCap, Building2, BookOpen, Mail, CalendarDays, ShoppingBag, Store, Users2, Ticket, ArrowRight, Palette, PlusCircle, CheckCircle2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { SectionHeader } from "@/components/home/section-header";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { PostStudentListingForm } from "@/components/marketplace/post-student-listing-form";
 import { Photo } from "@/components/photo";
 import { apiRequest, unwrapList } from "@/lib/api";
 import { mapApiListing } from "@/lib/media-utils";
@@ -34,6 +35,7 @@ export default function ProfilePage() {
   const { tickets } = useTickets();
   const { session } = useAuth();
   const [myListings, setMyListings] = useState([]);
+  const [justPosted, setJustPosted] = useState(null);
 
   useEffect(() => {
     if (!session?.name) return undefined;
@@ -132,8 +134,46 @@ export default function ProfilePage() {
             </section>
           )}
 
+          <section className="rise rise-1 card p-5" aria-labelledby="profile-post-listing-heading">
+            <SectionHeader
+              id="profile-post-listing-heading"
+              icon={PlusCircle}
+              title="Post to Student Listings"
+              subtitle="Sell textbooks, gadgets, or hostel items directly to fellow FUNAAB students"
+              viewAllHref="/marketplace?tab=student"
+            />
+            {justPosted && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-taggreen-text/30 bg-taggreen-bg px-3.5 py-2.5 text-xs font-medium text-taggreen-text"
+              >
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Posted <strong>{justPosted.title}</strong> ({justPosted.price}) to Student Listings!
+                  </span>
+                </span>
+                <Link
+                  href="/marketplace?tab=student"
+                  className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:opacity-90"
+                >
+                  View Student Listings <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            )}
+            <PostStudentListingForm
+              idPrefix="profile-listing"
+              submitLabel="Post to Student Listings"
+              onCreated={(created) => {
+                setMyListings((prev) => [created, ...prev]);
+                setJustPosted(created);
+              }}
+            />
+          </section>
+
           <section className="rise rise-1 card p-5">
-            <SectionHeader icon={ShoppingBag} title="My listings" viewAllHref="/marketplace" />
+            <SectionHeader icon={ShoppingBag} title="My listings" viewAllHref="/marketplace?tab=student" />
             {myListings.length > 0 ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 {myListings.map((item, i) => (

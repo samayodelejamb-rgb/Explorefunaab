@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-export function SectionHeader({ icon: Icon, iconClassName, title, subtitle, viewAllHref }) {
+export function SectionHeader({ id, icon: Icon, iconClassName, title, subtitle, viewAllHref }) {
   return (
     <div className="mb-4 flex items-end justify-between gap-4">
       <div className="flex items-center gap-3">
         {Icon && (
           <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-black/[0.03] ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-line/60 ${
               iconClassName ?? "bg-gradient-to-br from-brand-50 to-brand-100 text-brand-600"
             }`}
           >
@@ -15,7 +15,7 @@ export function SectionHeader({ icon: Icon, iconClassName, title, subtitle, view
           </span>
         )}
         <div>
-          <h2 className="font-display text-[1.05rem] font-semibold leading-tight text-ink">{title}</h2>
+          <h2 id={id} className="font-display text-[1.05rem] font-semibold leading-tight text-ink">{title}</h2>
           {subtitle && <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">{subtitle}</p>}
         </div>
       </div>

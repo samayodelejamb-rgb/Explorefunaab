@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ShoppingBag,
   Star,
@@ -21,6 +22,7 @@ import { PageHeader } from "@/components/page-header";
 import { FilterChip } from "@/components/filter-chip";
 import { Photo } from "@/components/photo";
 import { ReportButton } from "@/components/report-button";
+import { PostStudentListingForm } from "@/components/marketplace/post-student-listing-form";
 import { marketplaceCategories } from "@/lib/mock-data";
 import { apiRequest, unwrapList } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -30,14 +32,6 @@ import { mapApiBusiness, mapApiListing, resolveMediaImage } from "@/lib/media-ut
 
 const TONES = ["brand", "amber", "violet", "rose"];
 const BUSINESS_CATEGORIES = ["All", ...marketplaceCategories.filter((c) => c !== "Student to Student")];
-const LISTING_CONDITIONS = ["New", "Like New", "Used"];
-const EMPTY_LISTING_FORM = {
-  title: "",
-  priceNaira: "",
-  condition: "Used",
-  location: "",
-  phone: "",
-};
 
 function initials(name) {
   return String(name || "ST")
@@ -72,9 +66,10 @@ function attachLightDismiss(dialog) {
   };
 }
 
-export default function MarketplacePage() {
+function MarketplaceContent() {
   const { session } = useAuth();
-  const [mode, setMode] = useState("business");
+  const searchParams = useSearchParams();
+  const [mode, setMode] = useState(() => (searchParams.get("tab") === "student" ? "student" : "business"));
   const [category, setCategory] = useState(BUSINESS_CATEGORIES[0]);
   const [businesses, setBusinesses] = useState([]);
   const [listings, setListings] = useState([]);
@@ -88,9 +83,7 @@ export default function MarketplacePage() {
   const [loadingStore, setLoadingStore] = useState(false);
 
   const postDialogRef = useRef(null);
-  const [listingForm, setListingForm] = useState(EMPTY_LISTING_FORM);
-  const [posting, setPosting] = useState(false);
-  const [postError, setPostError] = useState("");
+  const [postDialogKey, setPostDialogKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -145,47 +138,8 @@ export default function MarketplacePage() {
   }
 
   function openPostDialog() {
-    setListingForm(EMPTY_LISTING_FORM);
-    setPostError("");
+    setPostDialogKey((k) => k + 1);
     postDialogRef.current?.showModal();
-  }
-
-  async function handleCreateListing(e) {
-    e.preventDefault();
-    const title = listingForm.title.trim();
-    const priceNaira = Number(listingForm.priceNaira);
-
-    if (!title) {
-      setPostError("Enter a title for your item.");
-      return;
-    }
-    if (!Number.isFinite(priceNaira) || priceNaira < 0) {
-      setPostError("Enter a valid price in Naira.");
-      return;
-    }
-
-    setPosting(true);
-    setPostError("");
-    const res = await apiRequest("/marketplace/listings/", {
-      method: "POST",
-      body: {
-        title,
-        category: "Student to Student",
-        price_kobo: Math.round(priceNaira * 100),
-        condition: listingForm.condition,
-        location: listingForm.location.trim(),
-        phone: listingForm.phone.trim(),
-      },
-    });
-    setPosting(false);
-
-    if (!res.ok || !res.data) {
-      setPostError(res.error || "Could not publish listing. Please try again.");
-      return;
-    }
-
-    setListings((prev) => [mapApiListing(res.data), ...prev]);
-    postDialogRef.current?.close();
   }
 
   const visibleBusinesses = category === "All" ? businesses : businesses.filter((i) => i.category === category);
@@ -533,10 +487,6 @@ export default function MarketplacePage() {
         ref={postDialogRef}
         closedby="any"
         aria-labelledby="post-listing-title"
-        onClose={() => {
-          setPostError("");
-          setPosting(false);
-        }}
         className="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-3xl border border-line bg-surface p-0 text-ink shadow-[var(--shadow-lift)]"
       >
         <div className="flex max-h-[85dvh] flex-col">
@@ -562,130 +512,35 @@ export default function MarketplacePage() {
                   Sign in with your FUNAAB account to list items for fellow students on campus.
                 </p>
                 <Link
-                  href="/sign-in"
+                  href="/login?next=%2Fmarketplace%3Ftab%3Dstudent"
                   className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-brand-700"
                 >
                   Sign in to post
                 </Link>
               </div>
             ) : (
-              <form onSubmit={handleCreateListing} className="flex flex-col gap-4" noValidate>
-                {postError && (
-                  <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
-                    {postError}
-                  </p>
-                )}
-
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="listing-title" className="text-xs font-semibold text-ink">
-                    Item title <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    id="listing-title"
-                    name="title"
-                    type="text"
-                    required
-                    autoFocus
-                    placeholder="e.g. HP EliteBook 840 G5 or MTH 101 Textbook"
-                    value={listingForm.title}
-                    onChange={(e) => setListingForm((f) => ({ ...f, title: e.target.value }))}
-                    className="min-h-12 w-full rounded-xl border border-line bg-bg px-3.5 text-base text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 sm:text-sm"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="listing-price" className="text-xs font-semibold text-ink">
-                      Price (NGN) <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      id="listing-price"
-                      name="priceNaira"
-                      type="number"
-                      min="0"
-                      step="50"
-                      required
-                      placeholder="15000"
-                      value={listingForm.priceNaira}
-                      onChange={(e) => setListingForm((f) => ({ ...f, priceNaira: e.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-line bg-bg px-3.5 text-base text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="listing-condition" className="text-xs font-semibold text-ink">
-                      Condition
-                    </label>
-                    <select
-                      id="listing-condition"
-                      name="condition"
-                      value={listingForm.condition}
-                      onChange={(e) => setListingForm((f) => ({ ...f, condition: e.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-line bg-bg px-3.5 text-base text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 sm:text-sm"
-                    >
-                      {LISTING_CONDITIONS.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="listing-location" className="text-xs font-semibold text-ink">
-                      Meetup location
-                    </label>
-                    <input
-                      id="listing-location"
-                      name="location"
-                      type="text"
-                      placeholder="e.g. SUB Car Park / Camp"
-                      value={listingForm.location}
-                      onChange={(e) => setListingForm((f) => ({ ...f, location: e.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-line bg-bg px-3.5 text-base text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="listing-phone" className="text-xs font-semibold text-ink">
-                      WhatsApp / Phone number
-                    </label>
-                    <input
-                      id="listing-phone"
-                      name="phone"
-                      type="tel"
-                      autoComplete="tel"
-                      placeholder="08012345678"
-                      value={listingForm.phone}
-                      onChange={(e) => setListingForm((f) => ({ ...f, phone: e.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-line bg-bg px-3.5 text-base text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 sm:text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-1 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => postDialogRef.current?.close()}
-                    className="min-h-11 rounded-xl border border-line px-4 text-xs font-semibold text-ink-soft transition hover:bg-bg hover:text-ink"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={posting}
-                    className="min-h-11 rounded-xl bg-brand-600 px-5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60"
-                  >
-                    {posting ? "Publishing..." : "Publish Listing"}
-                  </button>
-                </div>
-              </form>
+              <PostStudentListingForm
+                key={postDialogKey}
+                idPrefix="modal-listing"
+                autoFocusTitle
+                onCancel={() => postDialogRef.current?.close()}
+                onCreated={(created) => {
+                  setListings((prev) => [created, ...prev]);
+                  postDialogRef.current?.close();
+                }}
+              />
             )}
           </div>
         </div>
       </dialog>
     </AppShell>
+  );
+}
+
+export default function MarketplacePage() {
+  return (
+    <Suspense fallback={null}>
+      <MarketplaceContent />
+    </Suspense>
   );
 }
