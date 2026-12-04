@@ -2,7 +2,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from apps.academics.models import College, Course, CourseMaterial, Department, TimetablePackage, TimetableSlot
 from apps.events.models import Announcement, CampusEvent
-from apps.marketplace.models import Business, StudentListing
+from apps.marketplace.models import Business, Product, StudentListing
 from apps.moderation.models import ModerationItem, Report
 from apps.places.models import CampusPlace, PlaceCategory
 
@@ -114,17 +114,447 @@ PLACES = [
 ]
 
 VENDORS = [
-    ("Mama T's Kitchen", "Food", "0803 555 0142", "Behind Student Centre, FUNAAB Camp", "Closes 10:00 PM", True, True, Business.Status.APPROVED, "vendors/mama-t-s-kitchen.jpg"),
-    ("The Sneaker Plug", "Fashion", "0806 221 9034", "Shop 4, Camp Gate Complex", "Closes 9:00 PM", True, True, Business.Status.APPROVED, "vendors/the-sneaker-plug.jpg"),
-    ("FUNAAB Tech Hub", "Electronics", "0809 341 2211", "Student Centre Annex", "Closes 7:00 PM", True, True, Business.Status.APPROVED, "vendors/funaab-tech-hub.jpg"),
-    ("Glow & Style", "Fashion", "0811 223 4455", "Camp Gate Plaza", "Closes 8:00 PM", True, True, Business.Status.APPROVED, "vendors/glow-and-style.jpg"),
-    ("Iya Kudi Suya Spot", "Food", "0805 667 8899", "Behind SUB", "Closes 11:00 PM", True, True, Business.Status.APPROVED, "vendors/iya-kudi-suya-spot.jpg"),
-    ("CampusPrint Hub", "Services", "0802 998 7766", "Opposite COLENG", "Closes 6:00 PM", True, True, Business.Status.APPROVED, "vendors/campusprint-hub.jpg"),
-    ("QuickFix Phone Repairs", "Services", "0815 330 9982", "Camp Gate Complex", "Opens 9:00 AM", False, False, Business.Status.APPROVED, "vendors/quickfix-phone-repairs.jpg"),
-    ("GadgetZone Abeokuta", "Electronics", "0708 112 3344", "Isolu Road", "Closes 7:30 PM", True, False, Business.Status.APPROVED, "vendors/gadgetzone-abeokuta.jpg"),
-    ("Naija Bites Express", "Food", "0812 440 7761", "Amosun Hall Frontage", "Opens 8:00 AM", True, False, Business.Status.PENDING, ""),
-    ("PixelWorks Design Studio", "Services", "0701 998 2213", "Off Idi-Aba Road", "Opens 9:00 AM", True, False, Business.Status.PENDING, ""),
+    (
+        "Delightsome Foodville & More",
+        "Food",
+        "0803 555 0101",
+        "1 Omolaja Street, Harmony Estate Road, FUNAAB Gate",
+        "Closes 9:30 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/delightsome-foodville.jpg",
+        "Student-favourite fast-food kitchen serving fresh jollof, fried rice, swallow bowls, protein combos, and cold drinks right by FUNAAB Gate.",
+    ),
+    (
+        "Sans Buka (San's Food)",
+        "Food",
+        "0803 555 0102",
+        "Shop 4, opp. Glory Shopping Mall, Harmony Estate",
+        "Closes 10:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/sans-buka.jpg",
+        "Home-style Nigerian & continental plates with an open hangout lounge in Harmony Estate.",
+    ),
+    (
+        "Tudeetop Foods",
+        "Food",
+        "0803 555 0103",
+        "Harmony Estate Road, Camp – FUNAAB",
+        "Closes 9:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/tudeetop-foods.jpg",
+        "Popular Harmony branch serving pounded yam, village fried rice, swallow bowls, and peppered proteins.",
+    ),
+    (
+        "G-Place Food & Lounge",
+        "Food",
+        "0803 555 0104",
+        "Ilupeju Junction, FUNAAB Road, Camp",
+        "Closes 11:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/g-place-lounge.jpg",
+        "Camp fast-food restaurant and hangout lounge offering shawarma, pastries, grills, and chilled drinks.",
+    ),
+    (
+        "College of Noodles",
+        "Food",
+        "0803 555 0105",
+        "Isolu Bus Stop, Alabata Road, Isolu",
+        "Closes 10:30 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/college-of-noodles.jpg",
+        "Quick, filling student noodle platters, egg sauce combos, plantain, and grilled proteins at Isolu.",
+    ),
+    (
+        "Iya Waris Canteen",
+        "Food",
+        "0803 555 0106",
+        "Near FUNAAB Health Centre, Alabata Campus",
+        "Closes 6:30 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/iya-waris-canteen.jpg",
+        "Campus staple buka beside FUNAAB Health Services known for ewa agoyin, amala, jollof rice, and stews.",
+    ),
+    (
+        "FUNAAB Bakery & Agro-Mart",
+        "Food",
+        "0803 555 0107",
+        "3rd Gate / FUNAAB Enterprises, Alabata",
+        "Closes 5:30 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/funaab-bakery-agro-mart.jpg",
+        "Official campus bakery and Agro-Mart outlet for bromate-free loaves, fresh palm oil, wildflower honey, and garri.",
+    ),
+    (
+        "Spot5 Grills & Cuisine",
+        "Food",
+        "0803 555 0108",
+        "Alabata Road, FUNAAB Axis",
+        "Closes 10:30 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/spot5-grills.jpg",
+        "Evening grill house around Alabata serving charcoal suya platters, BBQ fish, and small chops boxes.",
+    ),
+    (
+        "Dalish Restaurant",
+        "Food",
+        "0803 555 0109",
+        "Mancot Bus Station, Alabata Road",
+        "Closes 9:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/dalish-restaurant.jpg",
+        "Dine-in and takeaway restaurant along Alabata Road featuring native rice dishes, swallows, and fruit parfaits.",
+    ),
+    (
+        "Cakeville Patisserie",
+        "Food",
+        "0803 555 0110",
+        "Cooperative Shopping Plaza, FUNAAB Campus",
+        "Closes 6:30 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/cakeville-patisserie.jpg",
+        "Campus cake studio and pastry counter at Cooperative Shopping Plaza for bento cakes, doughnuts, and meat pies.",
+    ),
+    (
+        "Beckie's Place Fashion Studio",
+        "Fashion",
+        "0806 555 0111",
+        "Cooperative Shopping Plaza, FUNAAB Campus",
+        "Closes 6:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/beckies-place.jpg",
+        "Bespoke campus tailoring, corporate shirts, and fast uniform/outfit alterations inside Cooperative Shopping Plaza.",
+    ),
+    (
+        "FUNAAB Bookshop",
+        "Services",
+        "0802 555 0112",
+        "Beside Directorate of Public Relations, FUNAAB Campus",
+        "Closes 4:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/funaab-bookshop.jpg",
+        "One-stop campus store for lab coats, engineering drawing sets, notebooks, and official FUNAAB branded apparel.",
+    ),
+    (
+        "Thekaris Campus Provisions",
+        "Services",
+        "0805 555 0113",
+        "Opposite FUNAAB Gate, Alabata Road",
+        "Closes 9:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/thekaris-provisions.jpg",
+        "Student convenience mini-mart opposite FUNAAB Gate stocking cereals, milk packs, noodles, and hostel essentials.",
+    ),
+    (
+        "HoneyVille Pharmacy & Mart",
+        "Services",
+        "0809 555 0114",
+        "Alabata – Adigbe Link Road, Abeokuta",
+        "Closes 9:30 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/honeyville-pharmacy.jpg",
+        "Licensed pharmacy and personal care mart carrying first-aid kits, vitamins, pain relief, and hygiene supplies.",
+    ),
+    (
+        "Mama T's Kitchen",
+        "Food",
+        "0803 555 0142",
+        "Behind Student Centre, FUNAAB Camp",
+        "Closes 10:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/mama-t-s-kitchen.jpg",
+        "Home-style Nigerian meals — smoky party jollof, swallow, grilled platters, and chilled drinks — made fresh daily.",
+    ),
+    (
+        "The Sneaker Plug",
+        "Fashion",
+        "0806 221 9034",
+        "Shop 4, Camp Gate Complex",
+        "Closes 9:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/the-sneaker-plug.jpg",
+        "Campus footwear stop for clean low-top sneakers, running trainers, ankle socks, and shoe care kits.",
+    ),
+    (
+        "FUNAAB Tech Hub",
+        "Electronics",
+        "0809 341 2211",
+        "Student Centre Annex",
+        "Closes 7:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/funaab-tech-hub.jpg",
+        "Trusted student gadget plug for power banks, fast Type-C laptop chargers, wireless earbuds, and cooling stands.",
+    ),
+    (
+        "Glow & Style",
+        "Fashion",
+        "0811 223 4455",
+        "Camp Gate Plaza",
+        "Closes 8:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/glow-and-style.jpg",
+        "Student beauty and everyday accessories store for skincare serums, lip care, body mists, and tote bags.",
+    ),
+    (
+        "Iya Kudi Suya Spot",
+        "Food",
+        "0805 667 8899",
+        "Behind SUB, FUNAAB Campus",
+        "Closes 11:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/iya-kudi-suya-spot.jpg",
+        "Late-evening charcoal grill spot behind SUB famous for spicy beef suya, ram suya, and gizzard skewers.",
+    ),
+    (
+        "CampusPrint Hub",
+        "Services",
+        "0802 998 7766",
+        "Opposite COLENG, FUNAAB Campus",
+        "Closes 6:00 PM",
+        True,
+        True,
+        Business.Status.APPROVED,
+        "vendors/campusprint-hub.jpg",
+        "Print center opposite COLENG for thesis binding, lecture manuals, passport photos, and past-question packs.",
+    ),
+    (
+        "QuickFix Phone Repairs",
+        "Services",
+        "0815 330 9982",
+        "Camp Gate Complex",
+        "Opens 9:00 AM",
+        False,
+        False,
+        Business.Status.APPROVED,
+        "vendors/quickfix-phone-repairs.jpg",
+        "Quick campus diagnostics, screen replacement, charging-port repairs, and laptop OS servicing.",
+    ),
+    (
+        "GadgetZone Abeokuta",
+        "Electronics",
+        "0708 112 3344",
+        "Isolu Road, Near FUNAAB",
+        "Closes 7:30 PM",
+        True,
+        False,
+        Business.Status.APPROVED,
+        "vendors/gadgetzone-abeokuta.jpg",
+        "Study-desk lamps, surge extension strips, wireless mice, and protective phone cases along Isolu Road.",
+    ),
+    (
+        "Naija Bites Express",
+        "Food",
+        "0812 440 7761",
+        "Amosun Hall Frontage",
+        "Opens 8:00 AM",
+        True,
+        False,
+        Business.Status.PENDING,
+        "",
+        "Quick rice packs and pastries by Amosun Hall.",
+    ),
+    (
+        "PixelWorks Design Studio",
+        "Services",
+        "0701 998 2213",
+        "Off Idi-Aba Road",
+        "Opens 9:00 AM",
+        True,
+        False,
+        Business.Status.PENDING,
+        "",
+        "Student graphics, event flyers, and departmental jersey branding.",
+    ),
 ]
+
+# Real menu & product catalogs keyed by business name:
+# (product_name, product_category, description, price_kobo, stock_quantity)
+VENDOR_PRODUCTS = {
+    "Delightsome Foodville & More": [
+        ("Jollof Rice (Plate)", "Rice Dishes", "Smoky party-style jollof rice served hot with seasoned garnish.", 180000, 40),
+        ("Fried Rice (Plate)", "Rice Dishes", "Classic Nigerian mixed-vegetable fried rice.", 180000, 35),
+        ("White Rice & Stew (Plate)", "Rice Dishes", "Steamed white rice with rich tomato pepper stew.", 180000, 30),
+        ("Rice + Protein Combo", "Combos", "Your choice of Jollof, Fried, or White Rice paired with chicken, beef, or fish.", 220000, 32),
+        ("Rice + Protein + Drink", "Combos", "Full student meal combo with rice, protein, and a chilled pet drink.", 270000, 28),
+        ("Swallow & Soup Combo", "Swallows", "Eba, Amala, or Semovita with rich Egusi/Ewedu soup and assorted protein.", 320000, 20),
+    ],
+    "Sans Buka (San's Food)": [
+        ("Ofada Rice & Ayamase Sauce", "Local Dishes", "Local Ofada rice with green pepper designer stew and boiled egg.", 250000, 22),
+        ("Smoky Party Jollof & Beef", "Rice Dishes", "Firewood-style jollof plate with tender peppered beef.", 220000, 30),
+        ("Amala, Gbegiri & Ewedu Bowl", "Swallows", "Smooth brown amala served with abula soup and meat.", 240000, 25),
+        ("Peppered Catfish & Fries", "Lounge Grills", "Whole spicy grilled catfish served with crispy yam fries.", 450000, 12),
+        ("Chilled Hibiscus Zobo (75cl)", "Drinks", "Freshly brewed spiced pineapple zobo bottle.", 60000, 50),
+    ],
+    "Tudeetop Foods": [
+        ("Student Value Jollof Pack", "Combos", "Generous jollof portion with turkey wing or fried beef.", 160000, 45),
+        ("Eba & Okra Seafood Bowl", "Swallows", "Freshly drawn okra soup with dry fish, Titus, and eba.", 250000, 18),
+        ("Village Fried Rice & Turkey", "Rice Dishes", "Smoky native palm-oil fried rice with grilled turkey.", 260000, 20),
+        ("Pounded Yam & Egusi Soup", "Swallows", "Smooth pounded yam with melon seed soup and beef.", 280000, 20),
+        ("Peppered Goat Meat Pack", "Proteins", "Spicy slow-braised goat meat side portion.", 200000, 15),
+    ],
+    "G-Place Food & Lounge": [
+        ("Fresh Bakery Meat Pie", "Pastries", "Flaky golden crust filled with minced beef and potato.", 90000, 40),
+        ("1L Special Fresh Chapman", "Drinks", "Chilled citrus-cucumber house chapman pitcher bottle.", 220000, 25),
+        ("Special Beef Shawarma", "Grills & Shawarma", "Toasted wrap stuffed with spiced beef strips, sausage, and creamy slaw.", 300000, 30),
+        ("Double Chicken Shawarma", "Grills & Shawarma", "Extra-loaded grilled chicken wrap with double sausage.", 350000, 24),
+        ("Grilled Chicken & Yam Chips", "Lounge Grills", "Flame-grilled quarter chicken with seasoned yam chips.", 380000, 16),
+    ],
+    "College of Noodles": [
+        ("Classic Noodles & Boiled Egg", "Noodles", "Quick spiced stir-fry noodles with boiled egg.", 120000, 50),
+        ("Peppered Grilled Titus Fish", "Sides", "Spicy roasted Titus mackerel side cut.", 140000, 25),
+        ("Egg Sauce & Sliced Bread", "Quick Bites", "Rich tomato-onion scrambled egg sauce paired with fresh sliced bread.", 150000, 28),
+        ("Special Noodles, Two Eggs & Sardine", "Noodles", "Double-pack noodles tossed with veggies, two eggs, and Titus sardine.", 170000, 35),
+        ("Stir-Fry Noodles, Plantain & Gizzard", "Noodles", "House signature noodles topped with dodo and peppered gizzard.", 230000, 22),
+    ],
+    "Iya Waris Canteen": [
+        ("Stewed Fried Fish (Panla)", "Proteins", "Crispy seasoned panla fish simmered in ata-rodo stew.", 90000, 35),
+        ("Ewa Agoyin & Fried Plantain", "Beans & Grills", "Soft mashed honey beans with dark agoyin pepper sauce and sweet dodo.", 130000, 40),
+        ("Rice, Beans & Dodo Combo", "Rice & Beans", "Full campus-favourite mix with stew and fried plantain.", 160000, 45),
+        ("Eba & Rich Egusi Soup", "Swallows", "Hot yellow or white garri eba with chunky egusi soup and beef.", 170000, 30),
+        ("Amala & Ewedu with Assorted Meat", "Swallows", "Steaming amala with ewedu, gbegiri, and assorted meat.", 210000, 25),
+    ],
+    "FUNAAB Bakery & Agro-Mart": [
+        ("FUNAAB Sweet Butter Loaf (Medium)", "Bakery", "Soft NAFDAC-registered campus butter bread baked fresh daily.", 95000, 60),
+        ("FUNAAB Bromate-Free Family Loaf", "Bakery", "Jumbo sliced bromate-free family bread loaf from FUNAAB Bakery.", 120000, 50),
+        ("FUCONS Bottled Water (12-Pack)", "Beverages", "Clean table water pack bottled by FUNAAB Enterprises.", 180000, 40),
+        ("Yellow Ijebu Garri (2kg Pack)", "Agro-Mart", "Crispy sour yellow garri processed on campus.", 220000, 35),
+        ("Fresh FUNAAB Red Palm Oil (1L)", "Agro-Mart", "Pure unadulterated red palm oil from the University farm mill.", 250000, 28),
+        ("Pure Campus Wildflower Honey (500ml)", "Agro-Mart", "Raw organic honey harvested from FUNAAB apiary.", 380000, 20),
+    ],
+    "Spot5 Grills & Cuisine": [
+        ("Jollof Spaghetti & Turkey Wing", "Quick Meals", "Smoky spiced jollof spaghetti served with fried turkey.", 240000, 24),
+        ("Small Chops Party Box", "Snacks & Platter", "Puff-puff, spring rolls, samosa, mosa, and peppered gizzard box.", 320000, 18),
+        ("Charcoal Chicken Suya Platter", "Grills", "Sliced yaji-spiced grilled chicken with red onions, tomatoes, and suya spice.", 380000, 15),
+        ("BBQ Croaker Fish & Yam Fries", "Grills", "Foil-roasted croaker fish glazed with pepper sauce and yam fries.", 450000, 10),
+    ],
+    "Dalish Restaurant": [
+        ("Fresh Fruit Parfait Cup", "Desserts", "Layered Greek-style yogurt, granola, pineapple, and watermelon.", 180000, 20),
+        ("Native Jollof & Roasted Plantain", "Meals", "Local palm-oil rice with dry fish, locust beans, and bole.", 210000, 25),
+        ("Semovita & Vegetable (Efo Riro)", "Swallows", "Smooth semovita paired with rich spinach efo riro and beef.", 240000, 18),
+        ("Basmati Coconut Rice & Chicken", "Specials", "Fragrant coconut basmati rice with grilled chicken thigh.", 320000, 14),
+    ],
+    "Cakeville Patisserie": [
+        ("Chicken Pie & Sausage Roll Combo", "Pastries", "Two warm savory pastries straight from the Plaza oven.", 150000, 30),
+        ("Box of 6 Glazed Doughnuts", "Pastries", "Soft ring doughnuts dipped in chocolate, vanilla, and strawberry glaze.", 300000, 16),
+        ("Bento Cake (Chocolate / Vanilla)", "Bento Cakes", "Custom 4-inch celebration mini-cake with custom frosting message.", 650000, 12),
+        ("6-Inch Campus Celebration Cake", "Cakes", "Two-layer whipped-cream sponge cake for birthdays and sign-outs.", 1250000, 8),
+    ],
+    "Beckie's Place Fashion Studio": [
+        ("Express Hemming & Zip Alteration", "Alterations", "Same-day trouser hemming, waist fitting, or zipper replacement.", 150000, 40),
+        ("Tailored Corporate Shirt (Campus Fit)", "Corporate Wear", "Crisp cotton long-sleeve corporate shirt cut to measurement.", 950000, 15),
+        ("Senator Kaftan Sewing Service", "Tailoring", "Cleanly stitched native kaftan top and trouser package.", 1500000, 10),
+        ("Custom Ankara Two-Piece Set", "Bespoke Wear", "Ready-to-wear or bespoke Ankara top and trouser/skirt set.", 1850000, 12),
+    ],
+    "FUNAAB Bookshop": [
+        ("200-Leaf Hardcover Lab Notebook", "Stationery", "Ruled hardcover notebook for field and lab practical reports.", 220000, 80),
+        ("White Cotton Lab Coat (COLBIOS/COLENG)", "Lab Gear", "Knee-length thick white laboratory coat in sizes S–XXL.", 650000, 45),
+        ("FUNAAB Crested Polo Shirt", "Campus Merch", "Official forest-green collared polo with embroidered FUNAAB crest.", 750000, 30),
+        ("Engineering Drawing & Tee-Square Set", "Art & Stationery", "Complete A2 drawing instruments, French curves, and tee-square set.", 820000, 22),
+        ("FUNAAB Branded Hoodie (Emerald)", "Campus Merch", "Heavyweight fleece campus hoodie with chest crest.", 1400000, 20),
+    ],
+    "Thekaris Campus Provisions": [
+        ("Bottle Water 6-Pack (75cl)", "Drinks", "Chilled or room-temp table water six-pack for hostel stock-up.", 140000, 50),
+        ("Milo Chocolate Refill (400g)", "Provisions", "Nestle Milo resealable chocolate malt pouch.", 320000, 32),
+        ("Golden Morn Cereal Family Pack", "Provisions", "900g maize & soya breakfast cereal pack.", 360000, 28),
+        ("Peak Evaporated Milk (6-Tin Pack)", "Provisions", "Six standard tins of creamy Peak evaporated milk.", 480000, 25),
+        ("Indomie Onion Chicken (Half Carton)", "Provisions", "20 packs of quick-cook Onion Chicken noodles.", 600000, 20),
+        ("Student Toiletries Essential Bundle", "Toiletries", "Tissue rolls, bathing soap, toothpaste, and roll-on value bundle.", 550000, 24),
+    ],
+    "HoneyVille Pharmacy & Mart": [
+        ("Pain Relief & Fever Caplets (Pack)", "Over-the-Counter", "Fast relief caplets and hydration sachets for busy exam weeks.", 120000, 60),
+        ("Hand Sanitizer & Wet Wipes Duo", "Hygiene", "Pocket gel sanitizer plus antibacterial wipes pack.", 200000, 45),
+        ("Antiseptic Disinfectant Liquid (500ml)", "Hygiene", "Trusted household & personal care antiseptic bottle.", 280000, 35),
+        ("Vitamin C 1000mg Chewables (30s)", "Supplements", "Daily citrus Vitamin C immune-support tablets.", 350000, 40),
+        ("Student First-Aid & Plaster Kit", "Health Kits", "Bandages, alcohol swabs, plasters, and sterile gauze pouch.", 420000, 25),
+    ],
+    "Mama T's Kitchen": [
+        ("Jollof Rice & Chicken Combo", "Meals", "Party jollof served with fried chicken and sweet plantain.", 150000, 24),
+        ("Pounded Yam & Egusi", "Meals", "Warm pounded yam with melon seed soup and beef.", 180000, 12),
+        ("Chapman (1L)", "Drinks", "Chilled fruit-infused campus chapman.", 200000, 30),
+        ("Fried Rice & Turkey", "Meals", "Seasoned fried rice with crispy grilled turkey.", 200000, 16),
+        ("Suya Platter (Large)", "Grills", "Spiced beef suya platter with onions and cabbage.", 400000, 10),
+    ],
+    "The Sneaker Plug": [
+        ("Heavyweight Ankle Socks (3-Pack)", "Accessories", "Breathable cotton athletic socks in black and white.", 450000, 40),
+        ("Foaming Sneaker Cleaning Kit", "Shoe Care", "Gentle foam cleaner, soft brush, and microfiber towel.", 600000, 25),
+        ("Classic White Campus Low-Tops", "Footwear", "Clean everyday leather low-top sneakers (EU 39–45).", 2800000, 14),
+        ("Running Mesh Sneakers", "Footwear", "Lightweight cushioned trainers built for long campus walks.", 3200000, 10),
+    ],
+    "FUNAAB Tech Hub": [
+        ("64GB USB-C OTG Flash Drive", "Storage", "Dual USB-A and Type-C flash drive for phone-to-PC transfers.", 850000, 25),
+        ("Laptop Cooling Pad & Aluminium Stand", "Accessories", "Foldable ergonomic desk stand for 13–16 inch laptops.", 1250000, 18),
+        ("Wireless Bluetooth Noise-Isolating Pods", "Audio", "Low-latency TWS earbuds with 24hr charging case.", 1400000, 20),
+        ("Type-C 65W Laptop & Phone Charger", "Power", "Fast PD GaN wall brick and braided USB-C cable.", 1650000, 15),
+        ("Oraimo 20,000mAh Fast Power Bank", "Power", "Dual-output fast charging backup for outage-proof study days.", 2450000, 22),
+    ],
+    "Glow & Style": [
+        ("Daily Hydrating Lip Gloss Duo", "Beauty", "Non-sticky clear and tinted vitamin-E gloss pack.", 450000, 30),
+        ("24hr Hold Oud Body Mist", "Fragrance", "Warm floral-oud long-lasting campus mist (250ml).", 650000, 22),
+        ("Botanical Vitamin C Serum (30ml)", "Skincare", "Brightening daily facial serum for glowing skin.", 850000, 18),
+        ("Soft Canvas Lecture Tote Bag", "Bags", "Zippered campus tote roomy enough for a 14-inch laptop & handouts.", 900000, 20),
+    ],
+    "Iya Kudi Suya Spot": [
+        ("Peppered Gizzard Skewer", "Grills", "Charcoal-grilled chicken gizzard dusted with house yaji.", 180000, 35),
+        ("Special Beef Suya Wrap", "Grills", "Warm flatbread filled with sliced beef suya and fresh onions.", 250000, 30),
+        ("Spicy Masa & Suya Combo", "Night Combos", "Four fluffy fermented rice cakes served alongside hot suya.", 280000, 22),
+        ("Ram Suya Loaded Pack", "Grills", "Generous ram meat suya foil pack with extra pepper spice.", 400000, 16),
+    ],
+    "CampusPrint Hub": [
+        ("Course Manual Spiral Binding (A4)", "Binding", "Clean plastic comb binding with acetate cover & card backing.", 80000, 100),
+        ("Passport Photograph Instant Pack (8 pcs)", "Photography", "Instant biometric passport prints on glossy paper.", 150000, 60),
+        ("300L–500L Past Questions Bound Pack", "Academic Print", "High-contrast crisp photocopy and bound exam pack.", 200000, 45),
+        ("Full-Color Thesis / Project Printing", "Thesis Print", "Laser color printing per chapter & hardcover thesis finishing.", 350000, 40),
+    ],
+    "QuickFix Phone Repairs": [
+        ("Laptop OS & Software Diagnostics", "Software", "Clean OS setup, driver updates, and thermal paste servicing.", 600000, 20),
+        ("Charging Port & Flex Servicing", "Phone Repair", "USB-C / Lightning port cleaning or sub-board replacement.", 750000, 25),
+        ("Battery Replacement (Verified Cell)", "Phone Repair", "Fresh battery swap with 30-day warranty check.", 1800000, 15),
+        ("iPhone / Android Screen Replacement", "Phone Repair", "Same-day OLED/LCD display assembly swap at Camp Gate.", 2800000, 10),
+    ],
+    "GadgetZone Abeokuta": [
+        ("Tempered Glass & MagSafe Case Pack", "Protection", "Edge-to-edge screen protector and clear shockproof case.", 650000, 35),
+        ("Wireless Silent Study Mouse", "Accessories", "Rechargeable 2.4GHz silent-click mouse for library sessions.", 750000, 24),
+        ("Rechargeable Desk Reading Lamp (USB)", "Study Gear", "3-level warm/cool LED foldable study lamp with battery backup.", 950000, 28),
+        ("Extension Box with Surge & 4 USB Ports", "Power", "Heavy-duty 3m 4-way extension strip built for hostel rooms.", 1100000, 20),
+    ],
+}
 
 LISTINGS = [
     ("Reading table + chair, barely used", 1200000, "Femi O.", "listings/reading-table-chair-barely-used.jpg"),
@@ -601,8 +1031,100 @@ MONDAY_SCHEDULES_BY_COLLEGE = build_monday_schedules()
 class Command(BaseCommand):
     help = "Seeds FUNAAB colleges, departments, places, timetables, materials, vendors, listings, and events."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--marketplace-only",
+            action="store_true",
+            help="Seed only marketplace businesses, products, and student listings.",
+        )
+
+    def _seed_marketplace(self):
+        existing = {
+            biz.name: biz
+            for biz in Business.objects.prefetch_related("products").filter(name__in=[v[0] for v in VENDORS])
+        }
+        to_update = []
+        new_products = []
+
+        for name, cat, phone, loc, hrs, is_open, verified, b_status, img, desc in VENDORS:
+            biz = existing.get(name)
+            if biz is None:
+                biz = Business.objects.create(
+                    name=name,
+                    category=cat,
+                    description=desc,
+                    phone=phone,
+                    location=loc,
+                    hours=hrs,
+                    is_open=is_open,
+                    verified=verified,
+                    status=b_status,
+                    image_key=img,
+                )
+                has_products = False
+            else:
+                has_products = len(biz.products.all()) > 0
+                if biz.owner_id is None:
+                    biz.category = cat
+                    biz.description = desc
+                    biz.phone = phone
+                    biz.location = loc
+                    biz.hours = hrs
+                    biz.is_open = is_open
+                    biz.verified = verified
+                    biz.status = b_status
+                    if not biz.image_key:
+                        biz.image_key = img
+                    to_update.append(biz)
+
+            catalog = VENDOR_PRODUCTS.get(name, [])
+            if catalog and not has_products:
+                new_products.extend([
+                    Product(
+                        business=biz,
+                        name=pname,
+                        category=pcat,
+                        description=pdesc,
+                        price_kobo=price_kobo,
+                        stock_quantity=stock,
+                        is_available=True,
+                    )
+                    for pname, pcat, pdesc, price_kobo, stock in catalog
+                ])
+
+        if to_update:
+            Business.objects.bulk_update(
+                to_update,
+                ["category", "description", "phone", "location", "hours", "is_open", "verified", "status", "image_key"],
+            )
+        if new_products:
+            Product.objects.bulk_create(new_products)
+
+        existing_listings = set(
+            StudentListing.objects.filter(title__in=[t for t, _, _, _ in LISTINGS]).values_list("title", flat=True)
+        )
+        new_listings = [
+            StudentListing(
+                title=title,
+                seller_name=seller,
+                price_kobo=price_kobo,
+                location="Camp",
+                condition="Used",
+                image_key=img,
+            )
+            for title, price_kobo, seller, img in LISTINGS
+            if title not in existing_listings
+        ]
+        if new_listings:
+            StudentListing.objects.bulk_create(new_listings)
+
     @transaction.atomic
     def handle(self, *args, **options):
+        if options.get("marketplace_only"):
+            self._seed_marketplace()
+            self.stdout.write(self.style.SUCCESS("Seeded Explore FUNAAB marketplace businesses and products successfully."))
+            return
+
         valid_college_ids = [cid for cid, _, _ in COLLEGES]
         for cid, cname, depts in COLLEGES:
             college, _ = College.objects.update_or_create(id=cid, defaults={"name": cname})
@@ -707,32 +1229,7 @@ class Command(BaseCommand):
                 Announcement(title="Library Extended Hours", source="Library Services", tag="Notice"),
             ])
 
-        for name, cat, phone, loc, hrs, is_open, verified, b_status, img in VENDORS:
-            Business.objects.get_or_create(
-                name=name,
-                defaults={
-                    "category": cat,
-                    "phone": phone,
-                    "location": loc,
-                    "hours": hrs,
-                    "is_open": is_open,
-                    "verified": verified,
-                    "status": b_status,
-                    "image_key": img,
-                },
-            )
-
-        for title, price_kobo, seller, img in LISTINGS:
-            StudentListing.objects.get_or_create(
-                title=title,
-                defaults={
-                    "seller_name": seller,
-                    "price_kobo": price_kobo,
-                    "location": "Camp",
-                    "condition": "Used",
-                    "image_key": img,
-                },
-            )
+        self._seed_marketplace()
 
         if not ModerationItem.objects.exists():
             ModerationItem.objects.bulk_create([

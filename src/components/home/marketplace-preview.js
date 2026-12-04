@@ -61,13 +61,28 @@ export function MarketplacePreview({ categories, items, loading = false }) {
                   <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-label="Verified Business" />
                 )}
               </div>
-              <p className="text-xs text-ink-faint">{item.category}</p>
+              <p className="text-xs text-ink-faint">
+                {item.category}
+                {item.productsCount > 0 ? ` · ${item.productsCount} items` : ""}
+                {item.minPrice ? ` · From ${item.minPrice}` : ""}
+              </p>
 
               {FEATURES.ratings && (
                 <p className="flex items-center gap-1 text-xs text-ink-soft">
                   <Star className="h-3.5 w-3.5 fill-accent-500 text-accent-500" />
                   {item.rating} ({item.ratingCount})
                 </p>
+              )}
+
+              {item.previewProducts?.length > 0 && (
+                <ul className="flex flex-col gap-1 rounded-xl border border-line/70 bg-bg/70 px-2.5 py-2 text-[11px]">
+                  {item.previewProducts.slice(0, 2).map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate text-ink-soft">{p.name}</span>
+                      <span className="shrink-0 font-semibold text-brand-700">{p.price}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
 
               <p className="flex items-center gap-1.5 text-xs font-medium text-brand-700">
@@ -77,7 +92,7 @@ export function MarketplacePreview({ categories, items, loading = false }) {
               </p>
 
               <Link
-                href="/marketplace"
+                href={`/marketplace?store=${encodeURIComponent(item.id)}`}
                 className="mt-auto flex w-full items-center justify-center rounded-xl bg-brand-600 py-2 text-xs font-semibold text-white transition hover:bg-brand-700"
               >
                 {item.cta}

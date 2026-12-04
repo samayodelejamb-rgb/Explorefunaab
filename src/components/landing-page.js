@@ -358,8 +358,8 @@ export function LandingPage() {
                   {trendingItems.map((item, i) => (
                     <Link
                       key={item.id}
-                      href="/marketplace"
-                      className="card card-lift group flex w-48 shrink-0 flex-col overflow-hidden sm:w-auto"
+                      href={`/marketplace?store=${encodeURIComponent(item.id)}`}
+                      className="card card-lift group flex w-56 shrink-0 flex-col overflow-hidden sm:w-auto"
                     >
                       <div className="relative overflow-hidden">
                         <Photo
@@ -383,7 +383,19 @@ export function LandingPage() {
                       </div>
                       <div className="flex flex-1 flex-col gap-1.5 p-3.5">
                         <p className="truncate font-display text-sm font-semibold text-ink">{item.title}</p>
-                        <p className="text-xs text-ink-faint">{item.category}</p>
+                        <p className="text-xs text-ink-faint">
+                          {item.category}
+                          {item.productsCount > 0 ? ` · ${item.productsCount} items` : ""}
+                          {item.minPrice ? ` · From ${item.minPrice}` : ""}
+                        </p>
+                        {item.previewProducts?.length > 0 && (
+                          <p className="truncate text-[11px] text-ink-soft">
+                            {item.previewProducts
+                              .slice(0, 2)
+                              .map((p) => p.name)
+                              .join(" · ")}
+                          </p>
+                        )}
                         {FEATURES.ratings && (
                           <p className="flex items-center gap-1 text-xs text-ink-soft">
                             <Star className="h-3.5 w-3.5 fill-accent-500 text-accent-500" /> {item.rating} (

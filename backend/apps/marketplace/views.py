@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Min, Prefetch, Q
 from django.http import Http404
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -15,6 +15,7 @@ from apps.marketplace.serializers import (
     BusinessMediaUploadUrlSerializer,
     BusinessSerializer,
     ProductSerializer,
+    PublicProductCatalogSerializer,
     StudentListingSerializer,
 )
 from core.audit import record_audit_log
@@ -34,12 +35,26 @@ class PublicBusinessListView(generics.ListAPIView):
     permission_classes = [AllowAny]
     serializer_class = BusinessSerializer
     filterset_fields = ["category", "verified"]
-    search_fields = ["name", "category", "location"]
+    search_fields = ["name", "category", "location", "description", "products__name", "products__category"]
 
     def get_queryset(self):
-        return Business.objects.filter(status=Business.Status.APPROVED).annotate(
-            available_products_count=Count("products", filter=Q(products__is_available=True))
+        return (
+            Business.objects.filter(status=Business.Status.APPROVED)
+            .annotate(
+                available_products_count=Count("products", filter=Q(products__is_available=True), distinct=True),
+                min_available_price_kobo=Min("products__price_kobo", filter=Q(products__is_available=True)),
+            )
+            .prefetch_related(
+                Prefetch(
+                    "products",
+                    queryset=Product.objects.filter(is_available=True).order_by("-created_at", "price_kobo", "name"),
+                )
+            )
+            .order_by("-verified", "-available_products_count", "-submitted_at")
         )
+
+    def filter_queryset(self, queryset):
+        return super().filter_queryset(queryset).distinct()
 
 
 class PublicBusinessDetailView(APIView):
@@ -48,8 +63,25 @@ class PublicBusinessDetailView(APIView):
     def get(self, request, pk):
         biz = generics.get_object_or_404(Business, pk=pk, status=Business.Status.APPROVED)
         data = BusinessSerializer(biz).data
-        data["products"] = ProductSerializer(biz.products.filter(is_available=True), many=True).data
+        data["products"] = ProductSerializer(
+            biz.products.filter(is_available=True).order_by("-created_at", "price_kobo", "name"),
+            many=True,
+        ).data
         return Response(data)
+
+
+class PublicProductListView(generics.ListAPIView):
+    permission_classes = [AllowAny]
+    serializer_class = PublicProductCatalogSerializer
+    filterset_fields = ["business", "business__category", "category"]
+    search_fields = ["name", "category", "description", "business__name", "business__location"]
+
+    def get_queryset(self):
+        return (
+            Product.objects.select_related("business")
+            .filter(is_available=True, business__status=Business.Status.APPROVED)
+            .order_by("-business__verified", "-created_at", "price_kobo", "name")
+        )
 
 
 class BusinessApplyView(APIView):

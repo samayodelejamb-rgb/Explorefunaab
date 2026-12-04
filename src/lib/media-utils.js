@@ -15,6 +15,19 @@ export function resolveMediaImage(imageUrl, imageKey, folder, title) {
 }
 
 export function mapApiBusiness(b) {
+  const previewProducts = Array.isArray(b.preview_products)
+    ? b.preview_products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: p.category || "",
+        description: p.description || "",
+        priceKobo: p.price_kobo ?? 0,
+        price: formatNaira(p.price_kobo ?? 0),
+        stockQuantity: p.stock_quantity ?? 0,
+        imageUrl: p.image_url || "",
+      }))
+    : [];
+
   return {
     id: b.id,
     title: b.name,
@@ -27,8 +40,34 @@ export function mapApiBusiness(b) {
     hours: b.hours || "Opens 8:00 AM",
     cta: b.category === "Food" ? "View Menu" : "View Products",
     verified: b.verified,
-    productsCount: b.products_count ?? 0,
+    productsCount: b.products_count ?? previewProducts.length,
+    minPriceKobo: b.min_price_kobo ?? null,
+    minPrice: b.min_price_kobo != null ? formatNaira(b.min_price_kobo) : "",
+    previewProducts,
     image: resolveMediaImage(b.image_url, b.image_key, "vendors", b.name),
+  };
+}
+
+export function mapApiCatalogProduct(p) {
+  return {
+    id: p.id,
+    name: p.name,
+    category: p.category || p.business_category || "General",
+    description: p.description || "",
+    priceKobo: p.price_kobo ?? 0,
+    price: formatNaira(p.price_kobo ?? 0),
+    stockQuantity: p.stock_quantity ?? 0,
+    isAvailable: p.is_available !== false,
+    imageUrl: p.image_url || "",
+    businessId: p.business_id,
+    businessName: p.business_name || "",
+    businessCategory: p.business_category || "",
+    businessLocation: p.business_location || "",
+    businessPhone: p.business_phone || "",
+    businessHours: p.business_hours || "",
+    businessIsOpen: Boolean(p.business_is_open),
+    businessVerified: Boolean(p.business_verified),
+    businessImage: resolveMediaImage(p.business_image_url, p.business_image_key, "vendors", p.business_name),
   };
 }
 

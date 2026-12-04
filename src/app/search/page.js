@@ -21,6 +21,7 @@ import { apiRequest, unwrapList } from "@/lib/api";
 import {
   mapApiAnnouncement,
   mapApiBusiness,
+  mapApiCatalogProduct,
   mapApiEvent,
   mapApiListing,
   mapApiPlace,
@@ -31,6 +32,7 @@ import { placeIcon } from "@/lib/place-style";
 
 const SECTION_ICONS = {
   events: CalendarDays,
+  products: ShoppingBag,
   businesses: Store,
   listings: ShoppingBag,
   courses: GraduationCap,
@@ -39,14 +41,22 @@ const SECTION_ICONS = {
   posts: Bell,
 };
 
-const SUGGESTIONS = ["Past questions", "Suya", "Lecture halls", "Timetable", "Laptop"];
+const SUGGESTIONS = ["Past questions", "Jollof", "Suya", "Delightsome", "Lecture halls", "Laptop"];
 
 function itemDisplay(sectionKey, item) {
   switch (sectionKey) {
     case "events":
       return { title: item.title, subtitle: `${item.category} · ${item.venue}` };
+    case "products":
+      return {
+        title: item.name,
+        subtitle: `${item.price} · ${item.businessName}${item.businessLocation ? ` (${item.businessLocation})` : ""}`,
+      };
     case "businesses":
-      return { title: item.title, subtitle: `${item.category} · ${item.status}` };
+      return {
+        title: item.title,
+        subtitle: `${item.category} · ${item.productsCount > 0 ? `${item.productsCount} items` : item.status}${item.location ? ` · ${item.location}` : ""}`,
+      };
     case "listings":
       return { title: item.title, subtitle: `${item.price} · Sold by ${item.seller}` };
     case "courses":
@@ -62,6 +72,16 @@ function itemDisplay(sectionKey, item) {
     default:
       return { title: item.title ?? item.name, subtitle: "" };
   }
+}
+
+function itemHref(sectionKey, item, fallbackHref) {
+  if (sectionKey === "businesses" && item.id) {
+    return `/marketplace?store=${encodeURIComponent(item.id)}`;
+  }
+  if (sectionKey === "products" && item.businessId) {
+    return `/marketplace?store=${encodeURIComponent(item.businessId)}`;
+  }
+  return fallbackHref;
 }
 
 // Wrap the matching part of a result in a soft highlight so it's clear why it matched.
@@ -96,14 +116,16 @@ function SearchPageInner() {
     Promise.all([
       apiRequest("/events/?page_size=50", { auth: false }),
       apiRequest("/marketplace/businesses/?page_size=50", { auth: false }),
+      apiRequest("/marketplace/products/?page_size=100", { auth: false }),
       apiRequest("/marketplace/listings/?page_size=50", { auth: false }),
       apiRequest("/places/", { auth: false }),
       apiRequest("/announcements/?page_size=20", { auth: false }),
-    ]).then(([evRes, bizRes, listRes, placeRes, annRes]) => {
+    ]).then(([evRes, bizRes, prodRes, listRes, placeRes, annRes]) => {
       if (!active) return;
       const next = {};
       if (evRes.ok) next.events = unwrapList(evRes.data).map(mapApiEvent);
       if (bizRes.ok) next.businesses = unwrapList(bizRes.data).map(mapApiBusiness);
+      if (prodRes.ok) next.products = unwrapList(prodRes.data).map(mapApiCatalogProduct);
       if (listRes.ok) next.listings = unwrapList(listRes.data).map(mapApiListing);
       if (placeRes.ok) next.places = unwrapList(placeRes.data).map(mapApiPlace);
       if (annRes.ok) next.posts = unwrapList(annRes.data).map(mapApiAnnouncement);
@@ -219,7 +241,7 @@ function SearchPageInner() {
                       return (
                         <Link
                           key={item.id ?? i}
-                          href={section.href}
+                          href={itemHref(section.key, item, section.href)}
                           className="group flex items-center gap-3.5 px-4 py-3.5 transition hover:bg-brand-50/60"
                         >
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-brand-100 text-brand-700">
