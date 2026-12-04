@@ -45,7 +45,7 @@ export function PublishedTimetableCard({ update, onDelete }) {
             </p>
             {allScopeKeys.length > 0 && (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {allScopeKeys.map((scope) => (
+                {(expanded ? allScopeKeys : allScopeKeys.slice(0, 6)).map((scope) => (
                   <span
                     key={scope}
                     className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-medium text-brand-700"
@@ -53,6 +53,11 @@ export function PublishedTimetableCard({ update, onDelete }) {
                     {scope}
                   </span>
                 ))}
+                {!expanded && allScopeKeys.length > 6 && (
+                  <span className="rounded-full bg-bg px-2.5 py-0.5 text-[11px] font-medium text-ink-faint ring-1 ring-line">
+                    +{allScopeKeys.length - 6} more
+                  </span>
+                )}
               </div>
             )}
             {update.note && <p className="mt-1.5 text-sm text-ink-soft">{update.note}</p>}
