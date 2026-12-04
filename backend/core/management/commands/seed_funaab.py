@@ -8,31 +8,81 @@ from apps.places.models import CampusPlace, PlaceCategory
 
 COLLEGES = [
     ("COLAMRUD", "College of Agricultural Management and Rural Development", [
-        "Agricultural Economics",
-        "Agricultural Extension and Rural Development",
         "Agricultural Administration",
+        "Agricultural Economics and Farm Management",
+        "Agricultural Extension and Rural Development",
     ]),
-    ("COLENG", "College of Engineering", [
-        "Civil Engineering",
-        "Electrical/Electronics Engineering",
-        "Agricultural Engineering",
-        "Mechanical Engineering",
+    ("COLANIM", "College of Animal Science and Livestock Production", [
+        "Animal Breeding and Genetics",
+        "Animal Nutrition",
+        "Animal Physiology",
+        "Animal Production and Health",
+        "Pasture and Range Management",
+    ]),
+    ("COLPLANT", "College of Plant Science and Crop Production", [
+        "Crop Protection",
+        "Horticulture",
+        "Plant Breeding and Seed Technology",
+        "Plant Physiology and Crop Production",
+        "Soil Science and Land Management",
     ]),
     ("COLERM", "College of Environmental Resources Management", [
+        "Aquaculture and Fisheries Management",
+        "Environmental Management and Toxicology",
         "Forestry and Wildlife Management",
-        "Water Resources Management",
-        "Environmental Management",
+        "Water Resources Management and Agrometeorology",
+        "Geology",
+    ]),
+    ("COLFHEC", "College of Food Science and Human Ecology", [
+        "Food Science and Technology",
+        "Home Science and Management (including Clothing and Textile)",
+        "Hospitality and Tourism",
+        "Nutrition and Dietetics",
+    ]),
+    ("COLBIOS", "College of Biosciences", [
+        "Biochemistry",
+        "Microbiology",
+        "Pure and Applied Botany",
+        "Pure and Applied Zoology",
+        "Biotechnology, Public Health, and Medical Laboratory Science Programmes",
     ]),
     ("COLPHYS", "College of Physical Sciences", [
-        "Physics",
-        "Chemistry",
+        "Chemistry (and Industrial Chemistry)",
         "Mathematics",
-        "Computer Science",
+        "Physics (and Geophysics)",
+        "Statistics",
     ]),
-    ("COLMAS", "College of Management Sciences", [
+    ("COLCOMPS", "College of Computing Sciences", [
+        "Computer Science",
+        "Information Technology and ICT",
+        "Software Engineering and Information Systems",
+        "Cyber Security and Data Science",
+    ]),
+    ("COLENG", "College of Engineering", [
+        "Agricultural and Bio-Resources Engineering",
+        "Civil Engineering",
+        "Electrical and Electronics Engineering",
+        "Mechanical Engineering",
+        "Mechatronics Engineering",
+    ]),
+    ("COLENDS", "College of Entrepreneurial and Development Studies", [
         "Accounting",
+        "Banking and Finance",
         "Business Administration",
         "Economics",
+        "Entrepreneurial Studies",
+        "Library and Information Science",
+    ]),
+    ("COLVET", "College of Veterinary Medicine", [
+        "Veterinary Anatomy",
+        "Veterinary Medicine",
+        "Veterinary Microbiology",
+        "Veterinary Parasitology and Entomology",
+        "Veterinary Pathology",
+        "Veterinary Pharmacology and Toxicology",
+        "Veterinary Physiology and Biochemistry",
+        "Veterinary Public Health and Preventive Medicine",
+        "Veterinary Surgery and Theriogenology",
     ]),
 ]
 
@@ -105,10 +155,14 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        valid_college_ids = [cid for cid, _, _ in COLLEGES]
         for cid, cname, depts in COLLEGES:
             college, _ = College.objects.update_or_create(id=cid, defaults={"name": cname})
+            Department.objects.filter(college=college).exclude(name__in=depts).delete()
             for dname in depts:
                 Department.objects.get_or_create(college=college, name=dname)
+        Department.objects.exclude(college_id__in=valid_college_ids).delete()
+        College.objects.exclude(id__in=valid_college_ids).delete()
 
         for slug, name in PLACE_CATEGORIES:
             PlaceCategory.objects.update_or_create(id=slug, defaults={"name": name})
