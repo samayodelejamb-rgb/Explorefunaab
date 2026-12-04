@@ -270,13 +270,14 @@ select:focus-visible,
   }
   /* Cards that are links/buttons rise slightly on hover */
   .card-lift {
-    transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s ease,
-      border-color 0.25s ease;
+    transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
   .card-lift:hover {
-    transform: translateY(-3px);
     border-color: var(--color-brand-300);
     box-shadow: var(--shadow-lift);
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(-3px);
+    }
   }
   .eyebrow {
     font-size: 0.6875rem;
@@ -285,9 +286,11 @@ select:focus-visible,
     text-transform: uppercase;
     color: var(--color-brand-ink-600);
   }
-  /* Soft staggered entrance for page sections */
+  /* Soft staggered entrance for page sections (respects reduced motion) */
   .rise {
-    animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
   }
   .rise-1 { animation-delay: 0.04s; }
   .rise-2 { animation-delay: 0.1s; }
@@ -312,9 +315,11 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 .pop {
-  animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   transform-origin: top right;
   backdrop-filter: blur(20px) saturate(150%);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
 }
 @keyframes pop {
   from {
@@ -339,9 +344,11 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 /* Tactile press feedback on anything clickable */
-button:not(:disabled):active,
-a.card:active {
-  transform: scale(0.985);
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active,
+  a.card:active {
+    transform: scale(0.985);
+  }
 }
 
 @keyframes rise {
@@ -366,12 +373,5 @@ a.card:active {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
-    transition-duration: 0.01ms !important;
   }
 }

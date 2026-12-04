@@ -7,6 +7,7 @@ import Image from "next/image";
 import {
   Search,
   ArrowRight,
+  ArrowUpRight,
   ShoppingBag,
   CalendarDays,
   GraduationCap,
@@ -37,19 +38,19 @@ const SHOW_PREVIEWS = true;
 // Same numbers the login screen's brand panel shows — one story, told once.
 const HOW_IT_WORKS = [
   {
-    step: "1",
+    step: "01",
     icon: GraduationCap,
     title: "Create your free account",
     blurb: "Sign up with your FUNAAB email in under a minute — no fees, no paperwork.",
   },
   {
-    step: "2",
+    step: "02",
     icon: Compass,
     title: "Explore everything",
     blurb: "Browse events, vendors, past questions and hangout spots — or just search.",
   },
   {
-    step: "3",
+    step: "03",
     icon: Users,
     title: "Connect & join in",
     blurb: "Follow vendors, RSVP to events and never miss a deadline.",
@@ -84,6 +85,22 @@ const CAMPUS_SPOTS = [
 ];
 
 const CARD_TONES = ["brand", "amber", "violet", "rose", "brand"];
+
+function PreviewSkeletonGrid({ count = 4, cols = "lg:grid-cols-4" }) {
+  return (
+    <div className={`grid grid-cols-2 gap-4 sm:grid-cols-3 ${cols}`}>
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="card flex flex-col overflow-hidden" aria-hidden="true">
+          <div className="h-32 w-full bg-brand-50/70" />
+          <div className="flex flex-col gap-2 p-3.5">
+            <div className="h-3.5 w-3/4 rounded bg-brand-50" />
+            <div className="h-3 w-1/2 rounded bg-line/60" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function LandingPage() {
   const router = useRouter();
@@ -123,8 +140,8 @@ export function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       {/* Nav */}
-      <header className="sticky top-0 z-30 flex items-center gap-6 border-b border-line bg-surface/90 px-4 py-3 lg:px-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2">
+      <header className="sticky top-0 z-30 flex items-center gap-6 border-b border-line bg-surface/85 px-4 py-3 backdrop-blur-xl lg:px-8">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
           <BrandMark size="md" />
           <span className="font-display text-sm font-semibold leading-tight text-ink">
             Explore
@@ -133,20 +150,24 @@ export function LandingPage() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex">
-          {NAV_LINKS.map((l) => (
-            <Link
-              key={l.label}
-              href={l.href}
-              className={`border-b-2 pb-1 text-sm font-medium ${
-                l.label === "Home"
-                  ? "border-brand-600 text-brand-700"
-                  : "border-transparent text-ink-soft hover:text-brand-700"
-              }`}
-            >
-              {l.label}
-            </Link>
-          ))}
+        <nav aria-label="Primary" className="hidden items-center gap-1.5 lg:flex">
+          {NAV_LINKS.map((l) => {
+            const active = l.label === "Home";
+            return (
+              <Link
+                key={l.label}
+                href={l.href}
+                aria-current={active ? "page" : undefined}
+                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+                  active
+                    ? "border border-brand-200/80 bg-brand-50 text-brand-700"
+                    : "text-ink-soft hover:bg-bg hover:text-brand-700"
+                }`}
+              >
+                {l.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -154,19 +175,19 @@ export function LandingPage() {
           <Link
             href="/search"
             aria-label="Search"
-            className="hidden rounded-full p-2 text-ink-soft hover:bg-bg sm:block"
+            className="hidden rounded-full border border-transparent p-2 text-ink-soft transition hover:border-line hover:bg-bg hover:text-ink sm:block"
           >
             <Search className="h-4 w-4" />
           </Link>
           <Link
             href="/login"
-            className="rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-soft hover:border-brand-300 hover:text-brand-700"
+            className="rounded-full border border-line bg-surface/70 px-4 py-2 text-sm font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
           >
             Login
           </Link>
           <Link
             href="/signup"
-            className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+            className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
           >
             Sign Up
           </Link>
@@ -174,8 +195,8 @@ export function LandingPage() {
       </header>
 
       {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="relative h-[420px] sm:h-[440px]">
+      <section className="relative overflow-hidden border-b border-line/70">
+        <div className="relative min-h-[470px] sm:h-[520px]">
           <Image
             src="/images/funaab-gate.jpg"
             alt="FUNAAB main gate"
@@ -184,89 +205,117 @@ export function LandingPage() {
             sizes="100vw"
             className="scale-110 object-cover object-[center_30%]"
           />
-          {/* Smooth fade, not a boxed panel — dark enough on the left for
-              the text, fully clear photo by ~65% across. */}
-          <div className="absolute inset-0 bg-gradient-to-r from-brand-900/90 from-15% via-brand-900/55 via-40% to-transparent to-70%" />
+          {/* Cinematic directional + vertical gradient scrim keeping gate bright on right */}
+          <div className="absolute inset-0 bg-gradient-to-r from-brand-900/95 from-15% via-brand-900/70 via-50% to-brand-900/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-brand-900/80 via-transparent to-brand-900/25" />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-24 top-10 h-80 w-80 rounded-full bg-accent-400/15 blur-3xl"
+          />
 
-          <span className="font-hand absolute bottom-6 right-6 hidden rounded-lg bg-brand-900/60 px-3 py-1.5 text-xl text-white sm:block">
-            Same campus, more possibilities.
-          </span>
+          <div className="relative mx-auto flex h-full w-full max-w-5xl items-center px-4 py-12 lg:px-8">
+            <div className="flex max-w-xl flex-col gap-5">
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md">
+                <span className="h-2 w-2 rounded-full bg-accent-400" aria-hidden="true" />
+                <span>FUNAAB Campus Companion · 11 Colleges · 55 Departments</span>
+              </div>
 
-          <div className="relative mx-auto flex h-full w-full max-w-5xl items-center px-4 lg:px-8">
-            <div className="flex max-w-lg flex-col gap-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-brand-100">
-                Your campus. Your community.
-              </p>
-              <h1 className="font-display text-3xl font-semibold leading-tight text-white drop-shadow-md sm:text-4xl">
-                Everything FUNAAB Students Need,
-                <br />
-                <span className="text-accent-400">in One Place.</span>
+              <h1 className="font-display text-3xl font-semibold leading-[1.08] tracking-tight text-white drop-shadow-md sm:text-5xl">
+                Everything FUNAAB Students Need,{" "}
+                <span className="bg-gradient-to-r from-accent-400 to-[#F7D7A0] bg-clip-text text-transparent">
+                  in One Place.
+                </span>
               </h1>
-              <p className="text-sm text-white drop-shadow-sm">
-                Discover events, buy and sell, find academic resources, explore campus
-                life, and connect with your community — all on Explore FUNAAB.
+
+              <p className="max-w-lg text-sm leading-relaxed text-white/85 sm:text-base">
+                Monday timetables, verified course materials, campus vendors, events, and places to
+                explore — tailored to your college and level.
               </p>
 
               <form
                 onSubmit={handleSearch}
-                className="mt-2 flex w-full items-center gap-2 rounded-full border border-line bg-surface/95 p-1.5 pl-4 shadow-lg backdrop-blur-md"
+                className="flex w-full items-center gap-2 rounded-full border border-white/20 bg-surface/95 p-1.5 pl-4 shadow-2xl backdrop-blur-md focus-within:ring-2 focus-within:ring-accent-400/70"
               >
-                <Search className="h-4 w-4 shrink-0 text-ink-faint" />
+                <Search className="h-4 w-4 shrink-0 text-ink-faint" aria-hidden="true" />
                 <input
                   type="search"
+                  aria-label="Search Explore FUNAAB"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search for products, events, courses, places…"
+                  placeholder="Search events, courses, vendors, places…"
                   className="w-full bg-transparent text-sm text-ink placeholder:text-ink-faint focus:outline-none"
                 />
                 <button
                   type="submit"
                   aria-label="Search"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white hover:bg-brand-700"
+                  className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-xs font-semibold text-white transition hover:bg-brand-700"
                 >
+                  <span className="hidden sm:inline">Search</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-white drop-shadow-sm">Popular searches:</span>
+                <span className="text-xs font-medium text-white/75">Popular:</span>
                 {POPULAR_SEARCHES.map((term) => (
                   <button
                     key={term}
+                    type="button"
                     onClick={() => router.push(`/search?q=${encodeURIComponent(term)}`)}
-                    className="rounded-full bg-white/20 px-3 py-1 text-xs font-medium text-white hover:bg-white/30"
+                    className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm transition hover:border-white/40 hover:bg-white/20 motion-safe:hover:-translate-y-0.5"
                   >
                     {term}
                   </button>
                 ))}
               </div>
             </div>
+
+            {/* Subtle editorial floating tag on wider screens */}
+            <div className="ml-auto hidden self-end rounded-2xl border border-white/20 bg-brand-900/75 px-4 py-3 text-white shadow-2xl backdrop-blur-md md:block">
+              <p className="font-hand text-xl text-accent-400">Same campus, more possibilities.</p>
+              <p className="mt-0.5 text-[11px] text-white/75">
+                2026/2027 Session · Timetables, Materials &amp; Marketplace
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Explore by Category */}
-      <section className="border-y border-line/70 bg-brand-50 px-4 py-12 lg:px-8">
+      <section className="border-b border-line/70 bg-brand-50 px-4 py-14 lg:px-8 lg:py-16">
         <div className="mx-auto max-w-5xl">
-          <div className="mb-6 flex items-end justify-between">
+          <div className="mb-7 flex items-end justify-between">
             <div>
-              <h2 className="font-display text-xl font-semibold text-ink">Explore by Category</h2>
-              <p className="text-sm text-ink-soft">Quick access to what you need</p>
+              <p className="eyebrow">Campus essentials</p>
+              <h2 className="font-display mt-1 text-2xl font-semibold text-ink">
+                Explore by Category
+              </h2>
+              <p className="mt-0.5 text-sm text-ink-soft">
+                Quick access to every corner of FUNAAB life
+              </p>
             </div>
           </div>
 
-          <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${CATEGORIES.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-5"}`}>
-            {CATEGORIES.map(({ label, href, icon: Icon, blurb }) => (
+          <div
+            className={`grid grid-cols-2 gap-3.5 sm:grid-cols-3 ${
+              CATEGORIES.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-5"
+            }`}
+          >
+            {CATEGORIES.map(({ label, href, icon: Icon, blurb }, idx) => (
               <Link
                 key={label}
                 href={href}
-                className="card card-lift flex flex-col items-center gap-2 px-3 py-5 text-center"
+                className={`rise rise-${Math.min(idx + 1, 4)} card card-lift group relative flex flex-col items-center gap-2.5 px-4 py-6 text-center`}
               >
-                <span className="flex h-11 w-11 items-center justify-center rounded-full border border-brand-200/70 bg-brand-50 text-brand-600">
-                  <Icon className="h-5 w-5" strokeWidth={1.75} />
+                <ArrowUpRight
+                  className="absolute right-3.5 top-3.5 h-3.5 w-3.5 text-ink-faint opacity-0 transition group-hover:text-brand-600 group-hover:opacity-100 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-200/70 bg-brand-50 text-brand-600 transition group-hover:border-brand-300">
+                  <Icon className="h-5 w-5" strokeWidth={1.85} />
                 </span>
-                <span className="text-sm font-semibold text-ink">{label}</span>
-                <span className="text-[11px] leading-tight text-ink-faint">{blurb}</span>
+                <span className="font-display text-sm font-semibold text-ink">{label}</span>
+                <span className="text-xs leading-snug text-ink-faint">{blurb}</span>
               </Link>
             ))}
           </div>
@@ -274,289 +323,372 @@ export function LandingPage() {
       </section>
 
       {SHOW_PREVIEWS && (
-      <>
-      {/* Trending on Marketplace */}
-      <section className="px-4 py-12 lg:px-8">
-        <div className="mx-auto max-w-5xl">
-          <div className="mb-6 flex items-end justify-between">
-            <div>
-              <h2 className="font-display flex items-center gap-2 text-xl font-semibold text-ink">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-500/15 text-accent-600">
-                  <Flame className="h-4 w-4" />
-                </span>
-                Trending on Marketplace
-              </h2>
-              <p className="text-sm text-ink-soft">Popular products and services around campus</p>
-            </div>
-            <Link href="/marketplace" className="flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700">
-              View all <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          {loading && trendingItems.length === 0 ? (
-            <p className="py-8 text-center text-sm text-ink-faint">Loading marketplace vendors…</p>
-          ) : trendingItems.length === 0 ? (
-            <p className="py-8 text-center text-sm text-ink-faint">No vendors listed yet.</p>
-          ) : (
-            <div className="scroll-row -mx-1 flex gap-4 overflow-x-auto px-1 pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5">
-              {trendingItems.map((item, i) => (
+        <>
+          {/* Trending on Marketplace */}
+          <section className="px-4 py-14 lg:px-8 lg:py-16">
+            <div className="mx-auto max-w-5xl">
+              <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="eyebrow">Campus commerce</p>
+                  <h2 className="font-display mt-1 flex items-center gap-2.5 text-2xl font-semibold text-ink">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-accent-500/30 bg-accent-500/15 text-accent-600">
+                      <Flame className="h-4 w-4" />
+                    </span>
+                    Trending on Marketplace
+                  </h2>
+                  <p className="mt-0.5 text-sm text-ink-soft">
+                    Popular student businesses and services around campus
+                  </p>
+                </div>
                 <Link
-                  key={item.id}
                   href="/marketplace"
-                  className="card card-lift flex w-44 shrink-0 flex-col overflow-hidden sm:w-auto"
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 text-xs font-semibold text-brand-700 shadow-xs transition hover:border-brand-300"
                 >
-                  <div className="relative">
-                    <Photo
-                      src={item.image}
-                      alt={item.title}
-                      icon={ShoppingBag}
-                      tone={CARD_TONES[i % CARD_TONES.length]}
-                      sizes="220px"
-                      className="h-28 w-full"
-                    />
-                    {item.verified && (
-                      <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-surface shadow-sm">
-                        <BadgeCheck className="h-4 w-4 text-brand-600" />
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-1 p-3">
-                    <p className="truncate text-sm font-semibold text-ink">{item.title}</p>
-                    <p className="text-xs text-ink-faint">{item.category}</p>
-                    {FEATURES.ratings && (
-                      <p className="flex items-center gap-1 text-xs text-ink-soft">
-                        <Star className="h-3.5 w-3.5 fill-accent-500 text-accent-500" /> {item.rating} ({item.ratingCount})
-                      </p>
-                    )}
-                    <span
-                      className={`w-fit rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                        item.status === "Open" ? "bg-taggreen-bg text-taggreen-text" : "bg-tagred-bg text-tagred-text"
-                      }`}
+                  View all
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform motion-safe:group-hover:translate-x-0.5" />
+                </Link>
+              </div>
+
+              {loading && trendingItems.length === 0 ? (
+                <PreviewSkeletonGrid count={5} cols="lg:grid-cols-5" />
+              ) : trendingItems.length === 0 ? (
+                <p className="card py-10 text-center text-sm text-ink-faint">No vendors listed yet.</p>
+              ) : (
+                <div className="scroll-row -mx-1 flex gap-4 overflow-x-auto px-1 pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5">
+                  {trendingItems.map((item, i) => (
+                    <Link
+                      key={item.id}
+                      href="/marketplace"
+                      className="card card-lift group flex w-48 shrink-0 flex-col overflow-hidden sm:w-auto"
                     >
-                      {item.status} · {item.hours}
+                      <div className="relative overflow-hidden">
+                        <Photo
+                          src={item.image}
+                          alt={item.title}
+                          icon={ShoppingBag}
+                          tone={CARD_TONES[i % CARD_TONES.length]}
+                          sizes="220px"
+                          className="h-32 w-full"
+                          imgClassName="transition-transform duration-500 motion-safe:group-hover:scale-105"
+                          scrim="bg-gradient-to-t from-black/35 via-transparent to-transparent"
+                        />
+                        {item.verified && (
+                          <span
+                            title="Verified merchant"
+                            className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface/90 shadow-sm backdrop-blur-md"
+                          >
+                            <BadgeCheck className="h-4 w-4 text-brand-600" />
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+                        <p className="truncate font-display text-sm font-semibold text-ink">{item.title}</p>
+                        <p className="text-xs text-ink-faint">{item.category}</p>
+                        {FEATURES.ratings && (
+                          <p className="flex items-center gap-1 text-xs text-ink-soft">
+                            <Star className="h-3.5 w-3.5 fill-accent-500 text-accent-500" /> {item.rating} (
+                            {item.ratingCount})
+                          </p>
+                        )}
+                        <span
+                          className={`mt-auto inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            item.status === "Open"
+                              ? "bg-taggreen-bg text-taggreen-text"
+                              : "bg-tagred-bg text-tagred-text"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              item.status === "Open" ? "bg-emerald-500" : "bg-rose-400"
+                            }`}
+                            aria-hidden="true"
+                          />
+                          {item.status} · {item.hours}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Upcoming Events */}
+          <section className="px-4 pb-14 lg:px-8 lg:pb-16">
+            <div className="mx-auto max-w-5xl">
+              <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="eyebrow">Campus calendar</p>
+                  <h2 className="font-display mt-1 flex items-center gap-2.5 text-2xl font-semibold text-ink">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-brand-200/70 bg-brand-50 text-brand-600">
+                      <CalendarDays className="h-4 w-4" />
                     </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Upcoming Events */}
-      <section className="px-4 py-12 lg:px-8">
-        <div className="mx-auto max-w-5xl">
-          <div className="mb-6 flex items-end justify-between">
-            <div>
-              <h2 className="font-display flex items-center gap-2 text-xl font-semibold text-ink">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                  <CalendarDays className="h-4 w-4" />
-                </span>
-                Upcoming Events
-              </h2>
-              <p className="text-sm text-ink-soft">Don&apos;t miss out on what&apos;s happening around campus</p>
-            </div>
-            <Link href="/events" className="flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700">
-              View all <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          {loading && upcomingEvents.length === 0 ? (
-            <p className="py-8 text-center text-sm text-ink-faint">Loading upcoming events…</p>
-          ) : upcomingEvents.length === 0 ? (
-            <p className="py-8 text-center text-sm text-ink-faint">No upcoming events posted yet.</p>
-          ) : (
-            <div className="scroll-row -mx-1 flex gap-4 overflow-x-auto px-1 pb-2 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4">
-              {upcomingEvents.map((e, i) => (
+                    Upcoming Events
+                  </h2>
+                  <p className="mt-0.5 text-sm text-ink-soft">
+                    Don&apos;t miss out on what&apos;s happening around campus
+                  </p>
+                </div>
                 <Link
-                  key={e.id}
                   href="/events"
-                  className="card card-lift flex w-52 shrink-0 flex-col overflow-hidden sm:w-auto"
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 text-xs font-semibold text-brand-700 shadow-xs transition hover:border-brand-300"
                 >
-                  <div className="relative">
-                    <Photo
-                      src={e.image}
-                      alt={e.title}
-                      icon={CalendarDays}
-                      tone={CARD_TONES[i % CARD_TONES.length]}
-                      sizes="240px"
-                      className="h-28 w-full"
-                    />
-                    <div className="absolute left-3 top-3 flex w-11 flex-col items-center rounded-lg bg-surface px-1.5 py-1 shadow-sm">
-                      <span className="text-sm font-bold leading-none text-ink">{e.day}</span>
-                      <span className="text-[10px] font-medium uppercase text-ink-faint">{e.month}</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1 p-3">
-                    <p className="truncate text-sm font-semibold text-ink">{e.title}</p>
-                    <p className="flex items-center gap-1 text-xs text-ink-faint">
-                      <Clock className="h-3.5 w-3.5" /> {e.date} · <MapPin className="h-3.5 w-3.5" /> {e.venue}
-                    </p>
-                    <span className="w-fit rounded-md bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">
-                      {e.category}
-                    </span>
-                  </div>
+                  View all
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform motion-safe:group-hover:translate-x-0.5" />
                 </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+              </div>
 
-      </>
+              {loading && upcomingEvents.length === 0 ? (
+                <PreviewSkeletonGrid count={4} cols="lg:grid-cols-4" />
+              ) : upcomingEvents.length === 0 ? (
+                <p className="card py-10 text-center text-sm text-ink-faint">No upcoming events posted yet.</p>
+              ) : (
+                <div className="scroll-row -mx-1 flex gap-4 overflow-x-auto px-1 pb-2 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4">
+                  {upcomingEvents.map((e, i) => (
+                    <Link
+                      key={e.id}
+                      href="/events"
+                      className="card card-lift group flex w-56 shrink-0 flex-col overflow-hidden sm:w-auto"
+                    >
+                      <div className="relative overflow-hidden">
+                        <Photo
+                          src={e.image}
+                          alt={e.title}
+                          icon={CalendarDays}
+                          tone={CARD_TONES[i % CARD_TONES.length]}
+                          sizes="240px"
+                          className="h-32 w-full"
+                          imgClassName="transition-transform duration-500 motion-safe:group-hover:scale-105"
+                          scrim="bg-gradient-to-t from-black/40 via-transparent to-black/10"
+                        />
+                        <div className="absolute left-3 top-3 flex w-11 flex-col items-center rounded-xl border border-line bg-surface/95 px-1.5 py-1 shadow-sm backdrop-blur-md">
+                          <span className="font-display text-sm font-bold leading-none text-ink">{e.day}</span>
+                          <span className="mt-0.5 text-[10px] font-semibold uppercase text-brand-600">{e.month}</span>
+                        </div>
+                      </div>
+                      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+                        <p className="truncate font-display text-sm font-semibold text-ink">{e.title}</p>
+                        <p className="flex items-center gap-1.5 text-xs text-ink-soft">
+                          <Clock className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
+                          <span className="truncate">{e.date}</span>
+                        </p>
+                        <p className="flex items-center gap-1.5 text-xs text-ink-faint">
+                          <MapPin className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{e.venue}</span>
+                        </p>
+                        <span className="mt-auto w-fit rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700">
+                          {e.category}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        </>
       )}
 
       {/* Explore Campus */}
-      <section className="border-y border-line/70 bg-brand-50 px-4 py-12 lg:px-8">
-        <div className="mx-auto grid max-w-5xl items-center gap-6 lg:grid-cols-[240px_1fr]">
+      <section className="border-y border-line/70 bg-brand-50 px-4 py-14 lg:px-8 lg:py-16">
+        <div className="mx-auto grid max-w-5xl items-center gap-8 lg:grid-cols-[260px_1fr]">
           <div>
-            <h2 className="font-display flex items-center gap-2 text-xl font-semibold text-ink">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-100 text-brand-700">
+            <p className="eyebrow">Campus map &amp; guides</p>
+            <h2 className="font-display mt-1 flex items-center gap-2 text-2xl font-semibold text-ink">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-brand-200/70 bg-brand-100 text-brand-700">
                 <MapPin className="h-4 w-4" />
               </span>
               Explore Campus
             </h2>
-            <p className="mt-1 text-sm text-ink-soft">
-              From the best food spots to hangout places, find out what makes FUNAAB special.
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              From lecture theatres to the best suya spots and quiet study hangouts, find out what
+              makes FUNAAB special.
             </p>
             <Link
               href="/explore"
-              className="mt-4 flex w-fit items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+              className="group mt-5 inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
             >
-              Explore now <ArrowRight className="h-3.5 w-3.5" />
+              Explore now
+              <ArrowRight className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid gap-3.5 sm:grid-cols-3">
             {CAMPUS_SPOTS.map((spot) => (
-              <div key={spot.label} className="relative h-28 overflow-hidden rounded-2xl sm:h-32">
-                <Photo alt={spot.label} icon={spot.icon} tone={spot.tone} className="h-full w-full" />
-                <div className="absolute inset-0 bg-gradient-to-t from-brand-900/70 to-transparent" />
-                <div className="absolute bottom-2 left-2 flex items-center gap-1.5 text-white">
-                  <spot.icon className="h-3.5 w-3.5" />
-                  <span className="text-xs font-semibold">{spot.label}</span>
+              <Link
+                key={spot.label}
+                href="/explore"
+                className="card card-lift group relative h-36 overflow-hidden sm:h-40"
+              >
+                <Photo
+                  alt={spot.label}
+                  icon={spot.icon}
+                  tone={spot.tone}
+                  className="h-full w-full"
+                  imgClassName="transition-transform duration-500 motion-safe:group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-brand-900/85 via-brand-900/20 to-transparent" />
+                <div className="absolute inset-x-3 bottom-3 flex items-center justify-between text-white">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-semibold backdrop-blur-md">
+                    <spot.icon className="h-3.5 w-3.5" />
+                    {spot.label}
+                  </span>
+                  <ArrowUpRight
+                    className="h-4 w-4 text-white/80 transition group-hover:text-white"
+                    aria-hidden="true"
+                  />
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
       </section>
 
       {/* How it works */}
-      <section className="px-4 py-12 lg:px-8">
+      <section className="px-4 py-14 lg:px-8 lg:py-16">
         <div className="mx-auto max-w-5xl">
-          <div className="mb-8 text-center">
-            <h2 className="font-display text-xl font-semibold text-ink sm:text-2xl">How it works</h2>
-            <p className="mt-1 text-sm text-ink-soft">Three steps and you&apos;re in.</p>
+          <div className="mb-10 text-center">
+            <p className="eyebrow">Simple onboarding</p>
+            <h2 className="font-display mt-1 text-2xl font-semibold text-ink sm:text-3xl">
+              How it works
+            </h2>
+            <p className="mt-1.5 text-sm text-ink-soft">Three quick steps and you&apos;re in.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             {HOW_IT_WORKS.map(({ step, icon: Icon, title, blurb }) => (
               <div
                 key={step}
-                className="card relative flex flex-col gap-3 p-5"
+                className="card relative flex flex-col gap-3.5 p-6"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-200/70 bg-brand-50 text-brand-600">
-                  <Icon className="h-5 w-5" strokeWidth={1.75} />
-                </span>
-                <span className="font-hand absolute right-4 top-4 text-xl text-ink-faint/70">
-                  step {step}
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand-200/70 bg-brand-50 text-brand-600">
+                    <Icon className="h-5 w-5" strokeWidth={1.85} />
+                  </span>
+                  <span className="font-display rounded-full border border-line bg-bg px-2.5 py-0.5 text-xs font-semibold text-ink-faint">
+                    {step}
+                  </span>
+                </div>
                 <div>
-                  <p className="text-sm font-semibold text-ink">{title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-soft sm:text-sm">{blurb}</p>
+                  <h3 className="font-display text-base font-semibold text-ink">{title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">{blurb}</p>
                 </div>
               </div>
             ))}
           </div>
-          <div className="mt-6 flex justify-center">
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href="/signup"
-              className="flex items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
+              className="group inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
             >
-              Get started free <ArrowRight className="h-3.5 w-3.5" />
+              Get started free
+              <ArrowRight className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5" />
+            </Link>
+            <Link
+              href="/marketplace"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-6 py-3 text-sm font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+            >
+              Browse marketplace
             </Link>
           </div>
         </div>
       </section>
 
       {/* Own a business? */}
-      <section className="bg-brand-50 px-4 py-12 lg:px-8">
-        <div className="mx-auto flex max-w-5xl flex-col items-start gap-6 rounded-2xl border border-brand-100 bg-surface p-6 sm:flex-row sm:items-center sm:justify-between lg:p-8">
-          <div className="flex items-start gap-4">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-500/15 text-accent-600">
-              <Store className="h-5 w-5" strokeWidth={1.75} />
+      <section className="border-t border-line/70 bg-brand-50 px-4 py-12 lg:px-8">
+        <div className="card relative mx-auto flex max-w-5xl flex-col items-start gap-6 overflow-hidden p-6 sm:flex-row sm:items-center sm:justify-between lg:p-8">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-accent-500/15 blur-2xl"
+          />
+          <div className="relative flex items-start gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent-500/30 bg-accent-500/15 text-accent-600">
+              <Store className="h-5 w-5" strokeWidth={1.85} />
             </span>
             <div>
-              <h2 className="font-display text-lg font-semibold text-ink sm:text-xl">
+              <p className="eyebrow">For campus merchants</p>
+              <h2 className="font-display mt-0.5 text-lg font-semibold text-ink sm:text-xl">
                 Own a business around campus?
               </h2>
               <p className="mt-1 max-w-lg text-sm text-ink-soft">
-                List your products, take orders, reply to reviews and reach thousands of FUNAAB
-                students — free to apply, verified by the platform.
+                List your products, manage your storefront, and reach thousands of FUNAAB students —
+                free to apply, verified by the platform.
               </p>
             </div>
           </div>
           <Link
             href="/business/apply"
-            className="flex shrink-0 items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
+            className="group relative flex shrink-0 items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
           >
-            Apply as a business <ArrowRight className="h-3.5 w-3.5" />
+            Apply as a business
+            <ArrowRight className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5" />
           </Link>
         </div>
       </section>
 
       {/* Join Community banner */}
       <section className="px-4 py-12 lg:px-8">
-        <div className="mx-auto flex max-w-5xl flex-col items-center gap-4 rounded-2xl bg-brand-50 px-6 py-8 text-center sm:flex-row sm:justify-between sm:text-left">
-          <div className="flex items-center gap-3">
-            <BrandMark size="lg" />
+        <div className="relative mx-auto flex max-w-5xl flex-col items-center gap-6 overflow-hidden rounded-3xl border border-brand-700/50 bg-gradient-to-br from-brand-800 via-brand-900 to-[#06180E] px-6 py-9 text-center text-white shadow-[var(--shadow-lift)] sm:flex-row sm:justify-between sm:px-10 sm:text-left">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-accent-400/20 blur-3xl"
+          />
+          <div className="relative flex flex-col items-center gap-4 sm:flex-row">
+            <span className="rounded-2xl bg-white/10 p-2 ring-1 ring-white/20 backdrop-blur-sm">
+              <BrandMark size="lg" />
+            </span>
             <div>
-              <p className="text-sm font-semibold text-ink">Join the FUNAAB Community</p>
-              <p className="text-sm text-ink-soft">
-                Get personalized recommendations, save your favorite items, and stay updated.
+              <p className="font-display text-lg font-semibold text-white sm:text-xl">
+                Ready to join your campus hub?
+              </p>
+              <p className="mt-1 max-w-md text-sm text-white/75">
+                Sign in or create your student account to unlock your Monday timetable, materials, and
+                student listings.
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="relative flex shrink-0 gap-2.5">
             <Link
               href="/login"
-              className="rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-soft hover:border-brand-300 hover:text-brand-700"
+              className="rounded-full border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/20"
             >
               Login
             </Link>
             <Link
               href="/signup"
-              className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+              className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0F3521] transition hover:bg-[#EDF4EE]"
             >
-              Sign Up
+              Sign Up Free
             </Link>
           </div>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="mt-auto bg-brand-900 px-4 py-10 text-white lg:px-8">
-        <div className="mx-auto grid max-w-5xl gap-8 sm:grid-cols-[1.2fr_1fr_1fr]">
+      <footer className="mt-auto border-t border-white/10 bg-brand-900 px-4 py-12 text-white lg:px-8">
+        <div className="mx-auto grid max-w-5xl gap-8 sm:grid-cols-[1.4fr_1fr_1fr]">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <BrandMark size="sm" />
-              <span className="font-display text-sm font-semibold">
+              <span className="font-display text-sm font-semibold leading-tight">
                 Explore
                 <br />
                 FUNAAB
               </span>
             </div>
-            <p className="mt-3 text-xs text-white/50">Connect · Discover · Grow</p>
+            <p className="mt-3 max-w-xs text-xs leading-relaxed text-white/65">
+              The student super-app for academics, campus events, local merchants, and campus life at
+              FUNAAB.
+            </p>
           </div>
 
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-white/50">Quick Links</p>
             <ul className="flex flex-col gap-2 text-sm text-white/80">
-              <li><Link href="/" className="hover:text-white">Home</Link></li>
-              <li><Link href="/marketplace" className="hover:text-white">Marketplace</Link></li>
-              <li><Link href="/events" className="hover:text-white">Events</Link></li>
-              <li><Link href="/academics" className="hover:text-white">Academics</Link></li>
-              <li><Link href="/explore" className="hover:text-white">Explore Campus</Link></li>
+              <li><Link href="/" className="transition hover:text-white">Home</Link></li>
+              <li><Link href="/marketplace" className="transition hover:text-white">Marketplace</Link></li>
+              <li><Link href="/events" className="transition hover:text-white">Events</Link></li>
+              <li><Link href="/academics" className="transition hover:text-white">Academics</Link></li>
+              <li><Link href="/explore" className="transition hover:text-white">Explore Campus</Link></li>
             </ul>
           </div>
 
@@ -564,16 +696,17 @@ export function LandingPage() {
             <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-white/50">More</p>
             <ul className="flex flex-col gap-2 text-sm text-white/80">
               {routeEnabled("/communities") && (
-                <li><Link href="/communities" className="hover:text-white">Communities</Link></li>
+                <li><Link href="/communities" className="transition hover:text-white">Communities</Link></li>
               )}
-              <li><Link href="/login" className="hover:text-white">Log in</Link></li>
-              <li><Link href="/signup" className="hover:text-white">Create account</Link></li>
-              <li><Link href="/business/apply" className="hover:text-white">Own a business?</Link></li>
+              <li><Link href="/login" className="transition hover:text-white">Log in</Link></li>
+              <li><Link href="/signup" className="transition hover:text-white">Create account</Link></li>
+              <li><Link href="/business/apply" className="transition hover:text-white">Own a business?</Link></li>
+              <li><Link href="/college-president/apply" className="transition hover:text-white">College President?</Link></li>
             </ul>
           </div>
         </div>
 
-        <div className="mx-auto mt-8 flex max-w-5xl flex-col items-center justify-between gap-2 border-t border-white/10 pt-6 text-xs text-white/50 sm:flex-row">
+        <div className="mx-auto mt-10 flex max-w-5xl flex-col items-center justify-between gap-2 border-t border-white/10 pt-6 text-xs text-white/55 sm:flex-row">
           <p>Federal University of Agriculture, Abeokuta (FUNAAB)</p>
           <p>Connect · Discover · Grow</p>
         </div>
