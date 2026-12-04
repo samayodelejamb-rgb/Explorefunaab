@@ -36,6 +36,7 @@ import {
   PasswordStrength,
   PrimaryButton,
   ErrorAlert,
+  EmailVerificationStep,
 } from "@/components/auth/ui";
 
 const CATEGORIES = [
@@ -116,6 +117,7 @@ export default function BusinessApplyPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [submitted, setSubmitted] = useState(false);
+  const [pendingVerify, setPendingVerify] = useState(null);
 
   const selectedCategoryObj = CATEGORIES.find((c) => c.id === category) ?? CATEGORIES[0];
   const emailsMismatch = confirmEmail.length > 0 && confirmEmail.toLowerCase() !== email.toLowerCase();
@@ -174,6 +176,10 @@ export default function BusinessApplyPage() {
       setLoading(false);
       if (!result.success) {
         setError(result.error);
+        return;
+      }
+      if (result.requiresVerification) {
+        setPendingVerify({ email: result.email, onboarding: result.pendingOnboarding });
         return;
       }
       setSubmitted(true);
@@ -503,6 +509,19 @@ export default function BusinessApplyPage() {
                     Switch Account
                   </Link>
                 </div>
+              </div>
+            ) : pendingVerify ? (
+              <div className="rounded-2xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
+                <h1 className="font-display text-xl font-semibold text-ink">Verify your business email</h1>
+                <p className="mt-1 mb-5 text-sm text-ink-soft">
+                  Enter the 6-digit code we sent to submit your store application.
+                </p>
+                <EmailVerificationStep
+                  email={pendingVerify.email}
+                  onboarding={pendingVerify.onboarding}
+                  onVerified={() => setSubmitted(true)}
+                  onBack={() => setPendingVerify(null)}
+                />
               </div>
             ) : (
               /* ===================================================================

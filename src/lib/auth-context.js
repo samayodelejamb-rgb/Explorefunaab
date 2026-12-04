@@ -2,9 +2,41 @@
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { authClient } from "@/lib/auth/client";
-import { apiRequest, clearAuthTokenCache } from "@/lib/api";
+import { apiRequest, clearAuthTokenCache, getAuthToken } from "@/lib/api";
 
 const AuthContext = createContext(null);
+
+async function completeOnboarding({
+  name,
+  role = "student",
+  college,
+  department,
+  level,
+  position,
+  category,
+  location,
+  phone,
+}) {
+  if (role === "student") {
+    return await apiRequest("/me/", {
+      method: "PATCH",
+      body: { full_name: name, college_id: college, department, level },
+    });
+  }
+  if (role === "college_president") {
+    return await apiRequest("/college-presidents/apply/", {
+      method: "POST",
+      body: { full_name: name, college_id: college, position },
+    });
+  }
+  if (role === "business") {
+    return await apiRequest("/marketplace/businesses/apply/", {
+      method: "POST",
+      body: { name, category, location, phone },
+    });
+  }
+  return { ok: true };
+}
 
 function normalizeProfile(p) {
   if (!p) return null;
@@ -86,7 +118,20 @@ export function AuthProvider({ children }) {
     });
 
     if (error) {
-      return { success: false, error: error.message || "Incorrect email or password." };
+      const msg = error.message || "Incorrect email or password.";
+      if (error.code === "EMAIL_NOT_VERIFIED" || /not verified|verify your email/i.test(msg)) {
+        await authClient.emailOtp.sendVerificationOtp({
+          email: cleanEmail,
+          type: "email-verification",
+        });
+        return {
+          success: false,
+          requiresVerification: true,
+          email: cleanEmail,
+          error: "Please enter the verification code sent to your email.",
+        };
+      }
+      return { success: false, error: msg };
     }
 
     const profile = await loadProfile({ allowOfflineFallback: false });
@@ -133,33 +178,78 @@ export function AuthProvider({ children }) {
     }
 
     clearAuthTokenCache();
+    const pendingOnboarding = {
+      name: cleanName,
+      role,
+      college,
+      department,
+      level,
+      position,
+      category,
+      location,
+      phone,
+    };
 
-    // Complete role-specific onboarding in the DRF backend
-    if (role === "student") {
-      const res = await apiRequest("/me/", {
-        method: "PATCH",
-        body: { full_name: cleanName, college_id: college, department, level },
-      });
-      if (!res.ok) return { success: false, error: res.error };
-    } else if (role === "college_president") {
-      const res = await apiRequest("/college-presidents/apply/", {
-        method: "POST",
-        body: { full_name: cleanName, college_id: college, position },
-      });
-      if (!res.ok) return { success: false, error: res.error };
-    } else if (role === "business") {
-      const res = await apiRequest("/marketplace/businesses/apply/", {
-        method: "POST",
-        body: { name: cleanName, category, location, phone },
-      });
-      if (!res.ok) return { success: false, error: res.error };
+    const token = await getAuthToken({ forceRefresh: true });
+    if (!token) {
+      return {
+        success: true,
+        requiresVerification: true,
+        email: cleanEmail,
+        pendingOnboarding,
+      };
     }
+
+    const res = await completeOnboarding(pendingOnboarding);
+    if (!res.ok) return { success: false, error: res.error };
 
     const profile = await loadProfile({ allowOfflineFallback: false });
     if (!profile) {
       return { success: false, error: "Account created, but could not load your Explore FUNAAB profile." };
     }
     return { success: true, account: profile };
+  }
+
+  async function verifyEmailOtp({ email, otp, onboarding = null }) {
+    const cleanEmail = String(email ?? "").trim().toLowerCase();
+    const cleanOtp = String(otp ?? "").trim();
+    if (!cleanEmail || !cleanOtp) {
+      return { success: false, error: "Enter the verification code from your email." };
+    }
+
+    clearAuthTokenCache();
+    const { error } = await authClient.emailOtp.verifyEmail({
+      email: cleanEmail,
+      otp: cleanOtp,
+    });
+    if (error) {
+      return { success: false, error: error.message || "Invalid or expired verification code." };
+    }
+
+    clearAuthTokenCache();
+    if (onboarding) {
+      const res = await completeOnboarding(onboarding);
+      if (!res.ok) return { success: false, error: res.error };
+    }
+
+    const profile = await loadProfile({ allowOfflineFallback: false });
+    if (!profile) {
+      return { success: false, error: "Email verified, but could not load your Explore FUNAAB profile." };
+    }
+    return { success: true, account: profile };
+  }
+
+  async function resendVerificationOtp(email) {
+    const cleanEmail = String(email ?? "").trim().toLowerCase();
+    if (!cleanEmail) return { success: false, error: "Email address is missing." };
+    const { error } = await authClient.emailOtp.sendVerificationOtp({
+      email: cleanEmail,
+      type: "email-verification",
+    });
+    if (error) {
+      return { success: false, error: error.message || "Could not resend verification code." };
+    }
+    return { success: true };
   }
 
   async function requestPasswordReset(email) {
@@ -213,7 +303,19 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, login, signup, logout, refreshSession, requestPasswordReset, resetPassword }}>
+    <AuthContext.Provider
+      value={{
+        session,
+        login,
+        signup,
+        verifyEmailOtp,
+        resendVerificationOtp,
+        logout,
+        refreshSession,
+        requestPasswordReset,
+        resetPassword,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

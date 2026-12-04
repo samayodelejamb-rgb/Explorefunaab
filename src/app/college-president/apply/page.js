@@ -13,6 +13,7 @@ import {
   PasswordStrength,
   PrimaryButton,
   ErrorAlert,
+  EmailVerificationStep,
 } from "@/components/auth/ui";
 
 export default function CollegePresidentApplyPage() {
@@ -27,6 +28,7 @@ export default function CollegePresidentApplyPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [pendingVerify, setPendingVerify] = useState(null);
 
   const emailsMismatch = confirmEmail.length > 0 && confirmEmail.toLowerCase() !== email.toLowerCase();
 
@@ -49,18 +51,34 @@ export default function CollegePresidentApplyPage() {
         setError(result.error);
         return;
       }
+      if (result.requiresVerification) {
+        setPendingVerify({ email: result.email, onboarding: result.pendingOnboarding });
+        return;
+      }
       router.push("/college-president");
     });
   }
 
   return (
     <AuthShell
-      title="Apply as a College President"
-      subtitle="Once approved by an admin, you can publish timetables and course materials for your college."
+      title={pendingVerify ? "Verify your email" : "Apply as a College President"}
+      subtitle={
+        pendingVerify
+          ? "Enter the 6-digit code we sent to submit your application."
+          : "Once approved by an admin, you can publish timetables and course materials for your college."
+      }
       cta="Already have an account?"
       ctaHref="/login"
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {pendingVerify ? (
+        <EmailVerificationStep
+          email={pendingVerify.email}
+          onboarding={pendingVerify.onboarding}
+          onVerified={() => router.push("/college-president")}
+          onBack={() => setPendingVerify(null)}
+        />
+      ) : (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <TextField
           id="name"
           label="Full name"
@@ -140,7 +158,8 @@ export default function CollegePresidentApplyPage() {
             Submit application <ArrowRight className="h-4 w-4" />
           </span>
         </PrimaryButton>
-      </form>
+        </form>
+      )}
     </AuthShell>
   );
 }

@@ -9,9 +9,13 @@ import {
   Eye,
   EyeOff,
   ChevronDown,
+  MailCheck,
+  ArrowRight,
+  ArrowLeft,
 } from "lucide-react";
 import { useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
+import { useAuth } from "@/lib/auth-context";
 
 // ---------------------------------------------------------------------------
 // AuthShell — split-screen layout shared by /login and /signup. On desktop
@@ -323,5 +327,104 @@ export function ErrorAlert({ message }) {
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-tagred-text" />
       <p className="text-sm text-tagred-text">{message}</p>
     </div>
+  );
+}
+
+export function EmailVerificationStep({ email, onboarding = null, onVerified, onBack }) {
+  const { verifyEmailOtp, resendVerificationOtp } = useAuth();
+  const [otp, setOtp] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [error, setError] = useState(null);
+  const [notice, setNotice] = useState("");
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setError(null);
+    setNotice("");
+    setLoading(true);
+    const res = await verifyEmailOtp({ email, otp, onboarding });
+    setLoading(false);
+    if (!res.success) {
+      setError(res.error);
+      return;
+    }
+    onVerified?.(res.account);
+  }
+
+  async function handleResend() {
+    setError(null);
+    setNotice("");
+    setResending(true);
+    const res = await resendVerificationOtp(email);
+    setResending(false);
+    if (!res.success) {
+      setError(res.error || "Could not resend verification code.");
+      return;
+    }
+    setNotice(`A new verification code was sent to ${email}.`);
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div className="flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50/70 p-4">
+        <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" />
+        <div className="text-sm">
+          <p className="font-semibold text-ink">Check your email for a 6-digit code</p>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            We sent a verification code to <span className="font-medium text-ink">{email}</span>.
+          </p>
+        </div>
+      </div>
+
+      <TextField
+        id="verification-otp"
+        label="Verification code"
+        type="text"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        required
+        autoFocus
+        value={otp}
+        onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        placeholder="123456"
+      />
+
+      {notice && (
+        <p className="rounded-xl border border-taggreen-bg bg-taggreen-bg/60 px-3 py-2 text-xs font-medium text-taggreen-text">
+          {notice}
+        </p>
+      )}
+
+      <ErrorAlert message={error} />
+
+      <PrimaryButton loading={loading} loadingLabel="Verifying…">
+        <span className="flex items-center gap-2">
+          Verify & Continue <ArrowRight className="h-4 w-4" />
+        </span>
+      </PrimaryButton>
+
+      <div className="flex items-center justify-between pt-1 text-xs">
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={resending}
+          className="font-semibold text-brand-700 hover:underline disabled:opacity-50"
+        >
+          {resending ? "Sending…" : "Resend code"}
+        </button>
+
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex items-center gap-1 font-medium text-ink-soft hover:text-ink"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Change email
+          </button>
+        )}
+      </div>
+    </form>
   );
 }

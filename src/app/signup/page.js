@@ -21,6 +21,7 @@ import {
   PasswordStrength,
   PrimaryButton,
   ErrorAlert,
+  EmailVerificationStep,
 } from "@/components/auth/ui";
 
 export default function SignupPage() {
@@ -36,6 +37,7 @@ export default function SignupPage() {
   const [level, setLevel] = useState(levels[0]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [pendingVerify, setPendingVerify] = useState(null);
 
   const selectedCollege = colleges.find((c) => c.id === college);
   const emailsMismatch = confirmEmail.length > 0 && confirmEmail !== email;
@@ -58,6 +60,10 @@ export default function SignupPage() {
           setError(result.error);
           return;
         }
+        if (result.requiresVerification) {
+          setPendingVerify({ email: result.email, onboarding: result.pendingOnboarding });
+          return;
+        }
         router.push("/");
       }
     );
@@ -65,12 +71,25 @@ export default function SignupPage() {
 
   return (
     <AuthShell
-      title="Create your account"
-      subtitle="Join FUNAAB's student super-app — it takes under a minute."
+      title={pendingVerify ? "Verify your email" : "Create your account"}
+      subtitle={
+        pendingVerify
+          ? "Enter the 6-digit code we sent to finish setting up your account."
+          : "Join FUNAAB's student super-app — it takes under a minute."
+      }
       cta="Already have an account?"
       ctaHref="/login"
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      {pendingVerify ? (
+        <EmailVerificationStep
+          email={pendingVerify.email}
+          onboarding={pendingVerify.onboarding}
+          onVerified={() => router.push("/")}
+          onBack={() => setPendingVerify(null)}
+        />
+      ) : (
+        <>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         {/* --- Account details --- */}
         <section className="flex flex-col gap-4">
           <TextField
@@ -211,6 +230,8 @@ export default function SignupPage() {
           </>
         )}
       </div>
+        </>
+      )}
     </AuthShell>
   );
 }

@@ -11,6 +11,7 @@ import {
   PasswordField,
   PrimaryButton,
   ErrorAlert,
+  EmailVerificationStep,
 } from "@/components/auth/ui";
 
 const ROLE_HOME = { student: "/", business: "/business", college_president: "/college-president", admin: "/admin" };
@@ -34,6 +35,7 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState(null);
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -44,6 +46,10 @@ function LoginForm() {
       setLoading(false);
 
       if (!result.success) {
+        if (result.requiresVerification) {
+          setPendingVerifyEmail(result.email);
+          return;
+        }
         setError(result.error);
         return;
       }
@@ -54,12 +60,23 @@ function LoginForm() {
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Log in to your Explore FUNAAB account"
+      title={pendingVerifyEmail ? "Verify your email" : "Welcome back"}
+      subtitle={
+        pendingVerifyEmail
+          ? "Enter the 6-digit code sent to your inbox to finish signing in."
+          : "Log in to your Explore FUNAAB account"
+      }
       cta="New to Explore FUNAAB?"
       ctaHref="/signup"
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {pendingVerifyEmail ? (
+        <EmailVerificationStep
+          email={pendingVerifyEmail}
+          onVerified={(account) => router.push(nextDestination ?? ROLE_HOME[account.role] ?? "/")}
+          onBack={() => setPendingVerifyEmail(null)}
+        />
+      ) : (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <TextField
           id="email"
           label="Email"
@@ -97,7 +114,8 @@ function LoginForm() {
             Log in <ArrowRight className="h-4 w-4" />
           </span>
         </PrimaryButton>
-      </form>
+        </form>
+      )}
     </AuthShell>
   );
 }
