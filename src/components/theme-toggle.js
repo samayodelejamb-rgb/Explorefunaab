@@ -27,13 +27,16 @@ function readStoredScheme() {
 
 function applyMetaScheme(scheme) {
   if (typeof document === "undefined") return;
-  let meta = document.querySelector('meta[name="color-scheme"]');
-  if (!meta) {
-    meta = document.createElement("meta");
+  const value = scheme ?? "light dark";
+  const metas = document.querySelectorAll('meta[name="color-scheme"]');
+  if (metas.length === 0) {
+    const meta = document.createElement("meta");
     meta.name = "color-scheme";
+    meta.content = value;
     document.head.appendChild(meta);
+    return;
   }
-  meta.setAttribute("content", scheme ?? "light dark");
+  metas.forEach((m) => m.setAttribute("content", value));
 }
 
 function persistScheme(scheme) {

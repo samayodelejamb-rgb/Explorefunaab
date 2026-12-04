@@ -123,7 +123,7 @@ export function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       {/* Nav */}
-      <header className="sticky top-0 z-30 flex items-center gap-6 border-b border-line bg-surface px-4 py-3 lg:px-8">
+      <header className="sticky top-0 z-30 flex items-center gap-6 border-b border-line bg-surface/90 px-4 py-3 lg:px-8">
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <BrandMark size="md" />
           <span className="font-display text-sm font-semibold leading-tight text-ink">
@@ -260,7 +260,7 @@ export function LandingPage() {
               <Link
                 key={label}
                 href={href}
-                className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-5 text-center transition hover:border-brand-300"
+                className="card card-lift flex flex-col items-center gap-2 px-3 py-5 text-center"
               >
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-600">
                   <Icon className="h-5 w-5" strokeWidth={1.75} />
@@ -303,7 +303,7 @@ export function LandingPage() {
                 <Link
                   key={item.id}
                   href="/marketplace"
-                  className="flex w-44 shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface sm:w-auto"
+                  className="card card-lift flex w-44 shrink-0 flex-col overflow-hidden sm:w-auto"
                 >
                   <div className="relative">
                     <Photo
@@ -371,7 +371,7 @@ export function LandingPage() {
                 <Link
                   key={e.id}
                   href="/events"
-                  className="flex w-52 shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface sm:w-auto"
+                  className="card card-lift flex w-52 shrink-0 flex-col overflow-hidden sm:w-auto"
                 >
                   <div className="relative">
                     <Photo
@@ -453,7 +453,7 @@ export function LandingPage() {
             {HOW_IT_WORKS.map(({ step, icon: Icon, title, blurb }) => (
               <div
                 key={step}
-                className="relative flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5"
+                className="card relative flex flex-col gap-3 p-5"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
                   <Icon className="h-5 w-5" strokeWidth={1.75} />

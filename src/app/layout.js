@@ -13,7 +13,7 @@ export const metadata = {
     "University super-app for Federal University of Agriculture, Abeokuta (FUNAAB).",
 };
 
-const THEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){document.querySelector('meta[name="color-scheme"]').setAttribute("content",s);}}catch(e){}`;
+const THEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){var ms=document.querySelectorAll('meta[name="color-scheme"]');for(var i=0;i<ms.length;i++)ms[i].setAttribute("content",s);}}catch(e){}`;
 
 export default function RootLayout({ children }) {
   return (
