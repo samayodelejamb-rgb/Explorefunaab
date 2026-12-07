@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-export function SectionHeader({ id, icon: Icon, iconClassName, title, subtitle, viewAllHref }) {
+export function SectionHeader({ id, icon: Icon, iconClassName, title, subtitle, viewAllHref, action }) {
   return (
     <div className="mb-4 flex items-end justify-between gap-4">
       <div className="flex items-center gap-3">
@@ -20,15 +20,16 @@ export function SectionHeader({ id, icon: Icon, iconClassName, title, subtitle, 
         </div>
       </div>
 
-      {viewAllHref && (
-        <Link
-          href={viewAllHref}
-          className="group flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
-        >
-          View all
-          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-        </Link>
-      )}
+      {action ??
+        (viewAllHref && (
+          <Link
+            href={viewAllHref}
+            className="group flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+          >
+            View all
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        ))}
     </div>
   );
 }

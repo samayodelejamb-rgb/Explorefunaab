@@ -16,6 +16,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "college_id",
             "department",
             "level",
+            "phone",
+            "bio",
             "position",
             "review_note",
             "reviewed_at",
@@ -31,6 +33,30 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "reviewed_at",
             "created_at",
         ]
+
+    def validate_full_name(self, value):
+        clean = value.strip()
+        if not clean:
+            raise serializers.ValidationError("Full name cannot be blank.")
+        return clean
+
+    def validate_college_id(self, value):
+        code = value.strip().upper()
+        if code and College.objects.exists() and not College.objects.filter(id=code).exists():
+            raise serializers.ValidationError("Please select a valid FUNAAB college.")
+        return code
+
+    def validate_department(self, value):
+        return value.strip()
+
+    def validate_level(self, value):
+        return value.strip()
+
+    def validate_phone(self, value):
+        return value.strip()
+
+    def validate_bio(self, value):
+        return value.strip()
 
 
 class CollegePresidentApplySerializer(serializers.Serializer):

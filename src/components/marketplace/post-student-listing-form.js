@@ -35,11 +35,12 @@ function validateField(name, value) {
 export function PostStudentListingForm({
   idPrefix = "listing",
   autoFocusTitle = false,
+  defaultPhone = "",
   onCreated,
   onCancel,
   submitLabel = "Publish Listing",
 }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, phone: defaultPhone || "" }));
   const [touched, setTouched] = useState({ title: false, priceNaira: false });
   const [posting, setPosting] = useState(false);
   const [submitError, setSubmitError] = useState("");

@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { GraduationCap, Building2, BookOpen, Mail, CalendarDays, ShoppingBag, Store, Users2, Ticket, ArrowRight, Palette, PlusCircle, CheckCircle2 } from "lucide-react";
+import { GraduationCap, Building2, BookOpen, Mail, Phone, CalendarDays, ShoppingBag, Store, Users2, Ticket, ArrowRight, Palette, PlusCircle, CheckCircle2, Pencil, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { SectionHeader } from "@/components/home/section-header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { PostStudentListingForm } from "@/components/marketplace/post-student-listing-form";
+import { EditProfileForm } from "@/components/profile/edit-profile-dialog";
 import { Photo } from "@/components/photo";
 import { apiRequest, unwrapList } from "@/lib/api";
+import { attachLightDismiss } from "@/lib/dialog-utils";
 import { mapApiListing } from "@/lib/media-utils";
 import { useTickets } from "@/lib/tickets-context";
 import { useAuth } from "@/lib/auth-context";
@@ -36,6 +38,20 @@ export default function ProfilePage() {
   const { session } = useAuth();
   const [myListings, setMyListings] = useState([]);
   const [justPosted, setJustPosted] = useState(null);
+  const [profileNotice, setProfileNotice] = useState("");
+  const [editDialogKey, setEditDialogKey] = useState(0);
+  const editDialogRef = useRef(null);
+
+  useEffect(() => {
+    const detach = attachLightDismiss(editDialogRef.current);
+    return () => detach();
+  }, []);
+
+  function openEditDialog() {
+    setProfileNotice("");
+    setEditDialogKey((k) => k + 1);
+    editDialogRef.current?.showModal();
+  }
 
   useEffect(() => {
     if (!session?.name) return undefined;
@@ -55,6 +71,8 @@ export default function ProfilePage() {
 
   const displayName = session?.name || "Student";
   const displayEmail = session?.email || "Not set";
+  const displayPhone = session?.phone || "";
+  const displayBio = session?.bio || "";
   const displayLevel = session?.level || "Not set";
   const displayDepartment = session?.department || "Not set";
   const displayCollegeId = session?.college || "";
@@ -101,23 +119,62 @@ export default function ProfilePage() {
                 {displayDepartment}
               </span>
             </div>
+            {displayBio && (
+              <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-ink-soft">{displayBio}</p>
+            )}
           </div>
 
-          {FEATURES.ticketing && (
-            <Link
-              href="/tickets"
-              className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand-700 hover:border-brand-300"
+          <div className="flex flex-wrap items-center gap-2 sm:pb-1">
+            <button
+              type="button"
+              onClick={openEditDialog}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-xs transition hover:border-brand-300 hover:text-brand-700"
             >
-              <Ticket className="h-4 w-4" /> {tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}
-            </Link>
-          )}
+              <Pencil className="h-4 w-4" aria-hidden="true" /> Edit Profile
+            </button>
+
+            {FEATURES.ticketing && (
+              <Link
+                href="/tickets"
+                className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand-700 hover:border-brand-300"
+              >
+                <Ticket className="h-4 w-4" /> {tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}
+              </Link>
+            )}
+          </div>
         </div>
       </div>
+
+      {profileNotice && (
+        <div className="px-4 pt-4 lg:px-6 lg:pt-6">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 rounded-2xl border border-taggreen-text/30 bg-taggreen-bg px-4 py-3 text-sm font-medium text-taggreen-text"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{profileNotice}</span>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 p-4 lg:grid-cols-[1fr_340px] lg:p-6">
         <div className="flex min-w-0 flex-col gap-6">
           <section className="rise card p-5">
-            <SectionHeader icon={GraduationCap} title="Your studies" subtitle="Used to show the timetable and materials for your courses" />
+            <SectionHeader
+              icon={GraduationCap}
+              title="Your studies"
+              subtitle="Used to show the timetable and materials for your courses"
+              action={
+                <button
+                  type="button"
+                  onClick={openEditDialog}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                </button>
+              }
+            />
             <div className="grid gap-3 sm:grid-cols-2">
               <InfoTile icon={BookOpen} label="Level" value={displayLevel} />
               <InfoTile icon={GraduationCap} label="Department" value={displayDepartment} />
@@ -163,7 +220,9 @@ export default function ProfilePage() {
               </div>
             )}
             <PostStudentListingForm
+              key={displayPhone || "no-phone"}
               idPrefix="profile-listing"
+              defaultPhone={displayPhone}
               submitLabel="Post to Student Listings"
               onCreated={(created) => {
                 setMyListings((prev) => [created, ...prev]);
@@ -221,11 +280,39 @@ export default function ProfilePage() {
           </section>
 
           <section className="rise card p-5">
-            <SectionHeader icon={Mail} title="Account" />
+            <SectionHeader
+              icon={Mail}
+              title="Account"
+              action={
+                <button
+                  type="button"
+                  onClick={openEditDialog}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                </button>
+              }
+            />
             <dl className="flex flex-col divide-y divide-line text-sm">
               <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
                 <dt className="text-ink-faint">Email</dt>
                 <dd className="truncate font-medium text-ink">{displayEmail}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="flex items-center gap-1.5 text-ink-faint">
+                  <Phone className="h-3.5 w-3.5" /> Phone
+                </dt>
+                <dd className="truncate font-medium text-ink">
+                  {displayPhone || (
+                    <button
+                      type="button"
+                      onClick={openEditDialog}
+                      className="text-xs font-semibold text-brand-700 hover:underline"
+                    >
+                      Add phone
+                    </button>
+                  )}
+                </dd>
               </div>
               {memberSince && (
                 <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
@@ -254,6 +341,42 @@ export default function ProfilePage() {
           </section>
         </div>
       </div>
+
+      {/* Edit Profile Modal Dialog */}
+      <dialog
+        ref={editDialogRef}
+        closedby="any"
+        aria-labelledby="edit-profile-title"
+        className="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-3xl border border-line bg-surface p-0 text-ink shadow-[var(--shadow-lift)]"
+      >
+        <div className="flex max-h-[88dvh] flex-col">
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <h1 id="edit-profile-title" className="font-display text-lg font-semibold text-ink">
+              Edit Profile
+            </h1>
+            <button
+              type="button"
+              aria-label="Close edit profile dialog"
+              onClick={() => editDialogRef.current?.close()}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-ink-soft transition hover:bg-bg hover:text-ink"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="overflow-y-auto p-5">
+            <EditProfileForm
+              key={editDialogKey}
+              session={session}
+              onCancel={() => editDialogRef.current?.close()}
+              onSaved={() => {
+                editDialogRef.current?.close();
+                setProfileNotice("Profile updated.");
+              }}
+            />
+          </div>
+        </div>
+      </dialog>
     </AppShell>
   );
 }

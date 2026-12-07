@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.accounts.models import UserProfile
 from apps.accounts.permissions import IsPlatformAdmin
+from apps.marketplace.models import StudentListing
 from apps.accounts.serializers import (
     AdminCollegePresidentDecisionSerializer,
     AdminUserStatusSerializer,
@@ -23,6 +24,20 @@ class MeView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        profile = self.get_object()
+        prev_name = profile.full_name
+        extra = {}
+        # Approved College Presidents keep their approved college/position locked.
+        if profile.role == UserProfile.Role.COLLEGE_PRESIDENT and profile.status == UserProfile.Status.APPROVED:
+            extra["college_id"] = profile.college_id
+            extra["position"] = profile.position
+
+        updated = serializer.save(**extra)
+        if updated.full_name != prev_name:
+            StudentListing.objects.filter(seller=updated).update(seller_name=updated.full_name)
 
 
 class CollegePresidentApplyView(APIView):

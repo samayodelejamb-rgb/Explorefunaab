@@ -30,6 +30,8 @@ class UserProfile(models.Model):
     college_id = models.CharField(max_length=20, blank=True, default="", db_index=True)
     department = models.CharField(max_length=150, blank=True, default="")
     level = models.CharField(max_length=10, blank=True, default="")
+    phone = models.CharField(max_length=30, blank=True, default="")
+    bio = models.CharField(max_length=240, blank=True, default="")
     position = models.CharField(max_length=200, blank=True, default="")
     review_note = models.TextField(blank=True, default="")
     reviewed_at = models.DateTimeField(null=True, blank=True)

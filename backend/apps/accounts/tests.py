@@ -9,7 +9,7 @@ import jwt
 from rest_framework.test import APIClient
 from apps.academics.models import College, CourseMaterial, Department, TimetablePackage
 from apps.accounts.models import UserProfile
-from apps.marketplace.models import Business, Product
+from apps.marketplace.models import Business, Product, StudentListing
 
 
 class ExploreFunaabBackendTests(TestCase):
@@ -346,3 +346,53 @@ class ExploreFunaabBackendTests(TestCase):
         self.assertEqual(res.status_code, 401)
         self.assertFalse(res.data["success"])
         self.assertIn("Authentication verification error", res.data["error"]["message"])
+
+    def test_profile_patch_updates_student_fields_and_syncs_listings(self):
+        listing = StudentListing.objects.create(
+            seller=self.student,
+            seller_name=self.student.full_name,
+            title="Engineering Calculator",
+            price_kobo=450000,
+        )
+        self.client.force_authenticate(user=self.student)
+        res = self.client.patch(
+            "/api/v1/me/",
+            {
+                "full_name": "Kehinde O. Adewale",
+                "college_id": "COLENG",
+                "department": "Civil Engineering",
+                "level": "400L",
+                "phone": "0803 555 0199",
+                "bio": "400L Civil Eng student around Camp",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["full_name"], "Kehinde O. Adewale")
+        self.assertEqual(res.data["college_id"], "COLENG")
+        self.assertEqual(res.data["department"], "Civil Engineering")
+        self.assertEqual(res.data["level"], "400L")
+        self.assertEqual(res.data["phone"], "0803 555 0199")
+        self.assertEqual(res.data["bio"], "400L Civil Eng student around Camp")
+        listing.refresh_from_db()
+        self.assertEqual(listing.seller_name, "Kehinde O. Adewale")
+
+        bad_blank = self.client.patch("/api/v1/me/", {"full_name": "   "}, format="json")
+        self.assertEqual(bad_blank.status_code, 400)
+
+        bad_col = self.client.patch("/api/v1/me/", {"college_id": "UNKNOWN"}, format="json")
+        self.assertEqual(bad_col.status_code, 400)
+
+    def test_approved_president_college_stays_locked_on_profile_patch(self):
+        self.president.status = UserProfile.Status.APPROVED
+        self.president.save()
+        self.client.force_authenticate(user=self.president)
+        res = self.client.patch(
+            "/api/v1/me/",
+            {"full_name": "Tunde Updated", "college_id": "COLENG", "bio": "COLAMRUD Lead"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["full_name"], "Tunde Updated")
+        self.assertEqual(res.data["college_id"], "COLAMRUD")
+        self.assertEqual(res.data["bio"], "COLAMRUD Lead")

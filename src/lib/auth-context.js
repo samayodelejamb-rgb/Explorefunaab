@@ -73,6 +73,8 @@ function normalizeProfile(p) {
     college: p.college_id,
     department: p.department,
     level: p.level,
+    phone: p.phone || "",
+    bio: p.bio || "",
     position: p.position,
     reviewNote: p.review_note,
     reviewedAt: p.reviewed_at,
@@ -351,6 +353,26 @@ export function AuthProvider({ children }) {
     return await loadProfile();
   }
 
+  async function updateProfile(updates) {
+    const res = await apiRequest("/me/", {
+      method: "PATCH",
+      body: updates,
+    });
+    if (!res.ok || !res.data) {
+      return { success: false, error: res.error || "Could not update your profile." };
+    }
+    const normalized = normalizeProfile(res.data);
+    setSession(normalized);
+    if (updates?.full_name && typeof authClient.updateUser === "function") {
+      try {
+        await authClient.updateUser({ name: normalized.name });
+      } catch {
+        // Explore FUNAAB UserProfile is authoritative; ignore secondary name sync errors.
+      }
+    }
+    return { success: true, account: normalized };
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -361,6 +383,7 @@ export function AuthProvider({ children }) {
         resendVerificationOtp,
         logout,
         refreshSession,
+        updateProfile,
         requestPasswordReset,
         resetPassword,
       }}

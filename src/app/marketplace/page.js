@@ -33,6 +33,7 @@ import { useAuth } from "@/lib/auth-context";
 import { FEATURES } from "@/lib/features";
 import { formatNaira } from "@/lib/business-portal-context";
 import { mapApiBusiness, mapApiCatalogProduct, mapApiListing, resolveMediaImage } from "@/lib/media-utils";
+import { attachLightDismiss } from "@/lib/dialog-utils";
 
 const TONES = ["brand", "amber", "violet", "rose"];
 const BUSINESS_CATEGORIES = ["All", ...marketplaceCategories.filter((c) => c !== "Student to Student")];
@@ -46,28 +47,6 @@ function initials(name) {
     .map((w) => w[0])
     .join("")
     .toUpperCase();
-}
-
-function attachLightDismiss(dialog) {
-  if (!dialog || "closedBy" in HTMLDialogElement.prototype) return () => {};
-
-  let pressedOutside = false;
-  const isOutside = (e) => {
-    const r = dialog.getBoundingClientRect();
-    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-  };
-  const onDown = (e) => {
-    pressedOutside = isOutside(e);
-  };
-  const onUp = (e) => {
-    if (pressedOutside && isOutside(e)) dialog.close();
-  };
-  dialog.addEventListener("pointerdown", onDown);
-  dialog.addEventListener("pointerup", onUp);
-  return () => {
-    dialog.removeEventListener("pointerdown", onDown);
-    dialog.removeEventListener("pointerup", onUp);
-  };
 }
 
 function toProductSummary(p) {
