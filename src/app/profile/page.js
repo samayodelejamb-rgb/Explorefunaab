@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { GraduationCap, Building2, BookOpen, Mail, Phone, CalendarDays, ShoppingBag, Store, Users2, Ticket, ArrowRight, Palette, PlusCircle, CheckCircle2, Pencil, X } from "lucide-react";
+import { GraduationCap, Building2, BookOpen, Mail, Phone, CalendarDays, ShoppingBag, Store, Users2, Ticket, ArrowRight, Palette, PlusCircle, Pencil, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { SectionHeader } from "@/components/home/section-header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { PostStudentListingForm } from "@/components/marketplace/post-student-listing-form";
 import { EditProfileForm } from "@/components/profile/edit-profile-dialog";
 import { Photo } from "@/components/photo";
+import { StatusBanner } from "@/components/status-banner";
 import { apiRequest, unwrapList } from "@/lib/api";
 import { attachLightDismiss } from "@/lib/dialog-utils";
+import { getInitials } from "@/lib/format";
 import { mapApiListing } from "@/lib/media-utils";
 import { useTickets } from "@/lib/tickets-context";
 import { useAuth } from "@/lib/auth-context";
@@ -82,14 +84,7 @@ export default function ProfilePage() {
     ? new Date(session.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })
     : null;
 
-  const initials =
-    displayName
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase() || "?";
+  const initials = getInitials(displayName);
 
   return (
     <AppShell>
@@ -147,14 +142,7 @@ export default function ProfilePage() {
 
       {profileNotice && (
         <div className="px-4 pt-4 lg:px-6 lg:pt-6">
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex items-center gap-2 rounded-2xl border border-taggreen-text/30 bg-taggreen-bg px-4 py-3 text-sm font-medium text-taggreen-text"
-          >
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{profileNotice}</span>
-          </div>
+          <StatusBanner tone="success">{profileNotice}</StatusBanner>
         </div>
       )}
 
@@ -200,24 +188,20 @@ export default function ProfilePage() {
               viewAllHref="/marketplace?tab=student"
             />
             {justPosted && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-taggreen-text/30 bg-taggreen-bg px-3.5 py-2.5 text-xs font-medium text-taggreen-text"
+              <StatusBanner
+                tone="success"
+                className="mb-4 rounded-xl px-3.5 py-2.5"
+                action={
+                  <Link
+                    href="/marketplace?tab=student"
+                    className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:opacity-90"
+                  >
+                    View Student Listings <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                }
               >
-                <span className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    Posted <strong>{justPosted.title}</strong> ({justPosted.price}) to Student Listings!
-                  </span>
-                </span>
-                <Link
-                  href="/marketplace?tab=student"
-                  className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:opacity-90"
-                >
-                  View Student Listings <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              </div>
+                Posted <strong>{justPosted.title}</strong> ({justPosted.price}) to Student Listings!
+              </StatusBanner>
             )}
             <PostStudentListingForm
               key={displayPhone || "no-phone"}

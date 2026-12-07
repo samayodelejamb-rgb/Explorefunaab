@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { FilterChip } from "@/components/filter-chip";
 import { Photo } from "@/components/photo";
 import { ReportButton } from "@/components/report-button";
+import { StatusBanner } from "@/components/status-banner";
 import { PLACE_CATEGORIES } from "@/lib/mock-data";
 import { apiRequest, unwrapList } from "@/lib/api";
 import { mapApiPlace } from "@/lib/media-utils";
@@ -63,11 +64,7 @@ export default function ExplorePage() {
       />
 
       <div className="flex flex-col gap-5 p-4 lg:p-6">
-        {loadError && (
-          <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
-            {loadError}
-          </p>
-        )}
+        {loadError && <StatusBanner tone="error">{loadError}</StatusBanner>}
 
         <div className="relative max-w-xl">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />

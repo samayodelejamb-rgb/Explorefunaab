@@ -11,6 +11,7 @@ import { ExplorePlacesGrid } from "@/components/home/explore-places-grid";
 import { WeatherWidget } from "@/components/home/weather-widget";
 import { AnnouncementsFeed } from "@/components/home/announcements-feed";
 import { TrendingSidebar } from "@/components/home/trending-sidebar";
+import { StatusBanner } from "@/components/status-banner";
 import { apiRequest, unwrapList } from "@/lib/api";
 import { useMyAcademics } from "@/lib/use-my-academics";
 import {
@@ -130,16 +131,21 @@ export function HomeDashboard() {
   return (
     <AppShell>
       {loadError && (
-        <div role="alert" className="mx-4 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800 lg:mx-6">
-          <span>{loadError}</span>
-          <button
-            type="button"
-            onClick={loadDashboard}
-            className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
-          >
-            Retry
-          </button>
-        </div>
+        <StatusBanner
+          tone="error"
+          className="mx-4 mt-4 lg:mx-6"
+          action={
+            <button
+              type="button"
+              onClick={loadDashboard}
+              className="rounded-lg border border-tagred-text/35 bg-surface px-3 py-1.5 text-xs font-semibold text-tagred-text transition hover:bg-bg"
+            >
+              Retry
+            </button>
+          }
+        >
+          {loadError}
+        </StatusBanner>
       )}
 
       <div className="grid gap-8 p-4 lg:grid-cols-[1fr_320px] lg:gap-6 lg:p-6">

@@ -144,7 +144,7 @@ export default function AcademicsPage() {
                     ? "Loading your courses…"
                     : studentDepartment && studentLevel
                       ? `Nothing published yet for ${studentLevel} · ${studentDepartment}.`
-                      : "Set your college, department, and level in signup to see matching courses."}
+                      : "Update your college, department, and level in your profile to see matching courses."}
                 </p>
               )}
             </div>

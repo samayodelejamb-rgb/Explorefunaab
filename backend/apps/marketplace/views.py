@@ -32,6 +32,8 @@ def _get_owned_business(user: UserProfile) -> Business:
 
 
 class PublicBusinessListView(generics.ListAPIView):
+    """Lists approved campus businesses with prefetched available product previews."""
+
     permission_classes = [AllowAny]
     serializer_class = BusinessSerializer
     filterset_fields = ["category", "verified"]
@@ -54,10 +56,13 @@ class PublicBusinessListView(generics.ListAPIView):
         )
 
     def filter_queryset(self, queryset):
+        # Searching across reverse FK `products__name` can produce duplicate businesses without distinct().
         return super().filter_queryset(queryset).distinct()
 
 
 class PublicBusinessDetailView(APIView):
+    """Returns a single approved business together with all currently available products."""
+
     permission_classes = [AllowAny]
 
     def get(self, request, pk):
@@ -71,6 +76,8 @@ class PublicBusinessDetailView(APIView):
 
 
 class PublicProductListView(generics.ListAPIView):
+    """Public product and menu catalog across all approved campus businesses."""
+
     permission_classes = [AllowAny]
     serializer_class = PublicProductCatalogSerializer
     filterset_fields = ["business", "business__category", "category"]
@@ -85,6 +92,8 @@ class PublicProductListView(generics.ListAPIView):
 
 
 class BusinessApplyView(APIView):
+    """Creates a pending Business application for a signed-in user."""
+
     permission_classes = [IsAuthenticated]
 
     @transaction.atomic

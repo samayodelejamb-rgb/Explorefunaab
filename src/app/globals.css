@@ -225,8 +225,25 @@ body {
   .group:hover .group-hover\:text-brand-600 {
     color: var(--color-brand-ink-700);
   }
-  .text-red-600 {
+  .text-red-600,
+  .hover\:text-red-600:hover {
     color: light-dark(#DC2626, #FCA5A5);
+  }
+  .hover\:border-red-300:hover {
+    border-color: light-dark(#FCA5A5, rgba(248, 113, 113, 0.45));
+  }
+  .text-rose-600 {
+    color: light-dark(#E11D48, #FB7185);
+  }
+  .text-rose-700,
+  .text-rose-800 {
+    color: light-dark(#BE123C, #FDA4AF);
+  }
+  .bg-rose-50 {
+    background-color: light-dark(#FFF1F2, rgba(244, 63, 94, 0.16));
+  }
+  .border-rose-200 {
+    border-color: light-dark(#FECDD3, rgba(251, 113, 133, 0.35));
   }
   .text-emerald-700 {
     color: light-dark(#047857, #6EE7B7);
@@ -236,6 +253,12 @@ body {
   }
   .ring-emerald-200 {
     --tw-ring-color: light-dark(#A7F3D0, rgba(52, 211, 153, 0.35));
+  }
+  .bg-amber-50 {
+    background-color: light-dark(#FEF3C7, rgba(245, 158, 11, 0.16));
+  }
+  .text-amber-600 {
+    color: light-dark(#D97706, #FBBF24);
   }
   .text-amber-700 {
     color: light-dark(#B45309, #FCD34D);

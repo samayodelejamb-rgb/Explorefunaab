@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { apiRequest, unwrapList } from "@/lib/api";
 import { useAdminStore } from "@/lib/admin-store";
 import { colleges } from "@/lib/mock-data";
+import { getInitials } from "@/lib/format";
 
 const TABS = [
   { id: "pending", label: "Waiting" },
@@ -29,13 +30,7 @@ function Row({ account, onChange }) {
   const reviewNote = account.review_note ?? account.reviewNote ?? "";
   const createdAt = account.created_at ?? account.createdAt;
   const college = colleges.find((c) => c.id === collegeId);
-  const initials = name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
+  const initials = getInitials(name, "CP");
 
   async function setStatus(status, note) {
     setBusy(true);

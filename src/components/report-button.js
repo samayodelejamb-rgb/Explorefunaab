@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Flag, Check, X } from "lucide-react";
+import { StatusBanner } from "@/components/status-banner";
 import { useReports } from "@/lib/reports-context";
 
 const REASONS = [
@@ -143,9 +144,9 @@ export function ReportButton({ target, className = "", reasons = REASONS }) {
                   </p>
 
                   {submitError && (
-                    <p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                    <StatusBanner tone="error" className="mt-3 rounded-xl px-3 py-2">
                       {submitError}
-                    </p>
+                    </StatusBanner>
                   )}
 
                   <fieldset className="mt-4 flex flex-col gap-2">

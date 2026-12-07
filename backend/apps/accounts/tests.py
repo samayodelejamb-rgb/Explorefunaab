@@ -4,7 +4,6 @@ import uuid
 from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from django.test import TestCase, override_settings
-from django.urls import reverse
 import jwt
 from rest_framework.test import APIClient
 from apps.academics.models import College, CourseMaterial, Department, TimetablePackage

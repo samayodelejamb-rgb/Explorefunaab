@@ -18,6 +18,7 @@ import { mapApiAnnouncement } from "@/lib/media-utils";
 import { useAuth } from "@/lib/auth-context";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { getInitials } from "@/lib/format";
 
 const TAG_ICONS = {
   Academic: BookOpen,
@@ -112,14 +113,7 @@ export function TopHeader() {
           : session.department || session.college || "FUNAAB Student"
     : "FUNAAB Student";
 
-  const initials =
-    displayName
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase() || "?";
+  const initials = getInitials(displayName);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 

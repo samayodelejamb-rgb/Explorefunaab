@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { FilterChip } from "@/components/filter-chip";
 import { Photo } from "@/components/photo";
 import { ReportButton } from "@/components/report-button";
+import { StatusBanner } from "@/components/status-banner";
 import { useTickets } from "@/lib/tickets-context";
 import { eventCategories } from "@/lib/mock-data";
 import { apiRequest, unwrapList } from "@/lib/api";
@@ -148,11 +149,7 @@ export default function EventsPage() {
       </PageHeader>
 
       <div className="flex flex-col gap-6 p-4 lg:p-6">
-        {loadError && (
-          <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
-            {loadError}
-          </p>
-        )}
+        {loadError && <StatusBanner tone="error">{loadError}</StatusBanner>}
 
         <div className="scroll-row flex gap-2 overflow-x-auto pb-1">
           {eventCategories.map((c) => (

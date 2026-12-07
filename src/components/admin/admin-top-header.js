@@ -7,14 +7,12 @@ import { useAuth } from "@/lib/auth-context";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-export function AdminTopHeader({ admin }) {
+export function AdminTopHeader() {
   const router = useRouter();
   const { session, logout } = useAuth();
 
-  // Show the signed-in admin's real identity when available (signup/login
-  // stores it); the mock persona is just the fallback for safety.
-  const displayName = session?.name || admin.name;
-  const displayRole = session?.role === "admin" ? "Platform Admin" : admin.role;
+  const displayName = session?.name || "Platform Admin";
+  const displayRole = session?.role === "admin" ? "Platform Admin" : "Admin";
 
   function handleSignOut() {
     logout();
