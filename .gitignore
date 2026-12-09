@@ -44,5 +44,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Neon & agent state
 .neon
 .freebuff/
+
+# Local database & user data backups (never commit PII or credentials)
+/backups/
+/backend/backups/
+*.backup.json
+*.backup.json.gz
+*.backup.enc
+*.sql
+*.dump

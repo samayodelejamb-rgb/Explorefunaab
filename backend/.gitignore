@@ -5,3 +5,9 @@ __pycache__/
 .env.*
 !.env.example
 db.sqlite3
+backups/
+*.backup.json
+*.backup.json.gz
+*.backup.enc
+*.sql
+*.dump

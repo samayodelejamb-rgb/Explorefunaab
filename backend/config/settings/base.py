@@ -77,13 +77,20 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Database: Lakebase Postgres on Neon (pooled -pooler at runtime; direct non-pooler for migrations)
+# Database: Lakebase Postgres on Neon (pooled -pooler at runtime; direct non-pooler for migrations & backups)
 DATABASE_URL = _clean_env("DATABASE_URL", "")
 DIRECT_DATABASE_URL = _clean_env("DIRECT_DATABASE_URL", "")
 _cmd = sys.argv[1] if len(sys.argv) > 1 else ""
 _is_test_cmd = _cmd == "test" and os.getenv("USE_LIVE_TEST_DB", "").lower() != "true"
-_is_migration_cmd = _cmd in {"migrate", "makemigrations", "showmigrations", "dbshell"}
-_active_db_url = (DIRECT_DATABASE_URL or DATABASE_URL) if _is_migration_cmd else DATABASE_URL
+_uses_direct_db_cmd = _cmd in {
+    "migrate",
+    "makemigrations",
+    "showmigrations",
+    "dbshell",
+    "backup_users_data",
+    "restore_users_data",
+}
+_active_db_url = (DIRECT_DATABASE_URL or DATABASE_URL) if _uses_direct_db_cmd else DATABASE_URL
 
 if _active_db_url and not _is_test_cmd:
     DATABASES = {
