@@ -11,13 +11,16 @@ from rest_framework.views import APIView
 from apps.accounts.models import UserProfile
 from apps.accounts.permissions import IsApprovedCollegePresidentOrAdmin
 from apps.academics.assistant import extract_material_content
-from apps.academics.models import College, Course, CourseMaterial, TimetablePackage, TimetableSlot
+from apps.academics.models import AssistantThread, College, Course, CourseMaterial, TimetablePackage, TimetableSlot
 from apps.academics.serializers import (
+    AssistantThreadDetailSerializer,
+    AssistantThreadSummarySerializer,
     CollegeSerializer,
     CourseMaterialSerializer,
     MaterialUploadUrlSerializer,
     TimetablePackageSerializer,
     TimetablePublishSerializer,
+    derive_thread_title,
 )
 from apps.academics.tasks import verify_uploaded_material
 from core.audit import record_audit_log
@@ -399,3 +402,102 @@ class AssistantContextView(APIView):
                 "materials": materials_out,
             }
         )
+
+
+MAX_USER_ASSISTANT_THREADS = 30
+
+
+def _prune_old_threads(user):
+    stale_ids = list(
+        AssistantThread.objects.filter(user=user)
+        .order_by("-updated_at")
+        .values_list("id", flat=True)[MAX_USER_ASSISTANT_THREADS:]
+    )
+    if stale_ids:
+        AssistantThread.objects.filter(id__in=stale_ids).delete()
+
+
+class AssistantThreadListCreateView(APIView):
+    """List or create persisted AI assistant conversation threads for the signed-in user."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        threads = list(AssistantThread.objects.filter(user=request.user)[:MAX_USER_ASSISTANT_THREADS])
+        include_latest = request.query_params.get("include_latest") in {"1", "true", "yes"}
+        payload = {
+            "threads": AssistantThreadSummarySerializer(threads, many=True).data,
+        }
+        if include_latest:
+            payload["active_thread"] = (
+                AssistantThreadDetailSerializer(threads[0]).data if threads else None
+            )
+        return Response(payload)
+
+    def post(self, request):
+        serializer = AssistantThreadDetailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        thread_id = data.get("id")
+        if thread_id and AssistantThread.objects.filter(id=thread_id).exclude(user=request.user).exists():
+            return Response({"detail": "Thread not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        messages = data.get("messages", [])
+        raw_title = data.get("title", "New chat")
+        resolved_title = (
+            derive_thread_title(messages, raw_title) if raw_title == "New chat" else raw_title
+        )
+        if thread_id:
+            thread, _ = AssistantThread.objects.update_or_create(
+                id=thread_id,
+                user=request.user,
+                defaults={"title": resolved_title, "messages": messages},
+            )
+        else:
+            thread = AssistantThread.objects.create(
+                user=request.user,
+                title=resolved_title,
+                messages=messages,
+            )
+        _prune_old_threads(request.user)
+        return Response(AssistantThreadDetailSerializer(thread).data, status=status.HTTP_201_CREATED)
+
+
+class AssistantThreadDetailView(APIView):
+    """Fetch, idempotently upsert, or delete a single user-owned assistant conversation."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        thread = generics.get_object_or_404(AssistantThread, id=pk, user=request.user)
+        return Response(AssistantThreadDetailSerializer(thread).data)
+
+    def put(self, request, pk):
+        existing_other = AssistantThread.objects.filter(id=pk).exclude(user=request.user).exists()
+        if existing_other:
+            return Response({"detail": "Thread not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = AssistantThreadDetailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        messages = data.get("messages", [])
+        raw_title = data.get("title", "New chat")
+        resolved_title = (
+            derive_thread_title(messages, raw_title) if raw_title == "New chat" else raw_title
+        )
+        thread, created = AssistantThread.objects.update_or_create(
+            id=pk,
+            user=request.user,
+            defaults={"title": resolved_title, "messages": messages},
+        )
+        if created:
+            _prune_old_threads(request.user)
+        return Response(
+            AssistantThreadDetailSerializer(thread).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    def delete(self, request, pk):
+        thread = generics.get_object_or_404(AssistantThread, id=pk, user=request.user)
+        thread.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

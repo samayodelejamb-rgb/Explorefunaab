@@ -45,6 +45,7 @@ USER_SCOPE_MODEL_LABELS = (
     "academics.Course",
     "academics.TimetableSlot",
     "academics.CourseMaterial",
+    "academics.AssistantThread",
     "moderation.Report",
     "moderation.ModerationItem",
     "core.AuditLog",

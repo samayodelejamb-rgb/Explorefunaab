@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from apps.academics.models import College, Course, CourseMaterial, Department, TimetablePackage, TimetableSlot
+from apps.academics.models import AssistantThread, College, Course, CourseMaterial, Department, TimetablePackage, TimetableSlot
 from core.storage import ALLOWED_MATERIAL_MIME_TYPES
 
 
@@ -115,3 +115,70 @@ class CourseMaterialSerializer(serializers.ModelSerializer):
 
     def validate_level(self, value):
         return normalize_level(value)
+
+
+MAX_THREAD_MESSAGES = 80
+
+
+def derive_thread_title(messages, fallback="New chat") -> str:
+    """Build a readable concise thread title from the first user prompt."""
+    for msg in messages or []:
+        if not isinstance(msg, dict) or msg.get("role") != "user":
+            continue
+        text = ""
+        parts = msg.get("parts")
+        if isinstance(parts, list):
+            text = " ".join(
+                p.get("text", "")
+                for p in parts
+                if isinstance(p, dict) and p.get("type") == "text" and isinstance(p.get("text"), str)
+            ).strip()
+        elif isinstance(msg.get("content"), str):
+            text = msg["content"].strip()
+        if text:
+            compact = " ".join(text.split())
+            return f"{compact[:57]}..." if len(compact) > 60 else compact
+    return (fallback or "New chat")[:120]
+
+
+class AssistantThreadSummarySerializer(serializers.ModelSerializer):
+    message_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AssistantThread
+        fields = ["id", "title", "message_count", "created_at", "updated_at"]
+
+    def get_message_count(self, obj):
+        return len(obj.messages or [])
+
+
+class AssistantThreadDetailSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)
+
+    class Meta:
+        model = AssistantThread
+        fields = ["id", "title", "messages", "created_at", "updated_at"]
+        read_only_fields = ["created_at", "updated_at"]
+
+    def validate_title(self, value):
+        clean = " ".join((value or "").split()).strip()
+        return (clean or "New chat")[:120]
+
+    def validate_messages(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("messages must be a list.")
+        sanitized = []
+        for item in value[-MAX_THREAD_MESSAGES:]:
+            if not isinstance(item, dict):
+                raise serializers.ValidationError("Each message must be an object.")
+            role = item.get("role")
+            if role not in {"user", "assistant", "system"}:
+                raise serializers.ValidationError("Invalid message role.")
+            parts = item.get("parts")
+            content = item.get("content")
+            if parts is not None and not isinstance(parts, list):
+                raise serializers.ValidationError("Message parts must be a list.")
+            if parts is None and not isinstance(content, str):
+                raise serializers.ValidationError("Message must include parts or text content.")
+            sanitized.append(item)
+        return sanitized

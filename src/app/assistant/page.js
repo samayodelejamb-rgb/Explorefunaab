@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
   ArrowDown,
-  RotateCcw,
+  History,
+  Plus,
   SendHorizontal,
   Sparkles,
   Square,
+  Trash2,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AssistantToolPart, FormattedAssistantText } from "@/components/assistant/assistant-cards";
@@ -16,6 +19,20 @@ import { ComingSoonPage } from "@/components/coming-soon";
 import { PageHeader } from "@/components/page-header";
 import { StatusBanner } from "@/components/status-banner";
 import { getAuthToken } from "@/lib/api";
+import {
+  createThreadId,
+  deleteRemoteThread,
+  deriveThreadTitle,
+  fetchRemoteThread,
+  fetchRemoteThreads,
+  formatThreadTime,
+  mergeRemoteAndLocalThreads,
+  readLocalThreadStore,
+  sanitizeMessagesForStorage,
+  saveRemoteThread,
+  upsertThreadInList,
+  writeLocalThreadStore,
+} from "@/lib/assistant-storage";
 import { useAuth } from "@/lib/auth-context";
 import { FEATURES } from "@/lib/features";
 
@@ -48,12 +65,74 @@ function extractPlainUserText(message) {
 
 export default function AssistantPage() {
   const { session } = useAuth();
+  const userId = session?.id || session?.authUserId || null;
+
   const [input, setInput] = useState("");
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
+  const [threads, setThreads] = useState([]);
+  const [activeThreadId, setActiveThreadId] = useState(() => createThreadId());
+  const [showHistory, setShowHistory] = useState(false);
+  const [loadingThreadId, setLoadingThreadId] = useState(null);
 
   const bottomSentinelRef = useRef(null);
   const logContainerRef = useRef(null);
   const inputRef = useRef(null);
+  const activeThreadIdRef = useRef(activeThreadId);
+  const threadsRef = useRef(threads);
+  const userIdRef = useRef(userId);
+  const hasInteractedRef = useRef(false);
+  const hasHydratedRef = useRef(false);
+
+  useEffect(() => {
+    activeThreadIdRef.current = activeThreadId;
+  }, [activeThreadId]);
+
+  useEffect(() => {
+    threadsRef.current = threads;
+  }, [threads]);
+
+  useEffect(() => {
+    userIdRef.current = userId;
+  }, [userId]);
+
+  const persistActiveThread = useCallback((rawMessages, { syncRemote = false } = {}) => {
+    const uid = userIdRef.current;
+    const tid = activeThreadIdRef.current;
+    if (!uid || !tid) return;
+
+    const cleanMessages = sanitizeMessagesForStorage(rawMessages);
+    if (!cleanMessages.length) return;
+
+    const existing = threadsRef.current.find((t) => t.id === tid);
+    const nextThread = {
+      id: tid,
+      title: existing?.title && existing.title !== "New chat"
+        ? existing.title
+        : deriveThreadTitle(cleanMessages),
+      updatedAt: new Date().toISOString(),
+      messageCount: cleanMessages.length,
+      messages: cleanMessages,
+    };
+
+    const nextThreads = upsertThreadInList(threadsRef.current, nextThread);
+    threadsRef.current = nextThreads;
+    setThreads(nextThreads);
+    writeLocalThreadStore(uid, { activeThreadId: tid, threads: nextThreads });
+
+    if (syncRemote) {
+      saveRemoteThread({ id: tid, title: nextThread.title, messages: cleanMessages }).then((saved) => {
+        if (!saved || userIdRef.current !== uid) return;
+        const syncedList = upsertThreadInList(threadsRef.current, {
+          ...nextThread,
+          title: saved.title || nextThread.title,
+          updatedAt: saved.updated_at || nextThread.updatedAt,
+        });
+        threadsRef.current = syncedList;
+        setThreads(syncedList);
+        writeLocalThreadStore(uid, { activeThreadId: activeThreadIdRef.current, threads: syncedList });
+      });
+    }
+  }, []);
 
   const transport = useMemo(
     () =>
@@ -70,9 +149,100 @@ export default function AssistantPage() {
 
   const { messages, sendMessage, setMessages, stop, status, error, clearError } = useChat({
     transport,
+    onFinish: ({ messages: finishedMessages }) => {
+      persistActiveThread(finishedMessages, { syncRemote: true });
+    },
   });
 
   const isStreaming = status === "submitted" || status === "streaming";
+
+  // Hydrate instant local cache first, then reconcile cross-device Postgres threads.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    hasInteractedRef.current = false;
+    hasHydratedRef.current = false;
+
+    (async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+
+      const localStore = readLocalThreadStore(userId);
+      const localTarget =
+        (localStore.activeThreadId &&
+          localStore.threads.find((t) => t.id === localStore.activeThreadId)) ||
+        null;
+
+      if (localStore.threads.length) {
+        threadsRef.current = localStore.threads;
+        setThreads(localStore.threads);
+      }
+
+      if (localStore.activeThreadId) {
+        activeThreadIdRef.current = localStore.activeThreadId;
+        setActiveThreadId(localStore.activeThreadId);
+        if (localTarget?.messages?.length) {
+          setMessages(localTarget.messages);
+        } else {
+          setMessages([]);
+        }
+      }
+      hasHydratedRef.current = true;
+
+      const remoteData = await fetchRemoteThreads();
+      if (cancelled || !remoteData) return;
+
+      const currentLocal = readLocalThreadStore(userId);
+      const merged = mergeRemoteAndLocalThreads({
+        localStore: currentLocal,
+        remoteList: remoteData.threads,
+        remoteActive: remoteData.active_thread,
+      });
+
+      const resolvedActiveId = hasInteractedRef.current
+        ? activeThreadIdRef.current
+        : currentLocal.activeThreadId || remoteData.active_thread?.id || activeThreadIdRef.current;
+
+      threadsRef.current = merged;
+      setThreads(merged);
+      writeLocalThreadStore(userId, { activeThreadId: resolvedActiveId, threads: merged });
+
+      if (!hasInteractedRef.current) {
+        const chosen = merged.find((t) => t.id === resolvedActiveId);
+        if (chosen?.messages?.length) {
+          activeThreadIdRef.current = chosen.id;
+          setActiveThreadId(chosen.id);
+          setMessages(chosen.messages);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, setMessages]);
+
+  // Cache in-flight user messages to localStorage immediately so rapid refreshes keep them.
+  useEffect(() => {
+    if (!userId || !hasHydratedRef.current || !messages.length) return;
+    const cleanMessages = sanitizeMessagesForStorage(messages);
+    if (!cleanMessages.length) return;
+
+    const tid = activeThreadIdRef.current;
+    const existing = threadsRef.current.find((t) => t.id === tid);
+    const updatedThread = {
+      id: tid,
+      title: existing?.title && existing.title !== "New chat"
+        ? existing.title
+        : deriveThreadTitle(cleanMessages),
+      updatedAt: new Date().toISOString(),
+      messageCount: cleanMessages.length,
+      messages: cleanMessages,
+    };
+    const nextThreads = upsertThreadInList(threadsRef.current, updatedThread);
+    threadsRef.current = nextThreads;
+    writeLocalThreadStore(userId, { activeThreadId: tid, threads: nextThreads });
+  }, [userId, messages]);
 
   useEffect(() => {
     const sentinel = bottomSentinelRef.current;
@@ -106,17 +276,101 @@ export default function AssistantPage() {
   function submitPrompt(textToSend) {
     const clean = String(textToSend || "").trim();
     if (!clean || isStreaming) return;
+    hasInteractedRef.current = true;
+    if (showHistory) setShowHistory(false);
     if (error) clearError();
     sendMessage({ text: clean });
     setInput("");
     inputRef.current?.focus();
   }
 
-  function handleReset() {
+  function handleNewChat() {
+    if (isStreaming) {
+      stop();
+      if (messages.length) persistActiveThread(messages, { syncRemote: true });
+    }
+    if (error) clearError();
+    hasInteractedRef.current = true;
+
+    const nextId = createThreadId();
+    activeThreadIdRef.current = nextId;
+    setActiveThreadId(nextId);
+    setMessages([]);
+    setShowHistory(false);
+
+    if (userId) {
+      writeLocalThreadStore(userId, { activeThreadId: nextId, threads: threadsRef.current });
+    }
+    inputRef.current?.focus();
+  }
+
+  async function handleSelectThread(thread) {
+    if (!thread || thread.id === activeThreadIdRef.current) {
+      setShowHistory(false);
+      return;
+    }
     if (isStreaming) stop();
     if (error) clearError();
-    setMessages([]);
-    inputRef.current?.focus();
+    hasInteractedRef.current = true;
+
+    activeThreadIdRef.current = thread.id;
+    setActiveThreadId(thread.id);
+    setShowHistory(false);
+
+    if (Array.isArray(thread.messages) && thread.messages.length) {
+      setMessages(thread.messages);
+    } else {
+      setMessages([]);
+    }
+
+    if (userId) {
+      writeLocalThreadStore(userId, { activeThreadId: thread.id, threads: threadsRef.current });
+    }
+
+    setLoadingThreadId(thread.id);
+    const remote = await fetchRemoteThread(thread.id);
+    setLoadingThreadId(null);
+    if (remote && activeThreadIdRef.current === thread.id) {
+      const cleanMsgs = sanitizeMessagesForStorage(remote.messages);
+      if (cleanMsgs.length) {
+        setMessages(cleanMsgs);
+      }
+      const nextThread = {
+        id: remote.id,
+        title: remote.title || thread.title,
+        updatedAt: remote.updated_at || thread.updatedAt,
+        messageCount: cleanMsgs.length,
+        messages: cleanMsgs,
+      };
+      const updatedList = upsertThreadInList(threadsRef.current, nextThread);
+      threadsRef.current = updatedList;
+      setThreads(updatedList);
+      if (userId) {
+        writeLocalThreadStore(userId, { activeThreadId: thread.id, threads: updatedList });
+      }
+    }
+  }
+
+  function handleDeleteThread(e, threadId) {
+    e.stopPropagation();
+    const filtered = threadsRef.current.filter((t) => t.id !== threadId);
+    threadsRef.current = filtered;
+    setThreads(filtered);
+
+    if (activeThreadIdRef.current === threadId) {
+      const nextId = createThreadId();
+      activeThreadIdRef.current = nextId;
+      setActiveThreadId(nextId);
+      setMessages([]);
+    }
+
+    if (userId) {
+      writeLocalThreadStore(userId, {
+        activeThreadId: activeThreadIdRef.current,
+        threads: filtered,
+      });
+    }
+    deleteRemoteThread(threadId);
   }
 
   const scopeBadge = [session?.college, session?.department, session?.level ? `${session.level}L` : ""]
@@ -129,16 +383,29 @@ export default function AssistantPage() {
         title="FUNAAB AI Assistant"
         subtitle="Ask about your timetable, uploaded PDF notes & past questions, campus places, and vendors"
         action={
-          messages.length > 0 ? (
-            <button
-              type="button"
-              onClick={handleReset}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              New chat
-            </button>
-          ) : null
+          <div className="flex items-center gap-2">
+            {threads.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowHistory((prev) => !prev)}
+                aria-expanded={showHistory}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+              >
+                <History className="h-3.5 w-3.5" aria-hidden="true" />
+                History ({threads.length})
+              </button>
+            )}
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleNewChat}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                New chat
+              </button>
+            )}
+          </div>
         }
       />
 
@@ -149,7 +416,63 @@ export default function AssistantPage() {
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               Personalizing answers for <strong>{scopeBadge}</strong>
             </span>
-            <span className="text-[11px] text-ink-soft">Grounded in live Explore FUNAAB data</span>
+            <span className="text-[11px] text-ink-soft">
+              {loadingThreadId ? "Syncing thread..." : "Synced across your devices"}
+            </span>
+          </div>
+        )}
+
+        {showHistory && threads.length > 0 && (
+          <div
+            role="region"
+            aria-label="Saved chats"
+            className="mb-3 rounded-2xl border border-line bg-surface p-3 shadow-[var(--shadow-card)]"
+          >
+            <div className="mb-2 flex items-center justify-between px-1">
+              <span className="text-xs font-semibold text-ink">Saved conversations</span>
+              <button
+                type="button"
+                onClick={() => setShowHistory(false)}
+                aria-label="Close chat history"
+                className="rounded-lg p-1 text-ink-faint transition hover:bg-bg hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+              {threads.map((t) => {
+                const isActive = t.id === activeThreadId;
+                return (
+                  <div
+                    key={t.id}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs transition ${
+                      isActive
+                        ? "border-brand-300 bg-brand-50/70 text-brand-700"
+                        : "border-line bg-bg/60 text-ink hover:border-brand-200"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSelectThread(t)}
+                      className="min-w-0 flex-1 py-0.5 text-left"
+                    >
+                      <p className="truncate font-semibold">{t.title || "New chat"}</p>
+                      <p className="mt-0.5 text-[11px] text-ink-faint">
+                        {formatThreadTime(t.updatedAt)}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteThread(e, t.id)}
+                      aria-label={`Delete ${t.title || "chat"}`}
+                      className="shrink-0 rounded-lg p-1.5 text-ink-faint transition hover:bg-tagred-bg hover:text-tagred-text"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

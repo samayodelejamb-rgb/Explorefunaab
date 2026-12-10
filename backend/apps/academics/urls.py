@@ -2,6 +2,8 @@ from django.urls import path
 from apps.academics.views import (
     ActiveTimetableView,
     AssistantContextView,
+    AssistantThreadDetailView,
+    AssistantThreadListCreateView,
     CollegeListView,
     CourseMaterialDetailView,
     CourseMaterialDownloadView,
@@ -15,6 +17,12 @@ from apps.academics.views import (
 urlpatterns = [
     path("academics/colleges/", CollegeListView.as_view(), name="academics-colleges"),
     path("academics/assistant-context/", AssistantContextView.as_view(), name="academics-assistant-context"),
+    path("academics/assistant-threads/", AssistantThreadListCreateView.as_view(), name="academics-assistant-threads"),
+    path(
+        "academics/assistant-threads/<uuid:pk>/",
+        AssistantThreadDetailView.as_view(),
+        name="academics-assistant-thread-detail",
+    ),
     path("academics/timetable/", ActiveTimetableView.as_view(), name="academics-active-timetable"),
     path("academics/timetables/", TimetablePublishListView.as_view(), name="academics-timetables"),
     path("academics/timetables/<uuid:pk>/", TimetableDetailView.as_view(), name="academics-timetable-detail"),

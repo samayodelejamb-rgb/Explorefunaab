@@ -150,3 +150,62 @@ class AcademicsAssistantTests(TestCase):
         self.assertEqual(generic_res.status_code, 200)
         self.assertEqual(len(generic_res.data["materials"]), 1)
         self.assertEqual(generic_res.data["materials"][0]["course_code"], "CSC 301")
+
+    def test_assistant_threads_require_auth_and_isolate_per_user(self):
+        thread_id = str(uuid.uuid4())
+        self.assertEqual(self.client.get("/api/v1/academics/assistant-threads/").status_code, 401)
+
+        self.client.force_authenticate(user=self.student)
+        messages_payload = [
+            {"id": "m1", "role": "user", "parts": [{"type": "text", "text": "Where is JAO 2?"}]},
+            {"id": "m2", "role": "assistant", "parts": [{"type": "text", "text": "Alight at JAO / Library Axis."}]},
+        ]
+        put_res = self.client.put(
+            f"/api/v1/academics/assistant-threads/{thread_id}/",
+            {"messages": messages_payload},
+            format="json",
+        )
+        self.assertEqual(put_res.status_code, 201)
+        self.assertEqual(put_res.data["title"], "Where is JAO 2?")
+        self.assertEqual(len(put_res.data["messages"]), 2)
+
+        list_res = self.client.get("/api/v1/academics/assistant-threads/", {"include_latest": "1"})
+        self.assertEqual(list_res.status_code, 200)
+        self.assertEqual(len(list_res.data["threads"]), 1)
+        self.assertEqual(list_res.data["active_thread"]["id"], thread_id)
+
+        # Another student cannot read, overwrite, or delete someone else's thread UUID.
+        other_student = UserProfile.objects.create(
+            auth_user_id=uuid.uuid4(),
+            email="other@funaab.edu.ng",
+            full_name="Other Student",
+            role=UserProfile.Role.STUDENT,
+            status=UserProfile.Status.ACTIVE,
+        )
+        self.client.force_authenticate(user=other_student)
+        self.assertEqual(
+            self.client.get(f"/api/v1/academics/assistant-threads/{thread_id}/").status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.put(
+                f"/api/v1/academics/assistant-threads/{thread_id}/",
+                {"messages": []},
+                format="json",
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/v1/academics/assistant-threads/{thread_id}/").status_code,
+            404,
+        )
+
+        # Original owner can delete cleanly.
+        self.client.force_authenticate(user=self.student)
+        self.assertEqual(
+            self.client.delete(f"/api/v1/academics/assistant-threads/{thread_id}/").status_code,
+            204,
+        )
+        after_res = self.client.get("/api/v1/academics/assistant-threads/", {"include_latest": "1"})
+        self.assertEqual(after_res.data["threads"], [])
+        self.assertIsNone(after_res.data["active_thread"])

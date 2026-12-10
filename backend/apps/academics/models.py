@@ -126,3 +126,23 @@ class CourseMaterial(models.Model):
 
     class Meta:
         ordering = ["-added_at"]
+
+
+class AssistantThread(models.Model):
+    """Persisted AI assistant conversation synced cross-device per user."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name="assistant_threads")
+    title = models.CharField(max_length=120, default="New chat")
+    messages = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True, db_index=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["user", "-updated_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.title} ({self.user_id})"

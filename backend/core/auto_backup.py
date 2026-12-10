@@ -38,6 +38,7 @@ TRACKED_MODEL_LABELS = (
     "marketplace.StudentListing",
     "academics.TimetablePackage",
     "academics.CourseMaterial",
+    "academics.AssistantThread",
     "moderation.Report",
 )
 
