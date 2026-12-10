@@ -10,6 +10,7 @@ import { PostStudentListingForm } from "@/components/marketplace/post-student-li
 import { EditProfileForm } from "@/components/profile/edit-profile-dialog";
 import { Photo } from "@/components/photo";
 import { StatusBanner } from "@/components/status-banner";
+import { InstallAppCard } from "@/components/install-app";
 import { fetchWithSWR, invalidateCachedApi, unwrapList } from "@/lib/api";
 import { attachLightDismiss } from "@/lib/dialog-utils";
 import { getInitials } from "@/lib/format";
@@ -312,6 +313,8 @@ export default function ProfilePage() {
               )}
             </dl>
           </section>
+
+          <InstallAppCard />
 
           <section className="rise rise-1 relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 p-5 text-white shadow-[var(--shadow-lift)]">
             <div aria-hidden="true" className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-accent-400/25 blur-2xl" />

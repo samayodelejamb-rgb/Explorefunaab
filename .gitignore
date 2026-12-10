@@ -56,3 +56,10 @@ next-env.d.ts
 *.backup.enc
 *.sql
 *.dump
+
+# Android / TWA signing keys & transient Bubblewrap builds
+*.keystore
+*.jks
+app-release-*
+manifest-checksum.txt
+/build-twa/

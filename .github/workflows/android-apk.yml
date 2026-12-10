@@ -1,0 +1,185 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "App version label (e.g. 1.0.0)"
+        required: false
+        default: "1.0.0"
+      publish_release:
+        description: "Publish signed APK to GitHub Releases (enables in-app download)"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "app-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Signed Explore FUNAAB APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Java 17 (JDK for Android signing)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses and install Bubblewrap build-tools
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "build-tools;36.1.0" "platforms;android-36" "platform-tools"
+          fi
+
+      - name: Install Bubblewrap CLI
+        run: npm install -g @bubblewrap/cli
+
+      - name: Configure Bubblewrap SDK and JDK paths
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "Using JAVA_HOME=$JAVA_HOME"
+          echo "Using SDK_DIR=$SDK_DIR"
+          bubblewrap updateConfig --jdkPath="$JAVA_HOME" --androidSdkPath="$SDK_DIR"
+
+      - name: Prepare isolated TWA build directory and signing key
+        id: prepare
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SECRET_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SECRET_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          mkdir -p build-twa dist
+
+          if [[ "${GITHUB_REF}" == refs/tags/app-v* ]]; then
+            VERSION_NAME="${GITHUB_REF#refs/tags/app-v}"
+          elif [ -n "${INPUT_VERSION_NAME}" ]; then
+            VERSION_NAME="${INPUT_VERSION_NAME}"
+          else
+            VERSION_NAME="1.0.0"
+          fi
+          VERSION_CODE="${GITHUB_RUN_NUMBER}"
+
+          KEY_ALIAS="${SECRET_KEY_ALIAS:-explorefunaab}"
+
+          if [ -n "${SECRET_KEYSTORE_B64}" ] && [ -n "${SECRET_KEYSTORE_PASS}" ]; then
+            echo "key_mode=persistent" >> "$GITHUB_OUTPUT"
+            printf '%s' "${SECRET_KEYSTORE_B64}" | base64 -d > build-twa/android.keystore
+            KEYSTORE_PASS="${SECRET_KEYSTORE_PASS}"
+            KEY_PASS="${SECRET_KEY_PASS:-$SECRET_KEYSTORE_PASS}"
+          else
+            echo "key_mode=ephemeral" >> "$GITHUB_OUTPUT"
+            KEYSTORE_PASS="$(openssl rand -hex 16)"
+            KEY_PASS="${KEYSTORE_PASS}"
+            keytool -genkeypair -noprompt \
+              -keystore build-twa/android.keystore \
+              -alias "${KEY_ALIAS}" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "${KEYSTORE_PASS}" \
+              -keypass "${KEY_PASS}" \
+              -dname "CN=Explore FUNAAB, OU=Campus Platform, O=Explore FUNAAB, L=Abeokuta, ST=Ogun, C=NG"
+          fi
+
+          # Extract SHA-256 certificate fingerprint (public, safe to print & add to assetlinks)
+          SHA256="$(keytool -list -v \
+            -keystore build-twa/android.keystore \
+            -alias "${KEY_ALIAS}" \
+            -storepass "${KEYSTORE_PASS}" \
+            | awk -F'SHA256: ' '/SHA256:/ {print $2; exit}' | tr -d '\r\n ')"
+
+          # Mask signing passwords so they are never printed in workflow logs
+          echo "::add-mask::${KEYSTORE_PASS}"
+          echo "::add-mask::${KEY_PASS}"
+
+          # Write masked runtime passwords for the build step only via environment file
+          {
+            echo "BUBBLEWRAP_KEYSTORE_PASSWORD=${KEYSTORE_PASS}"
+            echo "BUBBLEWRAP_KEY_PASSWORD=${KEY_PASS}"
+          } >> "$GITHUB_ENV"
+
+          # Sync version and alias cleanly into isolated build-twa/twa-manifest.json
+          node -e '
+            const fs = require("fs");
+            const manifest = JSON.parse(fs.readFileSync("twa-manifest.json", "utf8"));
+            manifest.appVersion = process.env.V_NAME;
+            manifest.appVersionCode = Number(process.env.V_CODE);
+            manifest.signingKey = { path: "./android.keystore", alias: process.env.K_ALIAS };
+            fs.writeFileSync("build-twa/twa-manifest.json", JSON.stringify(manifest, null, 2));
+          ' V_NAME="${VERSION_NAME}" V_CODE="${VERSION_CODE}" K_ALIAS="${KEY_ALIAS}"
+
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate Android project and build signed APK
+        working-directory: build-twa
+        run: |
+          bubblewrap update --skipVersionUpgrade
+          bubblewrap build
+          cp app-release-signed.apk ../dist/explore-funaab.apk
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: explore-funaab-apk-${{ steps.prepare.outputs.version_name }}
+          path: dist/explore-funaab.apk
+          retention-days: 90
+
+      - name: Publish APK to GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/app-v') || inputs.publish_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-v${{ steps.prepare.outputs.version_name }}
+          name: Explore FUNAAB Android v${{ steps.prepare.outputs.version_name }}
+          make_latest: "true"
+          draft: false
+          prerelease: false
+          body: |
+            Free Android APK for Explore FUNAAB (`com.explorefunaab.app`).
+
+            - Version: `v${{ steps.prepare.outputs.version_name }}` (build `${{ steps.prepare.outputs.version_code }}`)
+            - Direct APK: install `explore-funaab.apk` on Android 7.0+ devices (allow installs from this source if prompted by Android).
+          files: dist/explore-funaab.apk
+
+      - name: Write Android verification summary
+        run: |
+          {
+            echo "## Explore FUNAAB Android APK Built"
+            echo ""
+            echo "- **Package ID:** \`com.explorefunaab.app\`"
+            echo "- **Version:** \`v${{ steps.prepare.outputs.version_name }}\` (code \`${{ steps.prepare.outputs.version_code }}\`)"
+            echo "- **Signing mode:** \`${{ steps.prepare.outputs.key_mode }}\`"
+            echo "- **SHA-256 fingerprint (for full-screen TWA bar-free mode):**"
+            echo ""
+            echo "\`\`\`"
+            echo "${{ steps.prepare.outputs.sha256 }}"
+            echo "\`\`\`"
+            echo ""
+            echo "Add that SHA-256 value as the \`ANDROID_SHA256_FINGERPRINTS\` environment variable in Vercel so \`/.well-known/assetlinks.json\` verifies Chrome full-screen mode with no URL bar."
+            if [ "${{ steps.prepare.outputs.key_mode }}" = "ephemeral" ]; then
+              echo ""
+              echo "> Note: This build used a one-time runner keystore. Before distributing wide updates, create a persistent keystore once on your machine and save \`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_KEYSTORE_PASSWORD\`, and \`ANDROID_KEY_PASSWORD\` in GitHub Repository Secrets so future APKs update smoothly without uninstalling."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

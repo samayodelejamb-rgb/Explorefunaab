@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { InstallAppBanner } from "@/components/install-app";
 
 export function PwaRegister() {
   useEffect(() => {
@@ -17,5 +18,5 @@ export function PwaRegister() {
     });
   }, []);
 
-  return null;
+  return <InstallAppBanner />;
 }

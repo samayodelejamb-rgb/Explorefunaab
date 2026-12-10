@@ -35,6 +35,14 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_PHOTOS: JSON.stringify(listPhotos(path.join(__dirname, "public", "images"))),
   },
+  async rewrites() {
+    return [
+      {
+        source: "/.well-known/assetlinks.json",
+        destination: "/api/assetlinks",
+      },
+    ];
+  },
   async headers() {
     return [
       {

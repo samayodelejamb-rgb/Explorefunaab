@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Photo } from "@/components/photo";
 import { BrandMark } from "@/components/brand-mark";
+import { LandingInstallAction } from "@/components/install-app";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { fetchWithSWR, unwrapList } from "@/lib/api";
 import { mapApiBusiness, mapApiEvent } from "@/lib/media-utils";
@@ -662,6 +663,7 @@ export function LandingPage() {
                 Sign in or create your student account to unlock your weekly class timetable, course
                 materials, and campus marketplace.
               </p>
+              <LandingInstallAction />
             </div>
           </div>
           <div className="relative flex shrink-0 gap-2.5">
