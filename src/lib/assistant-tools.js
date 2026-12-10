@@ -21,6 +21,18 @@ const EVENT_STOP_WORDS = [
   "event", "events", "announcement", "announcements", "notice", "notices",
   "news", "happening", "upcoming",
 ];
+const TIMETABLE_STOP_WORDS = [
+  "timetable", "timetables", "schedule", "timtec", "master", "official",
+  "class", "classes", "course", "courses", "lecture", "lectures",
+  "hold", "holds", "holding", "meet", "meets", "venue", "hall", "halls",
+  "room", "rooms", "day", "monday", "tuesday", "wednesday", "thursday",
+  "friday", "saturday", "sunday", "sports", "afternoon", "morning",
+  "level", "section", "sections", "all", "registered", "list", "use",
+  "using", "semester", "first", "2026", "2027",
+];
+
+const HALL_CODE_PATTERN =
+  /\b(acad(?:\s*[a-c]\d)?|jao\s*[123]|jja|nlt|eng[-\s]?aud|elt|mp\s*0?[1-4](?:\/04)?|mpl|mpb|rc\s*-?\d+|r\s*-?20[56]|a\s*-?\d{3}|aud\s*(?:i{1,3}|[123])|glr\s*(?:i{1,3}|[123])|(?:abe|mce)\s*lr|ane\s*(?:i{1,2}|[12])|cents(?:\s*aud)?|pisad(?:\s*aud)?|elbog(?:\s*i{1,2})?|mahmood|1000\s*cap(?:\s*lt)?|500\s*comp(?:\s*lab)?|colfhec\s*[123]?|colends(?:\s*lr\s*[12])?|cpl|cad|vet[-\s]?(?:aud|\d{3}|lab))\b/i;
 
 function unwrapList(data) {
   if (Array.isArray(data)) return data;
@@ -130,6 +142,59 @@ export function buildFunaabTools({ bearerToken }) {
       },
     }),
 
+    searchMasterTimetable: tool({
+      description:
+        "Search the official 2026/2027 First Semester FUNAAB TIMTEC v4.0 master timetable (1,375 slots across all 11 colleges, 100L–600L) and official hall metadata (building, floor, seat capacity, landmark). Use when looking up any course schedule, Wednesday 2–6 PM sports reserve, multi-section course (e.g. GNS 111, MTS 105 (B)), hall schedule (e.g. R 205, AUD III), or when the user's personal timetable doesn't list the course.",
+      inputSchema: z.object({
+        query: z.string().optional().describe("Course code, hall name, department, or keyword."),
+        day: z.string().optional().describe("Optional weekday name or 'today'/'tomorrow'."),
+        level: z.string().optional().describe("Optional level filter like '100L' or '200L'."),
+        venue: z.string().optional().describe("Optional hall/venue code like 'MP 02', 'R 205', 'AUD III'."),
+        college: z.string().optional().describe("Optional college ID like 'COLCOMPS' or 'COLENG'."),
+      }),
+      execute: async ({ query, day, level, venue, college }) => {
+        const targetDay = resolveRequestedDay(day);
+        const runLookup = async (qVal) => {
+          const params = new URLSearchParams();
+          if (qVal) params.set("q", qVal);
+          if (targetDay) params.set("day", targetDay);
+          if (level) params.set("level", level);
+          if (venue) params.set("venue", venue);
+          if (college) params.set("college", college);
+          params.set("limit", "12");
+          return fetchBackendJson(`/academics/timtec/?${params.toString()}`);
+        };
+
+        let data = await runLookup(query || "");
+        if (!(data.slots || []).length && query && !venue) {
+          const compactTerms = extractQueryTerms(query, TIMETABLE_STOP_WORDS).join(" ");
+          if (compactTerms && compactTerms.toLowerCase() !== String(query).trim().toLowerCase()) {
+            data = await runLookup(compactTerms);
+          }
+        }
+
+        const sectionMatch = String(query || "").match(/\(([A-G])\)/i);
+        let slots = data.slots || [];
+        if (sectionMatch && slots.length > 1) {
+          const tag = `(${sectionMatch[1].toUpperCase()})`;
+          slots = [...slots].sort(
+            (a, b) => Number(String(b.course).includes(tag)) - Number(String(a.course).includes(tag))
+          );
+        }
+
+        return {
+          query: query || null,
+          dayFilter: targetDay || null,
+          semesterLabel: data.semester_label,
+          version: data.version,
+          wednesdaySports: data.wednesday_sports,
+          totalSlots: data.total_slots,
+          filteredCount: data.filtered_count,
+          slots: slots.slice(0, 6),
+        };
+      },
+    }),
+
     searchCourseMaterials: tool({
       description:
         "Search uploaded FUNAAB lecture notes, slides, assignments, and past questions, and extract text excerpts from PDF study files to answer course-specific study questions.",
@@ -206,7 +271,7 @@ export function buildFunaabTools({ bearerToken }) {
 
     searchCampusPlaces: tool({
       description:
-        "Navigate to FUNAAB lecture halls, theatres (ACAD, JAO/JJA, NLT, ELT/ENG-AUD, MPB/MP 01-03, CENTS, COLENG, COLAMRUD, COLCOMPS, COLBIOS, COLPHYS, COLERM, COLPLANT, COLANIM, COLFHEC, COLENDS, COLVET), CBT/ICT centre, library, and campus hangouts with shuttle stops, step-by-step walking directions, room-code decoding (RC/A101/A201), and Google Maps links.",
+        "Navigate to FUNAAB lecture halls, theatres (ACAD, JAO 1–3, NLT, ENG-AUD/ELT, Obasanjo GLR/ABE LR/MCE LR, MP 01–04/MPL, CENTS AUD, AUD I–III, COLAMRUD RC rooms, COLBIOS A 101, COLERM A 105/A110/A201/A215, COLPLANT CPL & R 205/206, COLANIM CAD, ANE I/II, PISAD AUD, ELBOG, MAHMOOD, 1000 CAP LT, COLFHEC, COLENDS, COLVET), CBT/ICT centre, and library with shuttle stops, walking directions, floor/capacity, and Google Maps links.",
       inputSchema: z.object({
         query: z.string().describe("Lecture hall, room code, building, route ('from X to Y'), or landmark query."),
         timetableVenues: z
@@ -215,11 +280,20 @@ export function buildFunaabTools({ bearerToken }) {
           .describe("Optional venue names from the student's timetable to resolve directions for."),
       }),
       execute: async ({ query, timetableVenues = [] }) => {
-        const allPlaces = unwrapList(await fetchBackendJson("/places/", { bearerToken }));
+        const [placesRes, timtecMeta] = await Promise.all([
+          fetchBackendJson("/places/", { bearerToken }),
+          fetchBackendJson("/academics/timtec/?limit=1").catch(() => null),
+        ]);
+        const allPlaces = unwrapList(placesRes);
+        const venueMetaList = Object.entries(timtecMeta?.venues || {}).map(([code, meta]) => ({
+          code,
+          ...meta,
+        }));
         return resolveCampusNavigation({
           query,
           dbPlaces: allPlaces,
           timetableVenues,
+          venueMetaList,
         });
       },
     }),
@@ -421,36 +495,53 @@ function detectIntent(text, recentMessages = []) {
   );
 
   const hasPlaceEntity =
-    /\b(acad|jao|jja|nlt|elt|eng[-\s]?aud|mpb|mpl|mp\s*0?[1-3]|rc\s*-?\d+|a\s*\d{3}|cents|motion\s+ground|library|nimbe|cbt|ict|coleng|colamrud|colcomps|colbios|colphys|colerm|colplant|colanim|colfhec|colends|colvet|sub|obasanjo|oyewole|salako|auditorium|theatre|lecture\s+hall|lecture\s+halls|lecture\s+theatre)\b/.test(
+    /\b(acad(?:\s*[a-c]\d)?|jao(?:\s*[123])?|jja|nlt|elt|eng[-\s]?aud|mpb|mpl|mp\s*0?[1-4]|rc\s*-?\d+|r\s*-?20[56]|a\s*-?\d{3}|aud\s*(?:i{1,3}|[123])|glr\s*(?:i{1,3}|[123])|(?:abe|mce)\s*lr|ane\s*(?:i{1,2}|[12])|cents(?:\s*aud)?|pisad(?:\s*aud)?|elbog(?:\s*i{1,2})?|mahmood|1000\s*cap|500\s*comp|motion\s+ground|library|nimbe|cbt|ict|coleng|colamrud|colcomps|colbios|colphys|colerm|colplant|colanim|colfhec|colends|colvet|sub|obasanjo|oyewole|salako|cpl|cad|auditorium|theatre|lecture\s+hall|lecture\s+halls|lecture\s+theatre)\b/.test(
       combinedLower
     );
   const wantsExplicitNav =
-    /\b(navigate|navigation|directions?|route|way\s+to|how\s+(?:do\s+i|to)\s+(?:get|reach|locate)|walk|walking|shuttle|keke|from\s+.+\s+to|map|where\s+is\s+(?:my|the)?\s*(?:[a-z0-9\s-]{2,24}))\b/.test(
+    /\b(navigate|navigation|directions?|route|way\s+to|how\s+(?:do\s+i|to)\s+(?:get|reach|locate)|walk|walking|shuttle|keke|from\s+.+\s+to|map|where\s+is\s+(?:my|the)?\s*(?:[a-z0-9\s-]{2,24})|where\s+(?:does|do)\s+[a-z0-9\s()-]{2,28}\s+(?:hold|take\s+place|meet))\b/.test(
       combinedLower
     );
+
+  const hallMatch = combinedForContext.match(HALL_CODE_PATTERN);
+  const venueCode = hallMatch ? hallMatch[1].replace(/\s+/g, " ").trim() : undefined;
+
+  const asksMasterSchedule =
+    /\b(timtec|master\s+timetable|all\s+sections?|section\s*[a-g]|which\s+courses?\s+(?:hold|use)|what\s+(?:courses?|classes?)\s+(?:hold|use|are\s+in)|sports?|wednesday\s+(?:2|afternoon|sports?))\b/i.test(
+      combinedLower
+    );
+  const wantsWednesdaySports =
+    /\bsports?\b/i.test(lower) || /\bwednesday\b.*\b2\s*(?:pm|:00)?\b/i.test(lower);
+
+  const asksExplicitSchedule = /\b(timetable|schedule|timtec|when\s+(?:is|does)|today|tomorrow|monday|tuesday|wednesday|thursday|friday|lecturer|units?|registered\s+courses?|what\s+class|class(?:es)?\s+(?:today|tomorrow|on|in|hold)|sports?)\b/.test(
+    combinedLower
+  );
+  const asksSchedulePhrase = /\bmy\s+(?:courses?|classes?|lectures?)\b/.test(combinedLower);
+  const asksPersonalTimetable =
+    /\b(my\s+(?:timetable|schedule|courses?|classes?|lectures?|next\s+class|day)|today'?s?\s+classes?|tomorrow'?s?\s+classes?|registered\s+courses?|lecturer|units?)\b/i.test(
+      combinedLower
+    );
+  const courseMatch = combinedForContext.match(/\b([A-Za-z]{2,4}\s*\d{3}(?:\s*\([A-G]\))?)\b/i);
+  const courseCode = courseMatch ? courseMatch[1].toUpperCase().replace(/\s+/g, " ") : undefined;
+  const levelMatch = combinedForContext.match(/\b([1-6]00)\s*l(?:evel)?\b/i);
+  const levelFilter = levelMatch ? `${levelMatch[1]}L` : undefined;
 
   const wantsPlaces =
     wantsExplicitNav
       ? !(wantsMarket || wantsMaterials) || hasPlaceEntity
-      : hasPlaceEntity && !wantsMarket && !wantsMaterials;
-
-  const asksExplicitSchedule = /\b(timetable|schedule|when\s+is|today|tomorrow|monday|tuesday|wednesday|thursday|friday|lecturer|units?|registered\s+courses?|what\s+class|class(?:es)?\s+(?:today|tomorrow|on))\b/.test(
-    combinedLower
-  );
-  const asksSchedulePhrase = /\bmy\s+(?:courses?|classes?|lectures?)\b/.test(combinedLower);
-  const courseMatch = combinedForContext.match(/\b([A-Za-z]{3}\s*\d{3})\b/);
-  const courseCode = courseMatch ? courseMatch[1].toUpperCase() : undefined;
+      : hasPlaceEntity && !wantsMarket && !wantsMaterials && !asksMasterSchedule;
 
   const wantsTimetable =
     asksExplicitSchedule ||
+    asksMasterSchedule ||
     (!wantsMaterials && !wantsPlaces && !wantsMarket && (asksSchedulePhrase || Boolean(courseCode)));
   const wantsScheduleCard =
     wantsTimetable &&
-    (!wantsPlaces || /\b(timetable|schedule|courses?|all\s+classes)\b/.test(lower));
+    (!wantsPlaces || /\b(timetable|timtec|schedule|courses?|all\s+classes|which\s+courses?|what\s+classes)\b/.test(lower));
 
   const wantsClassVenueNav =
     wantsPlaces &&
-    (/\b(timetable|my\s+(?:next\s+)?(?:class|lecture|hall|venue)|class\s+venue|lecture\s+hall)\b/.test(
+    (/\b(timetable|my\s+(?:next\s+)?(?:class|lecture|hall|venue)|class\s+venue|lecture\s+hall|where\s+(?:does|is)\s+[a-z]{2,4}\s*\d{3})\b/.test(
       combinedLower
     ) ||
       Boolean(courseCode));
@@ -465,6 +556,9 @@ function detectIntent(text, recentMessages = []) {
     effectiveQuery: isFollowUp ? combinedForContext : raw,
     wantsTimetable,
     wantsScheduleCard,
+    asksMasterSchedule,
+    asksPersonalTimetable,
+    wantsWednesdaySports,
     wantsMaterials,
     wantsPlaces,
     wantsClassVenueNav,
@@ -474,6 +568,8 @@ function detectIntent(text, recentMessages = []) {
     maxPriceNaira,
     day,
     courseCode,
+    venueCode,
+    levelFilter,
   };
 }
 
@@ -491,6 +587,18 @@ function writeAssistantText(writer, text) {
   writer.write({ type: "text-end", id: textId });
 }
 
+function formatSlotVenueExtra(slot) {
+  const m = slot?.venue_meta;
+  if (!m) return "";
+  const parts = [];
+  if (m.building && m.building.toUpperCase() !== String(slot.venue || "").trim().toUpperCase()) {
+    parts.push(m.building);
+  }
+  if (m.floor) parts.push(m.floor);
+  if (m.capacity) parts.push(`${m.capacity} cap`);
+  return parts.length ? ` (${parts.join(", ")})` : "";
+}
+
 /**
  * Deterministic FUNAAB retrieval assistant used cleanly when no funded AI Gateway
  * key/credits are active yet (or if the gateway denies auth/credits). Executes only
@@ -505,7 +613,7 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
       writer,
       isThanks
         ? "You're welcome! Let me know anytime you need lecture hall directions, class times, course PDFs, or food prices around camp."
-        : "Hi! Ask me anything specific on campus — like directions to **ACAD**, **JAO 2**, or **ELT**, your **CSC 301** time/notes, or food prices at **Delightsome**."
+        : "Hi! Ask me anything specific on campus — like directions to **ACAD**, **JAO 2**, **R 205**, or **AUD III**, your **CSC 209** time, or food prices at **Delightsome**."
     );
     return;
   }
@@ -522,30 +630,75 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
   if (!matchedAny) {
     writeAssistantText(
       writer,
-      "Ask me something specific like **\"Where is JAO 2?\"**, **\"When is CSC 301?\"**, **\"Find CSC 301 past questions\"**, or **\"Where can I buy rice?\"**."
+      "Ask me something specific like **\"Where is R 205?\"**, **\"When is CSC 209?\"**, **\"Find CSC 301 past questions\"**, or **\"Where can I buy rice?\"**."
     );
     return;
   }
 
   let timetableResult = null;
-  if (intent.wantsTimetable || intent.wantsClassVenueNav || intent.wantsTodayOverview) {
+  if (!intent.asksMasterSchedule && (intent.wantsTimetable || intent.wantsClassVenueNav || intent.wantsTodayOverview)) {
     timetableResult = await tools.getMyTimetableAndCourses.execute({
       day: intent.day,
       courseCode: intent.courseCode,
     });
-    if (intent.wantsScheduleCard || (!intent.wantsPlaces && intent.wantsTimetable) || intent.wantsTodayOverview) {
-      await emitToolResult(
-        writer,
-        "getMyTimetableAndCourses",
-        { day: intent.day, courseCode: intent.courseCode },
-        timetableResult
-      );
-    }
   }
 
+  const personalHasSlots = Boolean(timetableResult?.slots?.length);
+  const needsMasterLookup =
+    intent.asksMasterSchedule ||
+    (!personalHasSlots && (intent.courseCode || (intent.wantsTimetable && !intent.asksPersonalTimetable) || intent.wantsClassVenueNav));
+
+  let masterResult = null;
+  if (needsMasterLookup) {
+    const masterInput = intent.courseCode
+      ? { query: intent.courseCode, day: intent.day, level: intent.levelFilter }
+      : intent.venueCode && intent.asksMasterSchedule
+        ? { venue: intent.venueCode, day: intent.day, level: intent.levelFilter }
+        : {
+            query: extractQueryTerms(query, TIMETABLE_STOP_WORDS).join(" "),
+            day: intent.wantsWednesdaySports && !intent.day ? "Wednesday" : intent.day,
+            level: intent.levelFilter,
+          };
+    masterResult = await tools.searchMasterTimetable.execute(masterInput);
+  }
+
+  const shouldEmitPersonalCard =
+    timetableResult &&
+    (personalHasSlots || !masterResult?.slots?.length) &&
+    (intent.wantsScheduleCard || (!intent.wantsPlaces && intent.wantsTimetable) || intent.wantsTodayOverview) &&
+    !(masterResult?.slots?.length && !personalHasSlots);
+
+  if (shouldEmitPersonalCard) {
+    await emitToolResult(
+      writer,
+      "getMyTimetableAndCourses",
+      { day: intent.day, courseCode: intent.courseCode },
+      timetableResult
+    );
+  }
+
+  const shouldEmitMasterCard =
+    masterResult &&
+    ((masterResult.slots?.length && (intent.wantsScheduleCard || !intent.wantsPlaces || intent.asksMasterSchedule)) ||
+      (!personalHasSlots && intent.asksMasterSchedule));
+
+  if (shouldEmitMasterCard) {
+    await emitToolResult(
+      writer,
+      "searchMasterTimetable",
+      {
+        query: masterResult.query || undefined,
+        day: masterResult.dayFilter || undefined,
+        level: intent.levelFilter,
+      },
+      masterResult
+    );
+  }
+
+  const activeSlots = personalHasSlots ? timetableResult.slots : masterResult?.slots || [];
   const timetableVenues =
-    intent.wantsClassVenueNav && timetableResult?.slots?.length
-      ? [...new Set(timetableResult.slots.map((s) => s.venue).filter(Boolean))]
+    intent.wantsClassVenueNav && activeSlots.length
+      ? [...new Set(activeSlots.map((s) => s.venue).filter(Boolean))]
       : [];
 
   const calls = [];
@@ -590,7 +743,9 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
   }
 
   const settled = await Promise.all(calls);
-  if (timetableResult && (intent.wantsScheduleCard || (!intent.wantsPlaces && intent.wantsTimetable) || intent.wantsTodayOverview)) {
+  if (shouldEmitMasterCard) {
+    settled.unshift({ kind: "masterTimetable", out: masterResult });
+  } else if (shouldEmitPersonalCard) {
     settled.unshift({ kind: "timetable", out: timetableResult });
   }
 
@@ -604,12 +759,12 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
       if (out.slots?.length === 1) {
         const s = out.slots[0];
         sections.push(
-          `**${s.course}** meets **${s.day}, ${s.time}** at **${s.venue}**.`
+          `**${s.course}** meets **${s.day}, ${s.time}** at **${s.venue}**${formatSlotVenueExtra(s)}.`
         );
       } else if (out.slots?.length > 1) {
         const preview = out.slots
           .slice(0, 4)
-          .map((s) => `- **${s.course}** — ${s.day} ${s.time} at **${s.venue}**`)
+          .map((s) => `- **${s.course}** — ${s.day} ${s.time} at **${s.venue}**${formatSlotVenueExtra(s)}`)
           .join("\n");
         sections.push(
           `${deptScope ? `**${deptScope}** ` : ""}**Timetable${out.dayFilter ? ` (${out.dayFilter})` : ""}**:\n${preview}`
@@ -625,17 +780,42 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
         sections.push(
           deptScope
             ? `No published timetable slots matched ${deptScope}${out.dayFilter ? ` on ${out.dayFilter}` : ""} yet.`
-            : "Add your college, department, and level in **Profile** so I can look up your timetable."
+            : "Add your college, department, and level in **Profile** for personalized timetables, or ask about any course code like **GNS 111** or **CSC 209**."
+        );
+      }
+    }
+
+    if (kind === "masterTimetable") {
+      if (intent.wantsWednesdaySports) {
+        const sportsNote = `**Wednesday 2:00 PM – 6:00 PM** is FUNAAB's university-wide **Sports Reserve** (lecture-free across campus per TIMTEC v4.0).`;
+        const morning = (out.slots || []).slice(0, 3).map((s) => `- **${s.course}** — ${s.time} at **${s.venue}**`);
+        sections.push(morning.length ? `${sportsNote}\n\nEarlier Wednesday slots:\n${morning.join("\n")}` : sportsNote);
+      } else if (out.slots?.length === 1) {
+        const s = out.slots[0];
+        sections.push(
+          `**${s.course}** (TIMTEC v4.0) meets **${s.day}, ${s.time}** at **${s.venue}**${formatSlotVenueExtra(s)}.`
+        );
+      } else if (out.slots?.length > 1) {
+        const preview = out.slots
+          .slice(0, 4)
+          .map((s) => `- **${s.course}** — ${s.day} ${s.time} at **${s.venue}**${formatSlotVenueExtra(s)}`)
+          .join("\n");
+        sections.push(
+          `**TIMTEC v4.0${out.query ? ` (${out.query})` : ""}${out.dayFilter ? ` · ${out.dayFilter}` : ""}**:\n${preview}`
+        );
+      } else {
+        sections.push(
+          "No TIMTEC v4.0 slots matched that query. Try a course code like **GNS 111**, **CSC 209**, or a hall like **R 205** or **AUD III**."
         );
       }
     }
 
     if (kind === "places") {
       const classPrefix =
-        intent.wantsClassVenueNav && timetableResult?.slots?.length
-          ? timetableResult.slots
+        intent.wantsClassVenueNav && activeSlots.length
+          ? activeSlots
               .slice(0, 2)
-              .map((s) => `**${s.course}** (${s.day} ${s.time}) is at **${s.venue}**.`)
+              .map((s) => `**${s.course}** (${s.day} ${s.time}) is at **${s.venue}**${formatSlotVenueExtra(s)}.`)
               .join(" ")
           : "";
 
@@ -656,7 +836,7 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
         );
       } else {
         sections.push(
-          "I couldn't pinpoint that hall—try a code like **ACAD**, **JAO 2**, **NLT**, **ELT / COLENG**, **MP 01**, or **COLAMRUD**."
+          "I couldn't pinpoint that hall—try a code like **ACAD**, **JAO 2**, **R 205**, **A 101**, **AUD III**, **MP 02**, or **GLR I**."
         );
       }
     }

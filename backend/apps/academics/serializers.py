@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from apps.academics.models import AssistantThread, College, Course, CourseMaterial, Department, TimetablePackage, TimetableSlot
+from apps.academics.timtec import enrich_venue_info
 from core.storage import ALLOWED_MATERIAL_MIME_TYPES
 
 
@@ -34,9 +35,14 @@ class CourseSerializer(serializers.ModelSerializer):
 
 
 class TimetableSlotSerializer(serializers.ModelSerializer):
+    venue_meta = serializers.SerializerMethodField()
+
     class Meta:
         model = TimetableSlot
-        fields = ["id", "day", "time", "course", "venue", "department", "level"]
+        fields = ["id", "day", "time", "course", "venue", "venue_meta", "department", "level"]
+
+    def get_venue_meta(self, obj):
+        return enrich_venue_info(obj.venue)
 
     def validate_level(self, value):
         return normalize_level(value)

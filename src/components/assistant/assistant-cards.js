@@ -92,17 +92,17 @@ export function FormattedAssistantText({ text }) {
   );
 }
 
-function TimetableCard({ data }) {
+function TimetableCard({ data, allowSingle = false }) {
   const slots = data?.slots || [];
-  if (slots.length < 2) return null;
+  if (slots.length < (allowSingle ? 1 : 2)) return null;
 
   return (
     <div className="flex flex-wrap gap-2">
       {slots.slice(0, 4).map((slot, idx) => (
         <Link
-          key={slot.id || idx}
-          href="/academics"
-          className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/70 px-3 py-2 text-xs transition hover:border-brand-300"
+          key={slot.id || `${slot.course}-${slot.day}-${slot.time}-${idx}`}
+          href={allowSingle ? `/academics?q=${encodeURIComponent(slot.course)}` : "/academics"}
+          className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-line bg-bg/70 px-3 py-2 text-xs transition hover:border-brand-300"
         >
           <GraduationCap className="h-3.5 w-3.5 shrink-0 text-brand-700" aria-hidden="true" />
           <span className="font-semibold text-ink">{slot.course}</span>
@@ -113,6 +113,11 @@ function TimetableCard({ data }) {
             <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
             {slot.venue}
           </span>
+          {slot.venue_meta?.capacity && (
+            <span className="rounded-full bg-brand-50 px-1.5 py-0.5 text-[10.5px] font-medium text-brand-700">
+              {slot.venue_meta.capacity} cap
+            </span>
+          )}
         </Link>
       ))}
     </div>
@@ -160,6 +165,13 @@ function PlacesCard({ data }) {
             <Compass className="h-3.5 w-3.5 shrink-0 text-brand-700" aria-hidden="true" />
             {place.name}
           </span>
+          {place.venueMeta?.building && (
+            <span className="text-ink-soft">
+              · {place.venueMeta.building}
+              {place.venueMeta.floor ? ` (${place.venueMeta.floor})` : ""}
+              {place.venueMeta.capacity ? ` · ${place.venueMeta.capacity} cap` : ""}
+            </span>
+          )}
           {place.shuttleStop && (
             <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">
               {place.shuttleStop}
@@ -290,6 +302,8 @@ export function AssistantToolPart({ part }) {
   switch (part.type) {
     case "tool-getMyTimetableAndCourses":
       return <TimetableCard data={output} />;
+    case "tool-searchMasterTimetable":
+      return <TimetableCard data={output} allowSingle />;
     case "tool-searchCourseMaterials":
       return <MaterialsCard data={output} />;
     case "tool-searchCampusPlaces":

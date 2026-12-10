@@ -111,10 +111,28 @@ export function AdminStoreProvider({ children }) {
   const [loadingAcademics, setLoadingAcademics] = useState(true);
   const [loadingAdmin, setLoadingAdmin] = useState(false);
 
+  const timetableScopeKey =
+    session === undefined
+      ? undefined
+      : session?.role === "admin"
+        ? "__admin__"
+        : session?.college || "";
+
   const loadPublicAcademics = useCallback(async () => {
+    if (timetableScopeKey === undefined) return;
     setLoadingAcademics(true);
+
+    const timetablePromise =
+      timetableScopeKey === "__admin__"
+        ? apiRequest("/academics/timetables/?page_size=50", { auth: false })
+        : timetableScopeKey
+          ? apiRequest(`/academics/timetables/?college=${encodeURIComponent(timetableScopeKey)}&page_size=10`, {
+              auth: false,
+            })
+          : Promise.resolve({ ok: true, data: [] });
+
     const [ttRes, matRes] = await Promise.all([
-      apiRequest("/academics/timetables/?page_size=50", { auth: false }),
+      timetablePromise,
       apiRequest("/academics/materials/?page_size=50", { auth: false }),
     ]);
 
@@ -125,7 +143,7 @@ export function AdminStoreProvider({ children }) {
       setCourseMaterials(unwrapList(matRes.data).map(normalizeMaterial));
     }
     setLoadingAcademics(false);
-  }, []);
+  }, [timetableScopeKey]);
 
   const loadAdminData = useCallback(async () => {
     if (session?.role !== "admin") {

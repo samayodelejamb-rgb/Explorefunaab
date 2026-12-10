@@ -12,6 +12,7 @@ from apps.accounts.models import UserProfile
 from apps.accounts.permissions import IsApprovedCollegePresidentOrAdmin
 from apps.academics.assistant import extract_material_content
 from apps.academics.models import AssistantThread, College, Course, CourseMaterial, TimetablePackage, TimetableSlot
+from apps.academics.timtec import search_master_timetable
 from apps.academics.serializers import (
     AssistantThreadDetailSerializer,
     AssistantThreadSummarySerializer,
@@ -115,6 +116,30 @@ class ActiveTimetableView(APIView):
         department = request.query_params.get("department") or ""
         level = request.query_params.get("level") or ""
         return Response(_resolve_active_timetable(college_id, department, level))
+
+
+class MasterTimetableView(APIView):
+    """Searchable official 2026/2027 First Semester TIMTEC v4.0 timetable and venue directory."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        try:
+            limit = int(request.query_params.get("limit") or 40)
+        except (TypeError, ValueError):
+            limit = 40
+        limit = max(1, min(limit, 250))
+
+        return Response(
+            search_master_timetable(
+                query=request.query_params.get("q") or "",
+                day=request.query_params.get("day") or "",
+                level=request.query_params.get("level") or "",
+                college=request.query_params.get("college") or "",
+                venue=request.query_params.get("venue") or "",
+                limit=limit,
+            )
+        )
 
 
 class TimetablePublishListView(generics.ListCreateAPIView):

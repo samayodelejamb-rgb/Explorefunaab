@@ -209,3 +209,21 @@ class AcademicsAssistantTests(TestCase):
         after_res = self.client.get("/api/v1/academics/assistant-threads/", {"include_latest": "1"})
         self.assertEqual(after_res.data["threads"], [])
         self.assertIsNone(after_res.data["active_thread"])
+
+    def test_master_timtec_endpoint_returns_enriched_slots_and_venues(self):
+        self.client.force_authenticate(user=None)
+        res = self.client.get("/api/v1/academics/timtec/", {"q": "CSC 209"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["version"], "4.0")
+        self.assertEqual(res.data["semester_label"], "2026/2027 First Semester")
+        self.assertGreaterEqual(res.data["total_slots"], 1300)
+        self.assertEqual(res.data["slots"][0]["course"], "CSC 209")
+        self.assertEqual(res.data["slots"][0]["venue"], "MP 02")
+        self.assertEqual(res.data["slots"][0]["venue_meta"]["capacity"], 400)
+        self.assertIn("Oyebade Lipede", res.data["slots"][0]["venue_meta"]["building"])
+
+        r205_res = self.client.get("/api/v1/academics/timtec/", {"venue": "R 205", "limit": 5})
+        self.assertEqual(r205_res.status_code, 200)
+        self.assertGreaterEqual(len(r205_res.data["slots"]), 1)
+        self.assertEqual(r205_res.data["slots"][0]["venue_meta"]["building"], "COLPLANT")
+        self.assertEqual(r205_res.data["slots"][0]["venue_meta"]["floor"], "1st Floor")

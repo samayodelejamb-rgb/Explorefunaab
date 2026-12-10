@@ -9,6 +9,7 @@ from apps.academics.views import (
     CourseMaterialDownloadView,
     CourseMaterialExtractView,
     CourseMaterialListCreateView,
+    MasterTimetableView,
     MaterialUploadUrlView,
     TimetableDetailView,
     TimetablePublishListView,
@@ -16,6 +17,7 @@ from apps.academics.views import (
 
 urlpatterns = [
     path("academics/colleges/", CollegeListView.as_view(), name="academics-colleges"),
+    path("academics/timtec/", MasterTimetableView.as_view(), name="academics-timtec-master"),
     path("academics/assistant-context/", AssistantContextView.as_view(), name="academics-assistant-context"),
     path("academics/assistant-threads/", AssistantThreadListCreateView.as_view(), name="academics-assistant-threads"),
     path(
