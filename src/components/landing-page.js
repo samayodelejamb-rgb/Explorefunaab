@@ -209,7 +209,8 @@ export function LandingPage() {
             src="/images/funaab-gate.jpg"
             alt="FUNAAB main gate"
             fill
-            priority
+            preload
+            quality={75}
             sizes="100vw"
             className="scale-110 object-cover object-[center_30%]"
           />

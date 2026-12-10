@@ -8,6 +8,7 @@ import { AppShell } from "@/components/app-shell";
 import { PageHeader } from "@/components/page-header";
 import { FilterChip } from "@/components/filter-chip";
 import { StatusBanner } from "@/components/status-banner";
+import { CardSkeletonGrid } from "@/components/card-skeleton-grid";
 import { BusinessCard, ProductCatalogCard, StudentListingCard } from "@/components/marketplace/marketplace-cards";
 import { StorefrontModalContent } from "@/components/marketplace/storefront-dialog";
 import { PostStudentListingForm } from "@/components/marketplace/post-student-listing-form";
@@ -374,7 +375,7 @@ function MarketplaceContent() {
 
             {mode === "business" ? (
               loading && businesses.length === 0 ? (
-                <p className="py-12 text-center text-sm text-ink-faint">Loading FUNAAB campus businesses…</p>
+                <CardSkeletonGrid count={6} columns="sm:grid-cols-2 xl:grid-cols-3" imageHeight="h-36" />
               ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-5 xl:grid-cols-3">
                   {visibleBusinesses.map((item, i) => (
@@ -388,7 +389,7 @@ function MarketplaceContent() {
                 </div>
               )
             ) : loading && catalogProducts.length === 0 ? (
-              <p className="py-12 text-center text-sm text-ink-faint">Loading FUNAAB campus products…</p>
+              <CardSkeletonGrid count={8} columns="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" imageHeight="h-32" />
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5 xl:grid-cols-4">
                 {visibleProducts.map((product, i) => (
@@ -421,7 +422,7 @@ function MarketplaceContent() {
             </div>
 
             {loading && listings.length === 0 ? (
-              <p className="py-12 text-center text-sm text-ink-faint">Loading student listings…</p>
+              <CardSkeletonGrid count={4} columns="grid-cols-2 sm:grid-cols-3 xl:grid-cols-4" imageHeight="h-36" />
             ) : listings.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-line py-12 text-center text-sm text-ink-faint">
                 No student listings yet. Be the first to post an item!

@@ -22,7 +22,8 @@ export function BusinessCard({ item, index, onOpenStore }) {
           alt={item.title}
           icon={ShoppingBag}
           tone={TONES[index % TONES.length]}
-          sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+          priority={index < 3}
+          sizes="(min-width: 1280px) 320px, (min-width: 640px) 300px, 340px"
           className="h-36"
           imgClassName="transition duration-500 motion-safe:group-hover:scale-105"
           scrim="bg-gradient-to-t from-black/45 via-black/10 to-transparent"
@@ -124,7 +125,8 @@ export function ProductCatalogCard({ product, index, onOrderFromStore }) {
           alt={product.name}
           icon={ShoppingBag}
           tone={TONES[index % TONES.length]}
-          sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
+          priority={index < 4}
+          sizes="(min-width: 1280px) 280px, (min-width: 640px) 300px, 340px"
           className="h-32"
           imgClassName="transition duration-500 motion-safe:group-hover:scale-105"
           scrim="bg-gradient-to-t from-black/40 via-transparent to-transparent"
@@ -197,7 +199,8 @@ export function StudentListingCard({ item, index, contactOpen, onToggleContact }
           alt={item.title}
           icon={ShoppingBag}
           tone={TONES[index % TONES.length]}
-          sizes="(min-width: 1024px) 25vw, 50vw"
+          priority={index < 4}
+          sizes="(min-width: 1280px) 260px, (min-width: 640px) 220px, 180px"
           className="h-36"
           imgClassName="transition duration-500 motion-safe:group-hover:scale-105"
           scrim="bg-gradient-to-t from-black/35 via-transparent to-transparent"

@@ -8,6 +8,7 @@ import { FilterChip } from "@/components/filter-chip";
 import { Photo } from "@/components/photo";
 import { ReportButton } from "@/components/report-button";
 import { StatusBanner } from "@/components/status-banner";
+import { CardSkeletonGrid } from "@/components/card-skeleton-grid";
 import { PLACE_CATEGORIES } from "@/lib/mock-data";
 import { fetchWithSWR, unwrapList } from "@/lib/api";
 import { mapApiPlace } from "@/lib/media-utils";
@@ -105,7 +106,7 @@ export default function ExplorePage() {
         </div>
 
         {loading && places.length === 0 ? (
-          <p className="py-12 text-center text-sm text-ink-faint">Loading campus places…</p>
+          <CardSkeletonGrid count={6} columns="sm:grid-cols-2 lg:grid-cols-3" imageHeight="h-32" />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
             {visible.map((place, i) => (
@@ -116,7 +117,8 @@ export default function ExplorePage() {
                     alt={place.name}
                     icon={placeIcon(place.category)}
                     tone={placeTone(place.category)}
-                    sizes="(min-width: 1024px) 33vw, 100vw"
+                    priority={i < 3}
+                    sizes="(min-width: 1024px) 320px, (min-width: 640px) 300px, 340px"
                     className="h-32"
                     imgClassName="transition duration-500 group-hover:scale-105"
                     scrim="bg-gradient-to-t from-black/35 via-transparent to-transparent"

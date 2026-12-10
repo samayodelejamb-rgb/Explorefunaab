@@ -365,10 +365,68 @@ export async function fetchWithSWR(
   return res;
 }
 
+async function compressUploadImage(file, targetMime) {
+  if (
+    typeof window === "undefined" ||
+    !(file instanceof File) ||
+    !/^image\/(jpeg|webp|png)$/i.test(targetMime || file.type || "") ||
+    file.size < 180_000
+  ) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        const maxDim = 960;
+        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const width = Math.max(1, Math.round((img.naturalWidth || maxDim) * scale));
+        const height = Math.max(1, Math.round((img.naturalHeight || maxDim) * scale));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const mime = /^image\/(jpeg|webp|png)$/i.test(targetMime) ? targetMime : file.type;
+        canvas.toBlob(
+          (blob) => {
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+              return;
+            }
+            resolve(new File([blob], file.name, { type: mime, lastModified: Date.now() }));
+          },
+          mime,
+          0.78
+        );
+      } catch {
+        resolve(file);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
 export async function uploadToPresignedPost(presigned, file) {
+  const targetMime = presigned.fields?.["Content-Type"] || file?.type || "";
+  const preparedFile = await compressUploadImage(file, targetMime);
+
   const formData = new FormData();
   Object.entries(presigned.fields || {}).forEach(([k, v]) => formData.append(k, v));
-  formData.append("file", file);
+  formData.append("file", preparedFile);
 
   const res = await fetch(presigned.url, { method: "POST", body: formData });
   if (!res.ok) {

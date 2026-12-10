@@ -1,15 +1,14 @@
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 
-// <Photo> is the one way to show a picture in the app.
-//
-//  - If a real photo exists for `src` (dropped into public/images/, see the
-//    shot list in public/images/README.md), it is shown, cropped to fit.
-//  - If not, a designed fallback is drawn instead: a tinted gradient with a
-//    fine dot texture and the slot's icon. No broken images, ever.
-//
-// `src` is a path WITHOUT needing the extension (".jpg", ".png", ".webp" all
-// work). The lookup of which files exist is built by next.config.mjs, so
-// restart `npm run dev` after adding photos.
+// <Photo> is the shared picture component across Explore FUNAAB:
+//  - Renders a tinted gradient + subtle pulse behind the frame at 0ms so cards
+//    never flash blank boxes on slow campus cellular connections.
+//  - Uses Next.js AVIF/WebP optimization for both bundled local photos and
+//    uploaded Neon Object Storage photos (configured in next.config.mjs).
+//  - Automatically keeps the designed fallback art if an image fails to load.
 
 const PHOTOS = JSON.parse(process.env.NEXT_PUBLIC_PHOTOS || "{}");
 
@@ -17,6 +16,17 @@ function resolvePhoto(src) {
   if (!src) return null;
   if (src.startsWith("https://") || src.startsWith("http://")) return src;
   return PHOTOS[src.replace(/\.(jpe?g|png|webp|avif)$/i, "")] ?? null;
+}
+
+function isNextOptimizable(file) {
+  if (!file) return false;
+  if (file.startsWith("/")) return true;
+  try {
+    const parsed = new URL(file);
+    return parsed.protocol === "https:" && parsed.hostname.endsWith(".neon.tech");
+  } catch {
+    return false;
+  }
 }
 
 const TONES = {
@@ -27,8 +37,6 @@ const TONES = {
   forest: { bg: "linear-gradient(135deg,#1F5D3C 0%,#0F3521 100%)", ink: "#CFE6D5" },
 };
 
-// A stable number from a string, so the same slot always draws the same art
-// but neighbouring cards differ (a grid of identical placeholders looks unfinished).
 function hash(str = "") {
   let h = 0;
   for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
@@ -44,7 +52,7 @@ const PATTERNS = [
   },
   { image: "repeating-radial-gradient(circle at 85% 15%, currentColor 0 1px, transparent 1px 20px)", size: "auto" },
 ];
-// where the large faint icon sits, and how it is tilted
+
 const GHOSTS = [
   "-bottom-4 -right-4 rotate-0",
   "-top-5 -left-5 -rotate-12",
@@ -52,7 +60,7 @@ const GHOSTS = [
   "-top-4 -right-6 rotate-12",
 ];
 
-export function FallbackArt({ icon: Icon, tone = "brand", compact = false, seed = "" }) {
+export function FallbackArt({ icon: Icon, tone = "brand", compact = false, seed = "", loading = false }) {
   const t = TONES[tone] ?? TONES.brand;
   const h = hash(seed);
   const pattern = PATTERNS[h % PATTERNS.length];
@@ -61,7 +69,11 @@ export function FallbackArt({ icon: Icon, tone = "brand", compact = false, seed 
   const background = t.bg.replace("135deg", `${angle}deg`);
 
   return (
-    <div aria-hidden="true" className="absolute inset-0 overflow-hidden" style={{ background, color: t.ink }}>
+    <div
+      aria-hidden="true"
+      className={`absolute inset-0 overflow-hidden ${loading ? "animate-pulse" : ""}`}
+      style={{ background, color: t.ink }}
+    >
       <div
         className="absolute inset-0 opacity-[0.15]"
         style={{ backgroundImage: pattern.image, backgroundSize: pattern.size }}
@@ -91,40 +103,63 @@ export function Photo({
   tone = "brand",
   compact = false,
   priority = false,
-  sizes = "(min-width: 1024px) 33vw, 100vw",
+  sizes = "(min-width: 1280px) 340px, (min-width: 640px) 300px, 360px",
+  quality = 65,
   className = "",
   imgClassName = "",
   scrim = "",
 }) {
   const file = resolvePhoto(src);
-  const isRemote = typeof file === "string" && (file.startsWith("https://") || file.startsWith("http://"));
+  const [loadedFile, setLoadedFile] = useState(null);
+  const [erroredFile, setErroredFile] = useState(null);
+
+  const isLoaded = Boolean(file) && loadedFile === file;
+  const isErrored = Boolean(file) && erroredFile === file;
+  const showImage = Boolean(file) && !isErrored;
+  const useNextImage = showImage && isNextOptimizable(file);
 
   return (
     <div className={`${/\babsolute\b/.test(className) ? "" : "relative"} overflow-hidden ${className}`}>
-      {file ? (
-        isRemote ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={file}
-            alt={alt}
-            loading={priority ? "eager" : "lazy"}
-            className={`absolute inset-0 h-full w-full object-cover ${imgClassName}`}
-          />
-        ) : (
+      {(!showImage || !isLoaded) && (
+        <FallbackArt
+          icon={icon}
+          tone={tone}
+          compact={compact}
+          seed={src || alt}
+          loading={showImage && !isLoaded}
+        />
+      )}
+
+      {showImage &&
+        (useNextImage ? (
           <Image
             src={file}
             alt={alt}
             fill
             sizes={sizes}
-            priority={priority}
+            quality={quality}
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
+            decoding="async"
+            onLoad={() => setLoadedFile(file)}
+            onError={() => setErroredFile(file)}
             className={`object-cover ${imgClassName}`}
           />
-        )
-      ) : (
-        <FallbackArt icon={icon} tone={tone} compact={compact} seed={src || alt} />
-      )}
-      {/* a darkening gradient for text over a REAL photo (not drawn on the fallback) */}
-      {file && scrim && <div className={`absolute inset-0 ${scrim}`} />}
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={file}
+            alt={alt}
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
+            decoding="async"
+            onLoad={() => setLoadedFile(file)}
+            onError={() => setErroredFile(file)}
+            className={`absolute inset-0 h-full w-full object-cover ${imgClassName}`}
+          />
+        ))}
+
+      {showImage && scrim && <div className={`pointer-events-none absolute inset-0 ${scrim}`} />}
     </div>
   );
 }

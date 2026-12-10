@@ -28,6 +28,17 @@ const nextConfig = {
   },
   images: {
     formats: ["image/avif", "image/webp"],
+    qualities: [65, 75],
+    minimumCacheTTL: 2592000,
+    deviceSizes: [640, 828, 1080, 1280],
+    imageSizes: [128, 256, 384, 512],
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "**.neon.tech",
+        pathname: "/**",
+      },
+    ],
   },
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts"],
@@ -45,6 +56,15 @@ const nextConfig = {
   },
   async headers() {
     return [
+      {
+        source: "/images/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=2592000, stale-while-revalidate=86400",
+          },
+        ],
+      },
       {
         source: "/sw.js",
         headers: [

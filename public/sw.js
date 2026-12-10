@@ -1,7 +1,9 @@
-const CACHE_VERSION = "explore-funaab-sw-v2";
+const CACHE_VERSION = "explore-funaab-sw-v3";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
+const IMAGES_CACHE = `${CACHE_VERSION}-images`;
 const API_CACHE = `${CACHE_VERSION}-api`;
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
+const MAX_IMAGE_ENTRIES = 90;
 
 const PRECACHE_ASSETS = [
   "/offline",
@@ -33,6 +35,22 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
+async function trimCache(cache, maxEntries) {
+  try {
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) return;
+    await Promise.all(keys.slice(0, keys.length - maxEntries).map((key) => cache.delete(key)));
+  } catch {
+    // Non-fatal cache pruning guard.
+  }
+}
+
 async function cacheFirst(request, cacheName) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
@@ -42,6 +60,25 @@ async function cacheFirst(request, cacheName) {
     cache.put(request, fresh.clone());
   }
   return fresh;
+}
+
+async function staleWhileRevalidateImage(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+
+  const networkPromise = fetch(request)
+    .then(async (fresh) => {
+      if (fresh && (fresh.ok || fresh.type === "opaque")) {
+        await cache.put(request, fresh.clone());
+        await trimCache(cache, MAX_IMAGE_ENTRIES);
+      }
+      return fresh;
+    })
+    .catch(() => null);
+
+  if (cached) return cached;
+  const fresh = await networkPromise;
+  return fresh || Response.error();
 }
 
 async function networkFirst(request, cacheName, timeoutMs = 8000, fallbackPath = null) {
@@ -74,12 +111,20 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
 
-  // Never intercept auth, live chat streaming, release checks, or service worker updates
+  // Cache Neon Object Storage public photos locally so repeat views open instantaneously
+  if (url.origin !== self.location.origin) {
+    if (url.hostname.endsWith(".neon.tech") && request.destination === "image") {
+      event.respondWith(staleWhileRevalidateImage(request, IMAGES_CACHE));
+    }
+    return;
+  }
+
+  // Never intercept auth, live chat streaming, warmups, release checks, or service worker updates
   if (
     url.pathname.startsWith("/api/auth/") ||
     url.pathname.startsWith("/api/assistant/") ||
+    url.pathname.startsWith("/api/warmup") ||
     url.pathname === "/sw.js"
   ) {
     return;
@@ -97,13 +142,19 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Optimized card/event/marketplace images & bundled campus photos (instant on repeat view)
+  if (url.pathname.startsWith("/_next/image") || url.pathname.startsWith("/images/")) {
+    event.respondWith(staleWhileRevalidateImage(request, IMAGES_CACHE));
+    return;
+  }
+
   // Edge-proxied public JSON data (network-first with offline fallback)
   if (url.pathname.startsWith("/api/public/")) {
     event.respondWith(networkFirst(request, API_CACHE, 10000));
     return;
   }
 
-  // App navigation routes (cache visited app shells for zero-signal lecture halls)
+  // App navigation routes (network-first so deployed UI updates reach installed users right away)
   if (request.mode === "navigate") {
     event.respondWith(networkFirst(request, PAGES_CACHE, 8000, "/offline"));
   }

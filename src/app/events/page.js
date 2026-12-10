@@ -9,6 +9,7 @@ import { FilterChip } from "@/components/filter-chip";
 import { Photo } from "@/components/photo";
 import { ReportButton } from "@/components/report-button";
 import { StatusBanner } from "@/components/status-banner";
+import { CardSkeletonGrid } from "@/components/card-skeleton-grid";
 import { useTickets } from "@/lib/tickets-context";
 import { eventCategories } from "@/lib/mock-data";
 import { fetchWithSWR, unwrapList } from "@/lib/api";
@@ -70,7 +71,8 @@ function FeaturedEvent({ e }) {
           alt={e.title}
           icon={CalendarDays}
           tone="brand"
-          sizes="(min-width: 1024px) 560px, 100vw"
+          priority
+          sizes="(min-width: 1024px) 520px, 380px"
           className="h-64 lg:h-full lg:min-h-[22rem]"
           imgClassName="transition duration-700 group-hover:scale-105"
           scrim="bg-gradient-to-t from-black/40 via-transparent to-transparent"
@@ -170,7 +172,7 @@ export default function EventsPage() {
         </div>
 
         {loading && events.length === 0 ? (
-          <p className="py-12 text-center text-sm text-ink-faint">Loading campus events…</p>
+          <CardSkeletonGrid count={6} columns="sm:grid-cols-2 lg:grid-cols-3" imageHeight="h-40" />
         ) : (
           <>
             {featured && <FeaturedEvent e={featured} />}
@@ -184,7 +186,8 @@ export default function EventsPage() {
                       alt={e.title}
                       icon={CalendarDays}
                       tone={TONES[(i + 1) % TONES.length]}
-                      sizes="(min-width: 1024px) 33vw, 100vw"
+                      priority={i < 3}
+                      sizes="(min-width: 1024px) 320px, (min-width: 640px) 300px, 360px"
                       className="h-40"
                       imgClassName="transition duration-500 group-hover:scale-105"
                       scrim="bg-gradient-to-t from-black/40 via-transparent to-black/10"
