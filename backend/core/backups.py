@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 from typing import Iterable
 
+from botocore.exceptions import ClientError
 from cryptography.fernet import Fernet, InvalidToken
 from django.apps import apps
 from django.conf import settings
@@ -24,6 +25,10 @@ from core.storage import get_neon_s3_client
 BACKUP_FORMAT = "explore-funaab-backup"
 BACKUP_VERSION = 1
 ENCRYPTED_ENVELOPE_FORMAT = "explore-funaab-encrypted-backup"
+LATEST_S3_BACKUP_KEYS = (
+    "backups/latest.backup.json.gz.enc",
+    "backups/latest.backup.json.gz",
+)
 
 DEFAULT_BACKUP_DIR = Path(settings.BASE_DIR) / "backups"
 
@@ -625,13 +630,18 @@ def restore_backup_bundle(
     }
 
 
-def upload_backup_to_s3(payload_bytes: bytes, *, object_key: str, bucket: str | None = None) -> tuple[str, str]:
-    """Upload serialized backup bytes to private Neon Object Storage."""
+def _require_s3_bucket(bucket: str | None = None) -> str:
     target_bucket = bucket or getattr(settings, "NEON_PRIVATE_BUCKET", "")
     if not getattr(settings, "AWS_ENDPOINT_URL_S3", "") or not target_bucket:
         raise BackupError(
             "Neon Object Storage is not configured (AWS_ENDPOINT_URL_S3 and NEON_PRIVATE_BUCKET required)."
         )
+    return target_bucket
+
+
+def upload_backup_to_s3(payload_bytes: bytes, *, object_key: str, bucket: str | None = None) -> tuple[str, str]:
+    """Upload serialized backup bytes to private Neon Object Storage."""
+    target_bucket = _require_s3_bucket(bucket)
     s3 = get_neon_s3_client()
     content_type = "application/gzip" if payload_bytes[:2] == b"\x1f\x8b" else "application/json"
     s3.put_object(
@@ -641,3 +651,67 @@ def upload_backup_to_s3(payload_bytes: bytes, *, object_key: str, bucket: str | 
         ContentType=content_type,
     )
     return target_bucket, object_key
+
+
+def list_s3_backups(*, prefix: str = "backups/", bucket: str | None = None) -> list[dict]:
+    """List backup objects in private Neon Object Storage sorted newest first."""
+    target_bucket = _require_s3_bucket(bucket)
+    s3 = get_neon_s3_client()
+    items = []
+    continuation_token = None
+
+    while True:
+        kwargs = {"Bucket": target_bucket, "Prefix": prefix}
+        if continuation_token:
+            kwargs["ContinuationToken"] = continuation_token
+        try:
+            resp = s3.list_objects_v2(**kwargs)
+        except (ClientError, OSError) as exc:
+            raise BackupError(f"Failed to list backups in s3://{target_bucket}/{prefix}: {exc}") from exc
+
+        for obj in resp.get("Contents") or []:
+            key = obj.get("Key", "")
+            if not key:
+                continue
+            items.append(
+                {
+                    "key": key,
+                    "size": int(obj.get("Size") or 0),
+                    "last_modified": obj.get("LastModified"),
+                }
+            )
+
+        if not resp.get("IsTruncated"):
+            break
+        continuation_token = resp.get("NextContinuationToken")
+
+    items.sort(
+        key=lambda item: item["last_modified"].timestamp() if item["last_modified"] else 0.0,
+        reverse=True,
+    )
+    return items
+
+
+def resolve_latest_s3_backup_key(*, bucket: str | None = None) -> str:
+    """Resolve the newest backup object key stored under backups/ in private storage."""
+    items = list_s3_backups(prefix="backups/", bucket=bucket)
+    if not items:
+        raise BackupError("No backup objects found under backups/ in Neon Private Object Storage.")
+
+    latest_candidates = [item for item in items if item["key"] in LATEST_S3_BACKUP_KEYS]
+    if latest_candidates:
+        return latest_candidates[0]["key"]
+    return items[0]["key"]
+
+
+def download_backup_from_s3(*, object_key: str = "latest", bucket: str | None = None) -> tuple[str, str, bytes]:
+    """Download a backup object (or 'latest') from private Neon Object Storage."""
+    target_bucket = _require_s3_bucket(bucket)
+    resolved_key = resolve_latest_s3_backup_key(bucket=target_bucket) if object_key == "latest" else object_key
+    s3 = get_neon_s3_client()
+    try:
+        resp = s3.get_object(Bucket=target_bucket, Key=resolved_key)
+        raw_bytes = resp["Body"].read()
+    except (ClientError, OSError, KeyError) as exc:
+        raise BackupError(f"Failed to download s3://{target_bucket}/{resolved_key}: {exc}") from exc
+    return target_bucket, resolved_key, raw_bytes

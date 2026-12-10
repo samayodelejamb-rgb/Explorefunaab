@@ -6,9 +6,10 @@ import tempfile
 from unittest.mock import MagicMock, patch
 import uuid
 
+from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 
 from apps.academics.models import (
@@ -24,6 +25,7 @@ from apps.events.models import Announcement, CampusEvent
 from apps.marketplace.models import Business, Product, StudentListing
 from apps.moderation.models import ModerationItem, Report
 from apps.places.models import CampusPlace, PlaceCategory
+from core.auto_backup import suppress_auto_backup
 from core.backups import BackupError, generate_encryption_key, load_backup_bundle
 from core.models import AuditLog
 
@@ -434,3 +436,118 @@ class NeonAuthSqlBackupTests(TransactionTestCase):
                 "auto",
                 stdout=StringIO(),
             )
+
+
+class CloudSyncAndAutoBackupTests(TransactionTestCase):
+    def setUp(self):
+        cache.clear()
+        self.s3_objects = {}
+        self.clock = 0
+
+    def _make_fake_s3(self):
+        test_case = self
+
+        def put_object(*, Bucket, Key, Body, ContentType):
+            test_case.clock += 1
+            test_case.s3_objects[Key] = {
+                "body": Body,
+                "size": len(Body),
+                "last_modified": datetime(2026, 12, 10, 5, min(test_case.clock, 59), 0, tzinfo=timezone.utc),
+            }
+
+        def list_objects_v2(*, Bucket, Prefix="", ContinuationToken=None):
+            matching = [
+                {
+                    "Key": key,
+                    "Size": item["size"],
+                    "LastModified": item["last_modified"],
+                }
+                for key, item in test_case.s3_objects.items()
+                if key.startswith(Prefix)
+            ]
+            return {"Contents": matching, "IsTruncated": False}
+
+        def get_object(*, Bucket, Key):
+            body_bytes = test_case.s3_objects[Key]["body"]
+            body_mock = MagicMock()
+            body_mock.read.return_value = body_bytes
+            return {"Body": body_mock}
+
+        client = MagicMock()
+        client.put_object.side_effect = put_object
+        client.list_objects_v2.side_effect = list_objects_v2
+        client.get_object.side_effect = get_object
+        return client
+
+    @override_settings(
+        AWS_ENDPOINT_URL_S3="https://storage.example.neon.tech",
+        AWS_ACCESS_KEY_ID="test-access-key",
+        AWS_SECRET_ACCESS_KEY="test-secret-key",
+        NEON_PRIVATE_BUCKET="explorefunaab",
+        AUTO_BACKUP_ENABLED=True,
+        AUTO_BACKUP_DEBOUNCE_SECONDS=0,
+        AUTO_BACKUP_COOLDOWN_SECONDS=0,
+    )
+    @patch("core.backups.get_neon_s3_client")
+    @patch("core.auto_backup.threading.Thread")
+    def test_profile_commit_triggers_cloud_sync_and_s3_restore(self, mock_thread_cls, mock_s3_factory):
+        fake_client = self._make_fake_s3()
+        mock_s3_factory.return_value = fake_client
+
+        # Run worker inline when started by on_commit so SQLite test stays deterministic.
+        def sync_thread(*, target, args=(), **kwargs):
+            handle = MagicMock()
+            handle.start.side_effect = lambda: target(*args)
+            return handle
+
+        mock_thread_cls.side_effect = sync_thread
+
+        # Rolled-back writes must never trigger an auto-backup upload.
+        with self.assertRaises(RuntimeError):
+            with transaction.atomic():
+                UserProfile.objects.create(
+                    auth_user_id=uuid.uuid4(),
+                    email="rolledback@funaab.edu.ng",
+                    full_name="Rolled Back User",
+                )
+                raise RuntimeError("abort")
+        self.assertEqual(self.s3_objects, {})
+
+        # Committed write triggers rolling latest + today's daily snapshot cleanly.
+        profile = UserProfile.objects.create(
+            auth_user_id=uuid.uuid4(),
+            email="freshuser@funaab.edu.ng",
+            full_name="Fresh FUNAAB User",
+        )
+        today_key = f"backups/daily/explorefunaab-{datetime.now(timezone.utc).strftime('%Y-%m-%d')}.backup.json.gz"
+        self.assertIn("backups/latest.backup.json.gz", self.s3_objects)
+        self.assertIn(today_key, self.s3_objects)
+        latest_calls_after_first = fake_client.put_object.call_count
+        self.assertEqual(latest_calls_after_first, 2)
+
+        # Second write same UTC day updates rolling latest without re-uploading daily snapshot.
+        profile.bio = "Updated campus bio"
+        profile.save(update_fields=["bio", "updated_at"])
+        self.assertEqual(fake_client.put_object.call_count, 3)
+
+        # Verify backup_status + restore_users_data --from-s3 latest work end to end.
+        status_out = StringIO()
+        call_command("backup_status", stdout=status_out)
+        self.assertIn("backups/latest.backup.json.gz", status_out.getvalue())
+
+        with suppress_auto_backup():
+            UserProfile.objects.all().delete()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            downloaded = Path(tmpdir) / "pulled.backup.json.gz"
+            call_command(
+                "restore_users_data",
+                "--from-s3",
+                "latest",
+                "--save-local",
+                str(downloaded),
+                stdout=StringIO(),
+            )
+            self.assertTrue(downloaded.is_file())
+
+        restored = UserProfile.objects.get(pk=profile.pk)
+        self.assertEqual(restored.bio, "Updated campus bio")

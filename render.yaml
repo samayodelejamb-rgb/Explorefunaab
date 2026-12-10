@@ -41,6 +41,8 @@ services:
         value: explorefunaab
       - key: NEON_PUBLIC_BUCKET
         value: funaab-public
+      - key: AUTO_BACKUP_ENABLED
+        value: "True"
       - key: TICKETING_ENABLED
         value: "False"
       - key: COLLEGE_PRESIDENTS_ENABLED

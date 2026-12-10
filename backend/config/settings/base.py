@@ -36,7 +36,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     # Explore FUNAAB domain apps
-    "core",
+    "core.apps.CoreConfig",
     "apps.accounts",
     "apps.academics",
     "apps.marketplace",
@@ -89,6 +89,7 @@ _uses_direct_db_cmd = _cmd in {
     "dbshell",
     "backup_users_data",
     "restore_users_data",
+    "backup_status",
 }
 _active_db_url = (DIRECT_DATABASE_URL or DATABASE_URL) if _uses_direct_db_cmd else DATABASE_URL
 
@@ -217,6 +218,32 @@ AWS_SECRET_ACCESS_KEY = _clean_env("AWS_SECRET_ACCESS_KEY", "")
 AWS_REGION = _clean_env("AWS_REGION", "us-east-2")
 NEON_PRIVATE_BUCKET = _clean_env("NEON_PRIVATE_BUCKET", "explorefunaab")
 NEON_PUBLIC_BUCKET = _clean_env("NEON_PUBLIC_BUCKET", "funaab-public")
+
+# Automatic background cloud backup sync on user/profile/listing writes
+_is_cli_utility = _is_test_cmd or _cmd in {
+    "migrate",
+    "makemigrations",
+    "showmigrations",
+    "dbshell",
+    "collectstatic",
+    "seed_funaab",
+    "promote_admin",
+    "backup_users_data",
+    "restore_users_data",
+    "backup_status",
+}
+BACKUP_ENCRYPTION_KEY = _clean_env("BACKUP_ENCRYPTION_KEY", "")
+AUTO_BACKUP_ENABLED = (
+    False
+    if _is_test_cmd
+    else (
+        _clean_env("AUTO_BACKUP_ENABLED", "True").lower() == "true"
+        and not _is_cli_utility
+        and bool(AWS_ENDPOINT_URL_S3 and AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY and NEON_PRIVATE_BUCKET)
+    )
+)
+AUTO_BACKUP_DEBOUNCE_SECONDS = int(_clean_env("AUTO_BACKUP_DEBOUNCE_SECONDS", "12") or 12)
+AUTO_BACKUP_COOLDOWN_SECONDS = int(_clean_env("AUTO_BACKUP_COOLDOWN_SECONDS", "120") or 120)
 
 # Feature switches (mirrored via /api/v1/features/)
 FEATURES = {

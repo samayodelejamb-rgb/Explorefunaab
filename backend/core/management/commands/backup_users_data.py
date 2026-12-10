@@ -4,6 +4,7 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 
+from core.auto_backup import sync_backup_to_s3_now
 from core.backups import (
     BackupError,
     DEFAULT_BACKUP_DIR,
@@ -72,6 +73,11 @@ class Command(BaseCommand):
             "--upload-s3",
             action="store_true",
             help="Also upload the serialized backup artifact to Neon Private Object Storage.",
+        )
+        parser.add_argument(
+            "--sync-cloud",
+            action="store_true",
+            help="Update rolling backups/latest and today's daily snapshot in Neon Private Object Storage.",
         )
         parser.add_argument(
             "--s3-key",
@@ -146,6 +152,21 @@ class Command(BaseCommand):
             except (BackupError, Exception) as exc:
                 raise CommandError(f"Local backup saved at {output_path}, but S3 upload failed: {exc}") from exc
             self.stdout.write(self.style.SUCCESS(f"Uploaded to Neon Private Storage: s3://{bucket}/{uploaded_key}"))
+
+        if options["sync_cloud"]:
+            try:
+                cloud_result = sync_backup_to_s3_now(
+                    force_daily=True,
+                    encryption_key=encryption_key if encrypt else "",
+                )
+            except (BackupError, Exception) as exc:
+                raise CommandError(f"Local backup saved at {output_path}, but cloud sync failed: {exc}") from exc
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"Synced rolling snapshot: s3://{cloud_result['bucket']}/{cloud_result['latest_key']} "
+                    f"(daily={cloud_result['daily_key']}, {cloud_result['bytes']} bytes)"
+                )
+            )
 
         retention_days = options["retention_days"]
         if retention_days > 0:
