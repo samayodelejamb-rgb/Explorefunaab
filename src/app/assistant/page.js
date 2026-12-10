@@ -224,7 +224,13 @@ export default function AssistantPage() {
 
               const parts = Array.isArray(message.parts) ? message.parts : [];
               const textParts = parts.filter((p) => p?.type === "text" && p.text);
-              const toolParts = parts.filter((p) => p?.type?.startsWith("tool-"));
+              const rawToolParts = parts.filter((p) => p?.type?.startsWith("tool-"));
+              const hasPlacesOutput = rawToolParts.some(
+                (p) => p.type === "tool-searchCampusPlaces" && p.output?.places?.length
+              );
+              const toolParts = hasPlacesOutput
+                ? rawToolParts.filter((p) => p.type !== "tool-getMyTimetableAndCourses")
+                : rawToolParts;
 
               return (
                 <div key={message.id} className="flex items-start gap-3">

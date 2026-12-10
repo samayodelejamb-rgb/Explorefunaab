@@ -1,3 +1,4 @@
+import re
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
@@ -330,8 +331,18 @@ class AssistantContextView(APIView):
         )
 
         qs = CourseMaterial.objects.exclude(scan_status=CourseMaterial.ScanStatus.REJECTED)
-        if query:
-            terms = [t for t in query.split() if len(t) >= 2]
+        stop_words = {
+            "a", "about", "an", "and", "any", "are", "can", "course", "courses",
+            "explain", "file", "files", "find", "for", "from", "get", "give",
+            "handout", "help", "how", "i", "in", "is", "lecture", "matching",
+            "material", "materials", "me", "my", "note", "notes", "of", "on",
+            "past", "pdf", "please", "pq", "question", "questions", "relevant",
+            "show", "slide", "slides", "study", "summarize", "summary", "the",
+            "to", "what", "with",
+        }
+        raw_terms = [t for t in re.findall(r"[A-Za-z0-9]+", query) if len(t) >= 2]
+        terms = [t for t in raw_terms if t.lower() not in stop_words]
+        if terms:
             term_filter = Q()
             for term in terms[:5]:
                 term_filter |= (
@@ -341,8 +352,7 @@ class AssistantContextView(APIView):
                     | Q(kind__icontains=term)
                     | Q(department__icontains=term)
                 )
-            if term_filter:
-                qs = qs.filter(term_filter)
+            qs = qs.filter(term_filter)
         elif user.college_id:
             scoped = qs.filter(college_id=user.college_id)
             if user.department:
@@ -352,7 +362,7 @@ class AssistantContextView(APIView):
             if scoped.exists():
                 qs = scoped
 
-        matched = list(qs[:6])
+        matched = list(qs[:3])
         materials_out = []
         for idx, mat in enumerate(matched):
             if query and idx < 2 and mat.file_key:

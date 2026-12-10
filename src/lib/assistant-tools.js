@@ -1,8 +1,26 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { resolveCampusNavigation } from "@/lib/funaab-navigation";
+import { extractQueryTerms, resolveCampusNavigation } from "./funaab-navigation.js";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1").replace(/\/+$/, "");
+
+const MARKET_CATEGORY_WORDS = ["food", "eat", "drink", "drinks"];
+const MARKET_STOP_WORDS = [
+  "buy", "sell", "selling", "shop", "store", "vendor", "vendors", "market",
+  "marketplace", "price", "prices", "budget", "cheap", "affordable", "under",
+  "below", "less", "than", "naira", "gate", "spot", "spots", "place", "places",
+  "item", "items", "used", "secondhand", "listing", "listings",
+  ...MARKET_CATEGORY_WORDS,
+];
+const MATERIAL_STOP_WORDS = [
+  "course", "courses", "matching", "relevant", "note", "notes", "slide", "slides",
+  "material", "materials", "past", "question", "questions", "pq", "pdf", "handout",
+  "study", "exam", "summarize", "summary", "explain", "assignment",
+];
+const EVENT_STOP_WORDS = [
+  "event", "events", "announcement", "announcements", "notice", "notices",
+  "news", "happening", "upcoming",
+];
 
 function unwrapList(data) {
   if (Array.isArray(data)) return data;
@@ -12,13 +30,6 @@ function unwrapList(data) {
 function formatNaira(kobo) {
   const naira = Math.round(Number(kobo || 0) / 100);
   return `₦${naira.toLocaleString("en-NG")}`;
-}
-
-function tokenize(text) {
-  return String(text || "")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 2);
 }
 
 function scoreMatch(terms, ...fields) {
@@ -32,6 +43,15 @@ function scoreMatch(terms, ...fields) {
     if (hay.includes(term)) score += 1;
   }
   return score;
+}
+
+function rankByTerms(items, terms, getFields, limit, tieBreaker = null) {
+  return items
+    .map((item) => ({ item, score: scoreMatch(terms, ...getFields(item)) }))
+    .filter((x) => (terms.length ? x.score > 0 : true))
+    .sort((a, b) => b.score - a.score || (tieBreaker ? tieBreaker(a.item, b.item) : 0))
+    .slice(0, limit)
+    .map(({ item }) => item);
 }
 
 export async function fetchBackendJson(path, { bearerToken } = {}) {
@@ -134,37 +154,52 @@ export function buildFunaabTools({ bearerToken }) {
           };
         }
 
+        const terms = extractQueryTerms(query, MATERIAL_STOP_WORDS);
+
         if (bearerToken) {
           const ctx = await fetchBackendJson(
             `/academics/assistant-context/?q=${encodeURIComponent(query || "")}`,
             { bearerToken }
           );
+          const rawMaterials = ctx.materials || [];
+          const ranked = rankByTerms(
+            rawMaterials,
+            terms,
+            (m) => [m.course_code, m.course_title, m.title, m.kind, m.department, m.excerpt],
+            2
+          );
           return {
             query,
-            materials: ctx.materials || [],
+            materials: ranked.length ? ranked : rawMaterials.slice(0, 2),
           };
         }
 
         const listRes = await fetchBackendJson(
-          `/academics/materials/?search=${encodeURIComponent(query || "")}&page_size=6`
+          `/academics/materials/?search=${encodeURIComponent(terms.join(" ") || query || "")}&page_size=6`
         );
+        const mapped = unwrapList(listRes).map((m) => ({
+          id: m.id,
+          course_code: m.course_code,
+          course_title: m.course_title,
+          title: m.title,
+          kind: m.kind,
+          session: m.session,
+          department: m.department,
+          level: m.level,
+          format: m.format,
+          uploaded_by: m.uploaded_by,
+          has_download: Boolean(m.file_key),
+          source: "summary",
+          excerpt: `${m.course_code} — ${m.course_title}: ${m.title} (${m.kind}, ${m.session}).`,
+        }));
         return {
           query,
-          materials: unwrapList(listRes).map((m) => ({
-            id: m.id,
-            course_code: m.course_code,
-            course_title: m.course_title,
-            title: m.title,
-            kind: m.kind,
-            session: m.session,
-            department: m.department,
-            level: m.level,
-            format: m.format,
-            uploaded_by: m.uploaded_by,
-            has_download: Boolean(m.file_key),
-            source: "summary",
-            excerpt: `${m.course_code} — ${m.course_title}: ${m.title} (${m.kind}, ${m.session}).`,
-          })),
+          materials: rankByTerms(
+            mapped,
+            terms,
+            (m) => [m.course_code, m.course_title, m.title, m.kind, m.department],
+            2
+          ),
         };
       },
     }),
@@ -206,88 +241,86 @@ export function buildFunaabTools({ bearerToken }) {
           fetchBackendJson("/marketplace/listings/?page_size=50", { bearerToken }),
         ]);
 
-        const terms = tokenize(query);
+        const specificTerms = extractQueryTerms(query, MARKET_STOP_WORDS);
+        const categoryStop = MARKET_STOP_WORDS.filter((w) => !MARKET_CATEGORY_WORDS.includes(w));
+        const terms = specificTerms.length ? specificTerms : extractQueryTerms(query, categoryStop);
         const maxKobo = typeof maxPriceNaira === "number" && maxPriceNaira > 0 ? maxPriceNaira * 100 : null;
+        const lowerQuery = String(query || "").toLowerCase();
+        const asksUsedListings = /\b(used|secondhand|student\s+listing|listings?|declutter)\b/.test(lowerQuery);
+        const rawBusinesses = unwrapList(bizRes);
+        const asksVendorDirectly = rawBusinesses.some((b) => {
+          const bLower = String(b?.name || "").toLowerCase();
+          if (!bLower) return false;
+          if (lowerQuery.includes(bLower)) return true;
+          return extractQueryTerms(bLower).some((tok) => tok.length >= 5 && lowerQuery.includes(tok));
+        });
 
-        const businesses = unwrapList(bizRes)
-          .map((b) => ({
-            b,
-            score: scoreMatch(
-              terms,
-              b.name,
-              b.category,
-              b.location,
-              b.description,
-              ...(b.preview_products || []).map((p) => p.name)
-            ),
-          }))
-          .filter((x) => (terms.length ? x.score > 0 : true))
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 4)
-          .map(({ b }) => ({
-            id: b.id,
-            name: b.name,
-            category: b.category,
-            location: b.location,
-            phone: b.phone,
-            hours: b.hours,
-            isOpen: Boolean(b.is_open),
-            verified: Boolean(b.verified),
-            minPrice: b.min_price_kobo != null ? formatNaira(b.min_price_kobo) : null,
-            productsCount: b.products_count || 0,
-            previewProducts: (b.preview_products || []).slice(0, 3).map((p) => ({
-              name: p.name,
-              price: formatNaira(p.price_kobo),
-            })),
-          }));
+        const eligibleProducts = unwrapList(prodRes).filter(
+          (p) => p.is_available && (maxKobo === null || Number(p.price_kobo) <= maxKobo)
+        );
+        const products = rankByTerms(
+          eligibleProducts,
+          terms,
+          (p) => [p.name, p.name, p.business_name, p.category, p.business_category, p.description],
+          3,
+          (a, b) => Number(a.price_kobo) - Number(b.price_kobo)
+        ).map((p) => ({
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          price: formatNaira(p.price_kobo),
+          businessId: p.business_id,
+          businessName: p.business_name,
+          businessLocation: p.business_location,
+          businessPhone: p.business_phone,
+          isOpen: Boolean(p.business_is_open),
+        }));
 
-        const products = unwrapList(prodRes)
-          .filter((p) => p.is_available && (maxKobo === null || Number(p.price_kobo) <= maxKobo))
-          .map((p) => ({
-            p,
-            score: scoreMatch(
-              terms,
-              p.name,
-              p.category,
-              p.description,
-              p.business_name,
-              p.business_category,
-              p.business_location
-            ),
-          }))
-          .filter((x) => (terms.length ? x.score > 0 : true))
-          .sort((a, b) => b.score - a.score || Number(a.p.price_kobo) - Number(b.p.price_kobo))
-          .slice(0, 6)
-          .map(({ p }) => ({
-            id: p.id,
-            name: p.name,
-            category: p.category,
-            price: formatNaira(p.price_kobo),
-            businessId: p.business_id,
-            businessName: p.business_name,
-            businessLocation: p.business_location,
-            businessPhone: p.business_phone,
-            isOpen: Boolean(p.business_is_open),
-          }));
+        const businesses =
+          asksVendorDirectly || products.length === 0
+            ? rankByTerms(
+                rawBusinesses,
+                terms,
+                (b) => [b.name, b.name, b.category, b.description, ...(b.preview_products || []).map((p) => p.name)],
+                2
+              ).map((b) => ({
+                id: b.id,
+                name: b.name,
+                category: b.category,
+                location: b.location,
+                phone: b.phone,
+                hours: b.hours,
+                isOpen: Boolean(b.is_open),
+                verified: Boolean(b.verified),
+                minPrice: b.min_price_kobo != null ? formatNaira(b.min_price_kobo) : null,
+                productsCount: b.products_count || 0,
+                previewProducts: (b.preview_products || []).slice(0, 2).map((p) => ({
+                  name: p.name,
+                  price: formatNaira(p.price_kobo),
+                })),
+              }))
+            : [];
 
-        const listings = unwrapList(listingRes)
-          .filter((l) => maxKobo === null || Number(l.price_kobo) <= maxKobo)
-          .map((l) => ({
-            l,
-            score: scoreMatch(terms, l.title, l.category, l.location, l.condition, l.seller_name),
-          }))
-          .filter((x) => (terms.length ? x.score > 0 : true))
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 4)
-          .map(({ l }) => ({
-            id: l.id,
-            title: l.title,
-            price: formatNaira(l.price_kobo),
-            condition: l.condition,
-            location: l.location,
-            sellerName: l.seller_name,
-            phone: l.phone,
-          }));
+        const eligibleListings = unwrapList(listingRes).filter(
+          (l) => maxKobo === null || Number(l.price_kobo) <= maxKobo
+        );
+        const listings =
+          asksUsedListings || (products.length === 0 && businesses.length === 0)
+            ? rankByTerms(
+                eligibleListings,
+                terms,
+                (l) => [l.title, l.category, l.condition, l.seller_name],
+                2
+              ).map((l) => ({
+                id: l.id,
+                title: l.title,
+                price: formatNaira(l.price_kobo),
+                condition: l.condition,
+                location: l.location,
+                sellerName: l.seller_name,
+                phone: l.phone,
+              }))
+            : [];
 
         return { query, businesses, products, listings };
       },
@@ -301,43 +334,37 @@ export function buildFunaabTools({ bearerToken }) {
       }),
       execute: async ({ query }) => {
         const [eventsRes, noticesRes] = await Promise.all([
-          fetchBackendJson("/events/?page_size=30", { bearerToken }),
-          fetchBackendJson("/announcements/?page_size=20", { bearerToken }),
+          fetchBackendJson("/events/?page_size=20", { bearerToken }),
+          fetchBackendJson("/announcements/?page_size=15", { bearerToken }),
         ]);
 
-        const terms = tokenize(query);
-        const events = unwrapList(eventsRes)
-          .map((e) => ({
-            e,
-            score: scoreMatch(terms, e.title, e.category, e.venue, e.description, e.date_label),
-          }))
-          .filter((x) => (terms.length ? x.score > 0 : true))
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 5)
-          .map(({ e }) => ({
-            id: e.id,
-            title: e.title,
-            category: e.category,
-            dateLabel: e.date_label,
-            venue: e.venue,
-            priceLabel: e.price_label,
-          }));
+        const terms = extractQueryTerms(query, EVENT_STOP_WORDS);
+        const events = rankByTerms(
+          unwrapList(eventsRes),
+          terms,
+          (e) => [e.title, e.category, e.venue, e.description, e.date_label],
+          terms.length ? 2 : 3
+        ).map((e) => ({
+          id: e.id,
+          title: e.title,
+          category: e.category,
+          dateLabel: e.date_label,
+          venue: e.venue,
+          priceLabel: e.price_label,
+        }));
 
-        const announcements = unwrapList(noticesRes)
-          .map((a) => ({
-            a,
-            score: scoreMatch(terms, a.title, a.source, a.tag, a.body),
-          }))
-          .filter((x) => (terms.length ? x.score > 0 : true))
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 4)
-          .map(({ a }) => ({
-            id: a.id,
-            title: a.title,
-            source: a.source,
-            tag: a.tag,
-            body: a.body,
-          }));
+        const announcements = rankByTerms(
+          unwrapList(noticesRes),
+          terms,
+          (a) => [a.title, a.source, a.tag, a.body],
+          terms.length ? 1 : 2
+        ).map((a) => ({
+          id: a.id,
+          title: a.title,
+          source: a.source,
+          tag: a.tag,
+          body: a.body,
+        }));
 
         return { query: query || null, events, announcements };
       },
@@ -366,6 +393,16 @@ function extractRecentContextText(recentMessages = []) {
   return texts.join(" ").trim();
 }
 
+function isSmallTalk(text) {
+  const clean = String(text || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[!?.]+$/g, "");
+  return /^(?:hi+|hello+|hey+|yo+|good\s+(?:morning|afternoon|evening)|thanks?(?:\s+you)?|ok(?:ay)?|cool|nice|alright|who\s+are\s+you|what\s+can\s+you\s+do|help)$/.test(
+    clean
+  );
+}
+
 function detectIntent(text, recentMessages = []) {
   const raw = String(text || "");
   const lower = raw.toLowerCase();
@@ -373,41 +410,61 @@ function detectIntent(text, recentMessages = []) {
   const combinedForContext = isFollowUp ? `${raw} ${extractRecentContextText(recentMessages)}` : raw;
   const combinedLower = combinedForContext.toLowerCase();
 
-  const wantsNavigationWords =
-    /\b(navigate|navigation|directions?|route|way\s+to|how\s+(?:do\s+i|to)\s+(?:get|reach|find|go|locate)|walk|shuttle|keke|where|find|locate|from\s+.+\s+to|map|acad|jao|jja|nlt|elt|eng[-\s]?aud|mpb|mpl|mp\s*0?[1-3]|rc\s*-?\d+|a\s*\d{3}|cents|motion\s+ground|library|nimbe|cbt|ict|coleng|colamrud|colcomps|colbios|colphys|colerm|colplant|colanim|colfhec|colends|colvet|sub|gate|obasanjo|oyewole|salako|auditorium|theatre|complex|building|venue|hall|halls|room|lab)\b/.test(
-      combinedLower
-    );
-
-  const wantsTimetable = /\b(class|classes|lecture|lectures|timetable|schedule|course|courses|today|tomorrow|monday|tuesday|wednesday|thursday|friday|unit|units|lecturer)\b/.test(
-    combinedLower
-  );
-  const wantsMaterials = /\b(material|materials|note|notes|slide|slides|past\s+question|pq|pdf|handout|assignment|study|exam|summarize|summary|explain|csc|mth|phy|chm|cos|gns|ets|abe|cve)\b/.test(
+  const wantsMarket = /\b(food|eat|rice|shawarma|suya|beans|bread|amala|noodles|buy|shop|vendor|store|market|marketplace|price|cheap|affordable|under|below|budget|delightsome|drink|drinks|phone|laptop|calculator|listing|listings|used|secondhand)\b/.test(
     lower
   );
-  const wantsPlaces = wantsNavigationWords;
-  const wantsMarket = /\b(food|eat|rice|shawarma|suya|buy|shop|vendor|store|market|marketplace|price|cheap|under|budget|delightsome|drink|phone|laptop|calculator|book|listing)\b/.test(
+  const wantsMaterials = /\b(material|materials|note|notes|slide|slides|past\s+question|past\s+questions|pq|pdf|handout|assignment|study|exam|summarize|summary|explain)\b/.test(
     lower
   );
   const wantsEvents = /\b(event|events|announcement|announcements|notice|notices|news|happening|upcoming|summit|hackathon|orientation)\b/.test(
     lower
   );
-  const wantsTodayOverview = /\b(my\s+day|overview|help|what\s+can\s+you)\b/.test(lower);
 
-  const budgetMatch = lower.match(/(?:under|below|max|less\s+than)\s*₦?\s*(\d[\d,]*)/i);
-  const maxPriceNaira = budgetMatch ? Number(budgetMatch[1].replace(/,/g, "")) : undefined;
+  const hasPlaceEntity =
+    /\b(acad|jao|jja|nlt|elt|eng[-\s]?aud|mpb|mpl|mp\s*0?[1-3]|rc\s*-?\d+|a\s*\d{3}|cents|motion\s+ground|library|nimbe|cbt|ict|coleng|colamrud|colcomps|colbios|colphys|colerm|colplant|colanim|colfhec|colends|colvet|sub|obasanjo|oyewole|salako|auditorium|theatre|lecture\s+hall|lecture\s+halls|lecture\s+theatre)\b/.test(
+      combinedLower
+    );
+  const wantsExplicitNav =
+    /\b(navigate|navigation|directions?|route|way\s+to|how\s+(?:do\s+i|to)\s+(?:get|reach|locate)|walk|walking|shuttle|keke|from\s+.+\s+to|map|where\s+is\s+(?:my|the)?\s*(?:[a-z0-9\s-]{2,24}))\b/.test(
+      combinedLower
+    );
 
-  const weekdayMatch = lower.match(/\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday)\b/);
-  const day = weekdayMatch ? weekdayMatch[1] : undefined;
+  const wantsPlaces =
+    wantsExplicitNav
+      ? !(wantsMarket || wantsMaterials) || hasPlaceEntity
+      : hasPlaceEntity && !wantsMarket && !wantsMaterials;
 
+  const asksExplicitSchedule = /\b(timetable|schedule|when\s+is|today|tomorrow|monday|tuesday|wednesday|thursday|friday|lecturer|units?|registered\s+courses?|what\s+class|class(?:es)?\s+(?:today|tomorrow|on))\b/.test(
+    combinedLower
+  );
+  const asksSchedulePhrase = /\bmy\s+(?:courses?|classes?|lectures?)\b/.test(combinedLower);
   const courseMatch = combinedForContext.match(/\b([A-Za-z]{3}\s*\d{3})\b/);
   const courseCode = courseMatch ? courseMatch[1].toUpperCase() : undefined;
 
+  const wantsTimetable =
+    asksExplicitSchedule ||
+    (!wantsMaterials && !wantsPlaces && !wantsMarket && (asksSchedulePhrase || Boolean(courseCode)));
+  const wantsScheduleCard =
+    wantsTimetable &&
+    (!wantsPlaces || /\b(timetable|schedule|courses?|all\s+classes)\b/.test(lower));
+
   const wantsClassVenueNav =
-    wantsPlaces && (wantsTimetable || /\b(my\s+(?:next\s+)?(?:class|lecture|hall|venue)|class\s+venue)\b/.test(combinedLower));
+    wantsPlaces &&
+    (/\b(timetable|my\s+(?:next\s+)?(?:class|lecture|hall|venue)|class\s+venue|lecture\s+hall)\b/.test(
+      combinedLower
+    ) ||
+      Boolean(courseCode));
+
+  const wantsTodayOverview = /\b(my\s+day|overview)\b/.test(lower);
+  const budgetMatch = lower.match(/(?:under|below|max|less\s+than)\s*₦?\s*(\d[\d,]*)/i);
+  const maxPriceNaira = budgetMatch ? Number(budgetMatch[1].replace(/,/g, "")) : undefined;
+  const weekdayMatch = lower.match(/\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday)\b/);
+  const day = weekdayMatch ? weekdayMatch[1] : undefined;
 
   return {
     effectiveQuery: isFollowUp ? combinedForContext : raw,
     wantsTimetable,
+    wantsScheduleCard,
     wantsMaterials,
     wantsPlaces,
     wantsClassVenueNav,
@@ -427,32 +484,63 @@ async function emitToolResult(writer, toolName, input, output) {
   return output;
 }
 
+function writeAssistantText(writer, text) {
+  const textId = `txt_${Math.random().toString(36).slice(2, 10)}`;
+  writer.write({ type: "text-start", id: textId });
+  writer.write({ type: "text-delta", id: textId, delta: text });
+  writer.write({ type: "text-end", id: textId });
+}
+
 /**
  * Deterministic FUNAAB retrieval assistant used cleanly when no funded AI Gateway
- * key/credits are active yet (or if the gateway denies auth/credits). Executes the
- * exact same campus tools and streams structured markdown + UI tool cards.
+ * key/credits are active yet (or if the gateway denies auth/credits). Executes only
+ * the targeted tool(s) needed and streams concise natural answers + compact action cards.
  */
 export async function runCampusRetrievalFallback({ query, recentMessages = [], tools, writer }) {
+  if (isSmallTalk(query)) {
+    const isThanks = /^(?:thanks?(?:\s+you)?|ok(?:ay)?|cool|nice|alright)$/i.test(
+      String(query || "").trim().replace(/[!?.]+$/g, "")
+    );
+    writeAssistantText(
+      writer,
+      isThanks
+        ? "You're welcome! Let me know anytime you need lecture hall directions, class times, course PDFs, or food prices around camp."
+        : "Hi! Ask me anything specific on campus — like directions to **ACAD**, **JAO 2**, or **ELT**, your **CSC 301** time/notes, or food prices at **Delightsome**."
+    );
+    return;
+  }
+
   const intent = detectIntent(query, recentMessages);
   const matchedAny =
     intent.wantsTimetable ||
     intent.wantsMaterials ||
     intent.wantsPlaces ||
     intent.wantsMarket ||
-    intent.wantsEvents;
+    intent.wantsEvents ||
+    intent.wantsTodayOverview;
+
+  if (!matchedAny) {
+    writeAssistantText(
+      writer,
+      "Ask me something specific like **\"Where is JAO 2?\"**, **\"When is CSC 301?\"**, **\"Find CSC 301 past questions\"**, or **\"Where can I buy rice?\"**."
+    );
+    return;
+  }
 
   let timetableResult = null;
-  if (intent.wantsTimetable || intent.wantsClassVenueNav || intent.wantsTodayOverview || !matchedAny) {
-    timetableResult = await tools.getMyTimetableAndCourses
-      .execute({ day: intent.day, courseCode: intent.courseCode })
-      .then((out) =>
-        emitToolResult(
-          writer,
-          "getMyTimetableAndCourses",
-          { day: intent.day, courseCode: intent.courseCode },
-          out
-        )
+  if (intent.wantsTimetable || intent.wantsClassVenueNav || intent.wantsTodayOverview) {
+    timetableResult = await tools.getMyTimetableAndCourses.execute({
+      day: intent.day,
+      courseCode: intent.courseCode,
+    });
+    if (intent.wantsScheduleCard || (!intent.wantsPlaces && intent.wantsTimetable) || intent.wantsTodayOverview) {
+      await emitToolResult(
+        writer,
+        "getMyTimetableAndCourses",
+        { day: intent.day, courseCode: intent.courseCode },
+        timetableResult
       );
+    }
   }
 
   const timetableVenues =
@@ -461,7 +549,7 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
       : [];
 
   const calls = [];
-  if (intent.wantsMaterials || (intent.courseCode && !intent.wantsPlaces)) {
+  if (intent.wantsMaterials) {
     calls.push(
       tools.searchCourseMaterials
         .execute({ query })
@@ -484,7 +572,7 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
         .then((out) => ({ kind: "places", out }))
     );
   }
-  if (intent.wantsMarket || (intent.wantsTodayOverview && !matchedAny)) {
+  if (intent.wantsMarket) {
     calls.push(
       tools.searchMarketplace
         .execute({ query, maxPriceNaira: intent.maxPriceNaira })
@@ -492,114 +580,140 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
         .then((out) => ({ kind: "market", out }))
     );
   }
-  if (intent.wantsEvents || intent.wantsTodayOverview || !matchedAny) {
+  if (intent.wantsEvents || intent.wantsTodayOverview) {
     calls.push(
       tools.getCampusEventsAndNotices
-        .execute({ query: matchedAny ? query : "" })
-        .then((out) => emitToolResult(writer, "getCampusEventsAndNotices", { query: matchedAny ? query : "" }, out))
+        .execute({ query: intent.wantsEvents ? query : "" })
+        .then((out) => emitToolResult(writer, "getCampusEventsAndNotices", { query: intent.wantsEvents ? query : "" }, out))
         .then((out) => ({ kind: "events", out }))
     );
   }
 
   const settled = await Promise.all(calls);
-  if (timetableResult) {
+  if (timetableResult && (intent.wantsScheduleCard || (!intent.wantsPlaces && intent.wantsTimetable) || intent.wantsTodayOverview)) {
     settled.unshift({ kind: "timetable", out: timetableResult });
   }
+
   const sections = [];
 
   for (const { kind, out } of settled) {
     if (kind === "timetable") {
-      const deptScope = [out.profile?.level && `${out.profile.level} Level`, out.profile?.department, out.profile?.college_id]
+      const deptScope = [out.profile?.level && `${out.profile.level}L`, out.profile?.department]
         .filter(Boolean)
         .join(" · ");
-      if (out.slots?.length) {
+      if (out.slots?.length === 1) {
+        const s = out.slots[0];
+        sections.push(
+          `**${s.course}** meets **${s.day}, ${s.time}** at **${s.venue}**.`
+        );
+      } else if (out.slots?.length > 1) {
         const preview = out.slots
-          .slice(0, 5)
-          .map((s) => `- **${s.day} (${s.time})** — ${s.course} at **${s.venue}**`)
+          .slice(0, 4)
+          .map((s) => `- **${s.course}** — ${s.day} ${s.time} at **${s.venue}**`)
           .join("\n");
         sections.push(
-          `**Timetable${out.dayFilter ? ` (${out.dayFilter})` : ""}**${deptScope ? ` for ${deptScope}` : ""}:\n${preview}`
+          `${deptScope ? `**${deptScope}** ` : ""}**Timetable${out.dayFilter ? ` (${out.dayFilter})` : ""}**:\n${preview}`
         );
       } else if (out.courses?.length) {
-        const courseList = out.courses
-          .slice(0, 5)
-          .map((c) => `- **${c.code}** — ${c.title} (${c.units} units)`)
-          .join("\n");
-        sections.push(`**Registered Courses**${deptScope ? ` (${deptScope})` : ""}:\n${courseList}`);
-      } else if (!intent.wantsPlaces) {
+        const c = out.courses[0];
+        sections.push(
+          out.courses.length === 1
+            ? `**${c.code} — ${c.title}** (${c.units} units${c.lecturer ? ` · ${c.lecturer}` : ""}), though no timetable slot is published for it yet.`
+            : `No timetable slots matched${out.dayFilter ? ` for ${out.dayFilter}` : ""}; you have **${out.courses.length}** matching courses registered.`
+        );
+      } else {
         sections.push(
           deptScope
             ? `No published timetable slots matched ${deptScope}${out.dayFilter ? ` on ${out.dayFilter}` : ""} yet.`
-            : "Update your college, department, and level in Profile so I can tailor your timetable."
+            : "Add your college, department, and level in **Profile** so I can look up your timetable."
         );
       }
     }
 
     if (kind === "places") {
-      const lines = [];
-      if (out.roomHints?.length) {
-        lines.push(...out.roomHints.map((hint) => `- ${hint}`));
+      const classPrefix =
+        intent.wantsClassVenueNav && timetableResult?.slots?.length
+          ? timetableResult.slots
+              .slice(0, 2)
+              .map((s) => `**${s.course}** (${s.day} ${s.time}) is at **${s.venue}**.`)
+              .join(" ")
+          : "";
+
+      if (out.places?.length === 1) {
+        const p = out.places[0];
+        const routeLine = p.steps?.length ? p.steps.join(" ") : p.note;
+        const hintLine = out.roomHints?.length ? `\n${out.roomHints[0]}` : "";
+        sections.push(
+          `${classPrefix ? `${classPrefix}\n\n` : ""}**${p.name}** — alight at **${p.shuttleStop}**. ${routeLine}${hintLine}`
+        );
+      } else if (out.places?.length > 1) {
+        const lines = out.places.slice(0, 3).map(
+          (p) => `- **${p.name}** — **${p.shuttleStop}**: ${p.steps?.[0] || p.note}`
+        );
+        const hintLine = out.roomHints?.length ? `\n${out.roomHints[0]}` : "";
+        sections.push(
+          `${classPrefix ? `${classPrefix}\n\n` : ""}${lines.join("\n")}${hintLine}`
+        );
+      } else {
+        sections.push(
+          "I couldn't pinpoint that hall—try a code like **ACAD**, **JAO 2**, **NLT**, **ELT / COLENG**, **MP 01**, or **COLAMRUD**."
+        );
       }
-      if (out.places?.length) {
-        for (const p of out.places.slice(0, 3)) {
-          const stepSummary = p.steps?.length ? p.steps.join(" ") : p.note;
-          lines.push(
-            `- **${p.name}** (${p.zone || p.category}) — **Shuttle:** ${p.shuttleStop}. ${stepSummary}`
-          );
-        }
-      }
-      sections.push(
-        lines.length
-          ? `**FUNAAB Lecture Hall & Campus Navigation${out.originName ? ` (from ${out.originName})` : ""}**:\n${lines.join("\n")}`
-          : "I couldn't match a specific hall name—try mentioning codes like **ACAD**, **JAO 1–3**, **NLT**, **ELT / COLENG**, **MPB / MP 01**, **COLAMRUD**, or a course code like **CSC 301**."
-      );
     }
 
     if (kind === "materials") {
       if (out.materials?.length) {
         const lines = out.materials
-          .slice(0, 3)
+          .slice(0, 2)
           .map((m) => `- **${m.course_code} — ${m.title}** (${m.kind}): ${m.excerpt}`)
           .join("\n");
-        sections.push(`**Course Materials & Past Questions**:\n${lines}`);
+        sections.push(lines);
       } else {
-        sections.push("No uploaded course materials or past questions matched that search yet.");
+        sections.push("No uploaded course materials or past questions matched that yet.");
       }
     }
 
     if (kind === "market") {
-      const bizLines = (out.businesses || [])
-        .slice(0, 3)
-        .map((b) => `- **${b.name}** (${b.category} · ${b.location}) — ${b.isOpen ? "Open" : "Closed"} · ${b.hours}`);
       const prodLines = (out.products || [])
-        .slice(0, 4)
-        .map((p) => `- **${p.name}** — **${p.price}** at ${p.businessName}`);
-      const listLines = (out.listings || [])
         .slice(0, 3)
-        .map((l) => `- **${l.title}** — **${l.price}** (${l.condition} · ${l.location || "Campus"})`);
+        .map((p) => `- **${p.name}** — **${p.price}** at **${p.businessName}** (${p.businessLocation})`);
+      const bizLines = !prodLines.length
+        ? (out.businesses || [])
+            .slice(0, 2)
+            .map((b) => `- **${b.name}** (${b.location}) — ${b.isOpen ? "Open" : "Closed"} · ${b.hours}`)
+        : [];
+      const listLines = !prodLines.length && !bizLines.length
+        ? (out.listings || [])
+            .slice(0, 2)
+            .map((l) => `- **${l.title}** — **${l.price}** (${l.condition} · ${l.location || "Campus"})`)
+        : [];
       const combined = [...prodLines, ...bizLines, ...listLines];
       sections.push(
         combined.length
-          ? `**Campus Marketplace Matches**:\n${combined.join("\n")}`
-          : "No marketplace products, vendors, or student listings matched your query."
+          ? combined.join("\n")
+          : "No matching products or vendors came up for that search."
       );
     }
 
     if (kind === "events") {
-      const evLines = (out.events || []).slice(0, 3).map((e) => `- **${e.title}** (${e.dateLabel} · ${e.venue})`);
-      const annLines = (out.announcements || []).slice(0, 2).map((a) => `- **${a.title}** (${a.source})`);
-      if (evLines.length || annLines.length) {
-        sections.push(`**Events & Notices**:\n${[...evLines, ...annLines].join("\n")}`);
+      const evLines = (out.events || [])
+        .slice(0, 2)
+        .map((e) => `- **${e.title}** — ${e.dateLabel} at ${e.venue}`);
+      const annLines = !evLines.length
+        ? (out.announcements || []).slice(0, 2).map((a) => `- **${a.title}** (${a.source})`)
+        : [];
+      const combined = [...evLines, ...annLines];
+      if (combined.length) {
+        sections.push(combined.join("\n"));
+      } else if (intent.wantsEvents) {
+        sections.push("No upcoming events or announcements matched that keyword.");
       }
     }
   }
 
-  const finalText =
+  writeAssistantText(
+    writer,
     sections.join("\n\n") ||
-    "I can guide you to FUNAAB lecture halls (ACAD, JAO 1–3, NLT, ELT/COLENG, MPB, COLAMRUD, CENTS), look up your timetable, extract study PDFs, and search marketplace vendors. Try asking where any hall or class is!";
-
-  const textId = `txt_${Math.random().toString(36).slice(2, 10)}`;
-  writer.write({ type: "text-start", id: textId });
-  writer.write({ type: "text-delta", id: textId, delta: finalText });
-  writer.write({ type: "text-end", id: textId });
+      "Ask me about a specific FUNAAB hall (e.g. **ACAD**, **JAO 2**, **ELT**), your classes, course PDFs, or campus vendors."
+  );
 }

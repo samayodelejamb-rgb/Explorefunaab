@@ -3,81 +3,38 @@
  * decoder, and Google Maps link generator shared across AI tools and fallback mode.
  */
 
-const STOP_WORDS = new Set([
-  "how",
-  "do",
-  "does",
-  "can",
-  "could",
-  "would",
-  "should",
-  "will",
-  "i",
-  "me",
-  "my",
-  "we",
-  "our",
-  "you",
-  "your",
-  "please",
-  "help",
-  "get",
-  "go",
-  "going",
-  "reach",
-  "find",
-  "locate",
-  "navigate",
-  "navigation",
-  "direct",
-  "direction",
-  "directions",
-  "route",
-  "routes",
-  "way",
-  "walk",
-  "walking",
-  "take",
-  "show",
-  "tell",
-  "where",
-  "is",
-  "are",
-  "am",
-  "the",
-  "a",
-  "an",
-  "to",
-  "from",
-  "at",
-  "in",
-  "on",
-  "for",
-  "of",
-  "around",
-  "near",
-  "by",
-  "next",
-  "today",
-  "todays",
-  "class",
-  "classes",
-  "lecture",
-  "lectures",
-  "hall",
-  "halls",
-  "room",
-  "rooms",
-  "venue",
-  "venues",
-  "building",
-  "funaab",
-  "campus",
-  "there",
-  "that",
-  "this",
-  "it",
+const CORE_STOP_WORDS = new Set([
+  "how", "do", "does", "did", "can", "could", "would", "should", "will",
+  "i", "me", "my", "we", "our", "you", "your", "they", "them",
+  "please", "help", "get", "go", "going", "find", "show", "tell",
+  "where", "what", "when", "which", "who", "is", "are", "am", "was", "were",
+  "the", "a", "an", "to", "from", "at", "in", "on", "for", "of", "with", "about",
+  "and", "or", "by", "around", "near", "right", "now", "today", "todays",
+  "tomorrow", "next", "there", "that", "this", "it", "any", "some",
+  "want", "need", "have", "has", "give", "funaab", "campus", "alabata",
 ]);
+
+const NAV_STOP_WORDS = new Set([
+  ...CORE_STOP_WORDS,
+  "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+  "reach", "locate", "navigate", "navigation", "direct", "direction", "directions",
+  "route", "routes", "way", "walk", "walking", "take", "class", "classes",
+  "lecture", "lectures", "hall", "halls", "room", "rooms", "venue", "venues",
+  "building", "map",
+]);
+
+/**
+ * Split natural-language user queries into meaningful lowercase search terms.
+ */
+export function extractQueryTerms(text, extraStopWords = []) {
+  const blocked = extraStopWords.length
+    ? new Set([...CORE_STOP_WORDS, ...extraStopWords.map((w) => w.toLowerCase())])
+    : CORE_STOP_WORDS;
+  return String(text || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((tok) => tok.length >= 2 && !blocked.has(tok));
+}
 
 export const FUNAAB_HALL_DIRECTORY = [
   {
@@ -409,7 +366,7 @@ export function cleanNavigationTokens(text) {
   return String(text || "")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((tok) => tok.length >= 2 && !STOP_WORDS.has(tok));
+    .filter((tok) => tok.length >= 2 && !NAV_STOP_WORDS.has(tok));
 }
 
 function matchEntryScore(textLower, tokens, entry) {
@@ -438,6 +395,60 @@ function matchEntryScore(textLower, tokens, entry) {
     score += 2;
   }
   return score;
+}
+
+function selectFocusedMatches({ merged, query, searchLower, combinedLower, tokens, venueTerms }) {
+  const isBroadList = /\b(list|all|every|available\s+(?:lecture\s+)?halls|campus\s+buildings)\b/i.test(query);
+
+  if (venueTerms.length > 0 && tokens.length === 0) {
+    const picked = [];
+    const usedIds = new Set();
+    for (const venue of venueTerms) {
+      const vLower = String(venue).toLowerCase();
+      const vTokens = cleanNavigationTokens(venue);
+      const best = merged
+        .map((entry) => ({ entry, score: matchEntryScore(vLower, vTokens, entry) }))
+        .filter((item) => item.score > 0)
+        .sort((a, b) => b.score - a.score)[0];
+      if (best && !usedIds.has(best.entry.id)) {
+        usedIds.add(best.entry.id);
+        picked.push(best);
+      }
+      if (picked.length >= 3) break;
+    }
+    if (picked.length) return picked;
+  }
+
+  let ranked = merged
+    .map((entry) => ({
+      entry,
+      score: matchEntryScore(combinedLower, tokens, entry),
+    }))
+    .filter((item) => (tokens.length ? item.score > 0 : true))
+    .sort((a, b) => b.score - a.score);
+
+  if (!ranked.length && /\b(lecture|hall|halls|theatre|class|classes|navigate|directions?)\b/i.test(query)) {
+    return merged
+      .filter((e) => e.category === "Lecture halls")
+      .slice(0, 3)
+      .map((entry) => ({ entry, score: 1 }));
+  }
+
+  if (!ranked.length) return [];
+  if (isBroadList) return ranked.slice(0, 4);
+
+  const topScore = ranked[0].score;
+  const asksMultiple = /,|\bor\b|\band\b/i.test(searchLower);
+  if (asksMultiple) {
+    return ranked
+      .filter((item) => item.score >= Math.max(4, topScore * 0.45))
+      .slice(0, 3);
+  }
+
+  if (topScore < 8 && ranked[1] && ranked[1].score >= topScore * 0.8) {
+    return ranked.slice(0, 2);
+  }
+  return ranked.slice(0, 1);
 }
 
 /**
@@ -485,21 +496,14 @@ export function resolveCampusNavigation({ query, dbPlaces = [], timetableVenues 
     }
   }
 
-  let ranked = merged
-    .map((entry) => ({
-      entry,
-      score: matchEntryScore(combinedLower, tokens, entry),
-    }))
-    .filter((item) => (tokens.length ? item.score > 0 : true))
-    .sort((a, b) => b.score - a.score);
-
-  // If the student asked generically for "lecture halls" without naming a specific hall,
-  // prioritize top campus lecture complexes instead of returning an empty result.
-  if (!ranked.length && /\b(lecture|hall|halls|theatre|class|classes|navigate|directions?)\b/i.test(query)) {
-    ranked = merged
-      .filter((e) => e.category === "Lecture halls")
-      .map((entry) => ({ entry, score: 1 }));
-  }
+  const selected = selectFocusedMatches({
+    merged,
+    query,
+    searchLower,
+    combinedLower,
+    tokens,
+    venueTerms,
+  });
 
   const originMatch = route
     ? merged
@@ -511,7 +515,7 @@ export function resolveCampusNavigation({ query, dbPlaces = [], timetableVenues 
         .sort((a, b) => b.score - a.score)[0]?.entry || null
     : null;
 
-  const places = ranked.slice(0, 6).map(({ entry }) => {
+  const places = selected.map(({ entry }) => {
     const mapsUrl = buildDirectionsUrl(entry.name, entry.latitude, entry.longitude);
     const routePrefix = originMatch && originMatch.id !== entry.id
       ? [`Start near ${originMatch.name} (${originMatch.shuttleStop}).`]
@@ -524,7 +528,7 @@ export function resolveCampusNavigation({ query, dbPlaces = [], timetableVenues 
       note: entry.note,
       zone: entry.zone,
       shuttleStop: entry.shuttleStop,
-      steps: [...routePrefix, ...(entry.steps || [])].slice(0, 4),
+      steps: [...routePrefix, ...(entry.steps || [])].slice(0, 3),
       latitude: entry.latitude ?? null,
       longitude: entry.longitude ?? null,
       mapsUrl,

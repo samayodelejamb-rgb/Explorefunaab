@@ -136,3 +136,17 @@ class AcademicsAssistantTests(TestCase):
         self.assertEqual(len(ctx_res.data["timetable"]["courses"]), 1)
         self.assertEqual(len(ctx_res.data["materials"]), 1)
         self.assertIn("Dijkstra shortest path", ctx_res.data["materials"][0]["excerpt"])
+
+        # Stop-words like "for" must not match unrelated courses containing "for".
+        miss_res = self.client.get("/api/v1/academics/assistant-context/", {"q": "find notes for MTH 999"})
+        self.assertEqual(miss_res.status_code, 200)
+        self.assertEqual(miss_res.data["materials"], [])
+
+        # Generic course-matching prompt with punctuation falls back cleanly to student's scoped materials.
+        generic_res = self.client.get(
+            "/api/v1/academics/assistant-context/",
+            {"q": "Find lecture notes and past questions matching my courses."},
+        )
+        self.assertEqual(generic_res.status_code, 200)
+        self.assertEqual(len(generic_res.data["materials"]), 1)
+        self.assertEqual(generic_res.data["materials"][0]["course_code"], "CSC 301")
