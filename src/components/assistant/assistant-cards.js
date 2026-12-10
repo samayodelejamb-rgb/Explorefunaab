@@ -101,7 +101,7 @@ function TimetableCard({ data, allowSingle = false }) {
       {slots.slice(0, 4).map((slot, idx) => (
         <Link
           key={slot.id || `${slot.course}-${slot.day}-${slot.time}-${idx}`}
-          href={allowSingle ? `/academics?q=${encodeURIComponent(slot.course)}` : "/academics"}
+          href="/academics"
           className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-line bg-bg/70 px-3 py-2 text-xs transition hover:border-brand-300"
         >
           <GraduationCap className="h-3.5 w-3.5 shrink-0 text-brand-700" aria-hidden="true" />

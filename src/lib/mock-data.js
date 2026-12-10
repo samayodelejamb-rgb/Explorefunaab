@@ -8,7 +8,7 @@
  * `src/lib/features.js` until those surfaces launch.
  */
 
-export const levels = ["100L", "200L", "300L", "400L", "500L"];
+export const levels = ["100L", "200L", "300L", "400L", "500L", "600L"];
 
 export const colleges = [
   {

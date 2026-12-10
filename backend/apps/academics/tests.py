@@ -247,46 +247,52 @@ class AcademicsAssistantTests(TestCase):
             return {r[2] for r in rows_by_col[col_id] if r[0] == dept and r[1] == lvl}
 
         # Non-life-science cohorts must never receive BIO 101/103/107 or PCP 191
-        csc_100 = courses_for("COLCOMPS", "Computer Science", "100")
+        csc_100 = courses_for("COLCOMPS", "Computer Science", "100L")
         self.assertIn("CSC 101/COS 101", csc_100)
         self.assertTrue(all(not c.startswith(("BIO ", "PCP ")) for c in csc_100))
 
-        mce_100 = courses_for("COLENG", "Mechanical Engineering", "100")
+        mce_100 = courses_for("COLENG", "Mechanical Engineering", "100L")
         self.assertIn("MEE 101", mce_100)
         self.assertTrue(all(not c.startswith(("BIO ", "PCP ")) for c in mce_100))
 
-        # Computing 200 gets CCMAS shared core + department specialization
-        csc_200 = courses_for("COLCOMPS", "Computer Science", "200")
+        # Computing 200L gets CCMAS shared core + department specialization
+        csc_200 = courses_for("COLCOMPS", "Computer Science", "200L")
         self.assertTrue({"COS 201", "CSC 209", "IFT 211", "SEN 201"}.issubset(csc_200))
-        cyb_200 = courses_for("COLCOMPS", "Cyber Security and Data Science", "200")
+        cyb_200 = courses_for("COLCOMPS", "Cyber Security and Data Science", "200L")
         self.assertTrue({"COS 201", "CYB 201", "DTS 203", "SEN 201"}.issubset(cyb_200))
+        self.assertNotIn("CSC 209", cyb_200)
 
-        # Mechatronics 300 receives hybrid ELE + MCE courses (no empty 300)
-        mte_300 = courses_for("COLENG", "Mechatronics Engineering", "300")
+        # Same department at different levels sees distinct level-appropriate courses
+        csc_300 = courses_for("COLCOMPS", "Computer Science", "300L")
+        self.assertTrue(csc_100.isdisjoint(csc_200))
+        self.assertTrue(csc_200.isdisjoint(csc_300))
+
+        # Mechatronics 300L receives hybrid ELE + MCE courses (no empty 300L)
+        mte_300 = courses_for("COLENG", "Mechatronics Engineering", "300L")
         self.assertGreaterEqual(len(mte_300), 10)
         self.assertIn("ELE 301", mte_300)
         self.assertIn("MCE 321", mte_300)
 
-        # Soil Science 300 gets B.Agric common core courses
-        sos_300 = courses_for("COLPLANT", "Soil Science and Land Management", "300")
+        # Soil Science 300L gets B.Agric common core courses
+        sos_300 = courses_for("COLPLANT", "Soil Science and Land Management", "300L")
         self.assertGreaterEqual(len(sos_300), 10)
         self.assertIn("AEM 301", sos_300)
 
-        # Geology 200 takes Earth/Physical Sciences instead of Agriculture
-        gly_200 = courses_for("COLERM", "Geology", "200")
+        # Geology 200L takes Earth/Physical Sciences instead of Agriculture
+        gly_200 = courses_for("COLERM", "Geology", "200L")
         self.assertIn("GLY 201", gly_200)
         self.assertTrue(all(not c.startswith("AGR ") for c in gly_200))
 
-        # COLVET covers full DVM schedule across 100-600 without 300/600 gaps
-        for lvl in ("100", "200", "300", "400", "500", "600"):
+        # COLVET covers full DVM schedule across 100L-600L without 300L/600L gaps
+        for lvl in ("100L", "200L", "300L", "400L", "500L", "600L"):
             self.assertGreaterEqual(len(courses_for("COLVET", "Veterinary Medicine", lvl)), 6)
 
-        # Biochemistry 200 includes Chemistry & Microbiology crossovers
-        bch_200 = courses_for("COLBIOS", "Biochemistry", "200")
+        # Biochemistry 200L includes Chemistry & Microbiology crossovers
+        bch_200 = courses_for("COLBIOS", "Biochemistry", "200L")
         self.assertTrue({"BCH 201", "CHM 211", "MCB 201"}.issubset(bch_200))
 
         # Animal Nutrition does not receive Hospitality courses
-        ann_200 = courses_for("COLANIM", "Animal Nutrition", "200")
+        ann_200 = courses_for("COLANIM", "Animal Nutrition", "200L")
         self.assertNotIn("HLM 201", ann_200)
 
         # Ensure 100L 11 AM - 2 PM labs never collide inside any department
@@ -294,7 +300,17 @@ class AcademicsAssistantTests(TestCase):
             for dept in depts:
                 slots_11_2 = defaultdict(list)
                 for r in rows_by_col[col_id]:
-                    if r[0] == dept and r[1] == "100" and r[7] == "11:00 AM - 2:00 PM":
+                    if r[0] == dept and r[1] == "100L" and r[7] == "11:00 AM - 2:00 PM":
                         slots_11_2[r[6]].append(r[2])
                 for day, day_courses in slots_11_2.items():
                     self.assertLessEqual(len(set(day_courses)), 1, f"Lab clash in {col_id}/{dept} on {day}: {day_courses}")
+
+        # Verify ActiveTimetableView resolves identically with ?level=200 and ?level=200L
+        from django.core.management import call_command
+        call_command("seed_funaab", "--timetables-only")
+        res_l = self.client.get("/api/v1/academics/timetable/", {"college": "COLCOMPS", "department": "Computer Science", "level": "200L"})
+        res_plain = self.client.get("/api/v1/academics/timetable/", {"college": "COLCOMPS", "department": "Computer Science", "level": "200"})
+        self.assertEqual(res_l.status_code, 200)
+        self.assertEqual(res_plain.status_code, 200)
+        self.assertGreaterEqual(len(res_l.data["timetable"]), 20)
+        self.assertEqual(len(res_l.data["timetable"]), len(res_plain.data["timetable"]))

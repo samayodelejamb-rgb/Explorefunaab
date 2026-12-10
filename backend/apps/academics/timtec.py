@@ -1038,6 +1038,33 @@ def _departments_for_slot(slot: dict, colleges: list) -> list[list[str]]:
     return sorted([list(p) for p in matched])
 
 
+DAY_ORDER = {"Monday": 0, "Tuesday": 1, "Wednesday": 2, "Thursday": 3, "Friday": 4}
+
+
+def canonicalize_level(raw_level: str, canon_code: str = "") -> str:
+    """Normalize level strings cleanly to canonical '100L'..'600L' using the course code digit when available."""
+    clean = str(raw_level or "").strip().upper()
+    if clean in {"", "ALL", "ALL LEVELS"}:
+        clean = ""
+    if canon_code:
+        _pfx, num = _base_prefix_num(canon_code)
+        if num and num[0].isdigit() and num[0] != "0":
+            return f"{num[0]}00L"
+    m = re.match(r"^([1-9]\d{2})\s*L?$", clean)
+    return f"{m.group(1)}L" if m else clean
+
+
+def _slot_start_minutes(time_label: str) -> int:
+    m = re.search(r"(\d{1,2}):(\d{2})\s*(AM|PM)", str(time_label or ""), re.IGNORECASE)
+    if not m:
+        return 9999
+    hours = int(m.group(1)) % 12
+    mins = int(m.group(2))
+    if m.group(3).upper() == "PM":
+        hours += 12
+    return hours * 60 + mins
+
+
 @lru_cache(maxsize=1)
 def get_timtec_data() -> dict:
     with TIMTEC_JSON_PATH.open("r", encoding="utf-8") as fh:
@@ -1051,11 +1078,12 @@ def get_timtec_data() -> dict:
     data["venues"] = venues
     data["_venue_lookup"] = alias_map
 
-    # Recompute exact departmental scopes for all 1,375 slots from the curriculum engine
+    # Recompute canonical level ('100L'..'600L') and exact departmental scopes across all 1,375 slots
     enriched_slots = []
     for slot in data.get("slots", []):
         canon = canonicalize_course_code(slot.get("course", ""))
-        updated = {**slot, "course": canon}
+        lvl = canonicalize_level(slot.get("level") or "", canon)
+        updated = {**slot, "course": canon, "level": lvl}
         updated["scopes"] = _departments_for_slot(updated, FUNAAB_COLLEGES)
         enriched_slots.append(updated)
     data["slots"] = enriched_slots
@@ -1113,9 +1141,7 @@ def search_master_timetable(
     q_clean = (query or "").strip().lower()
     q_tokens = [t for t in re.findall(r"[a-z0-9]+", q_clean) if len(t) >= 2]
     day_clean = (day or "").strip().lower()
-    level_clean = (level or "").strip().upper()
-    if level_clean == "ALL":
-        level_clean = ""
+    level_clean = canonicalize_level(level)
     college_clean = (college or "").strip().upper()
     venue_clean = (venue or "").strip().lower()
 
@@ -1201,4 +1227,8 @@ def build_college_timetable_rows(colleges: list) -> dict[str, list[tuple]]:
                 (dept, level, course_code, title, units, f"{cid} TIMTEC Schedule", slot["day"], slot["time"], slot["venue"])
             )
 
+    for cid in by_college_dept:
+        by_college_dept[cid].sort(
+            key=lambda r: (r[0], r[1], DAY_ORDER.get(r[6], 9), _slot_start_minutes(r[7]), r[2])
+        )
     return by_college_dept

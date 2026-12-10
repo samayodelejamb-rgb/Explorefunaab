@@ -1,12 +1,30 @@
 /**
  * Shared helpers for matching timetables, courses, and course materials
- * against a student's college, department, and level (100L-500L).
+ * against a student's college, department, and level (100L-600L).
  */
 
 export function normalizeLevel(value) {
   const clean = String(value ?? "").trim().toUpperCase();
   if (!clean || clean === "ALL" || clean === "ALL LEVELS") return "";
-  return clean;
+  const match = clean.match(/^([1-9]\d{2})\s*L?$/);
+  return match ? `${match[1]}L` : clean;
+}
+
+export function parseSlotStartMinutes(timeLabel) {
+  const m = String(timeLabel || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (!m) return 9999;
+  let hours = Number(m[1]) % 12;
+  const mins = Number(m[2]);
+  if (m[3].toUpperCase() === "PM") hours += 12;
+  return hours * 60 + mins;
+}
+
+export function sortSlotsChronologically(slots = []) {
+  return [...slots].sort(
+    (a, b) =>
+      parseSlotStartMinutes(a.time) - parseSlotStartMinutes(b.time) ||
+      String(a.course || "").localeCompare(String(b.course || ""))
+  );
 }
 
 export function rowMatchesScope(row, department, level) {

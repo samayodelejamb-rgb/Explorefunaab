@@ -22,6 +22,7 @@ from apps.academics.serializers import (
     TimetablePackageSerializer,
     TimetablePublishSerializer,
     derive_thread_title,
+    normalize_level,
 )
 from apps.academics.tasks import verify_uploaded_material
 from core.audit import record_audit_log
@@ -48,9 +49,10 @@ class CollegeListView(generics.ListAPIView):
 def _row_matches_scope(row: dict, department: str, level: str) -> bool:
     if department and (row.get("department") or "").strip().lower() != department.lower():
         return False
-    if level:
-        row_level = (row.get("level") or "").strip().upper()
-        if row_level and row_level != level:
+    target_level = normalize_level(level)
+    if target_level:
+        row_level = normalize_level(row.get("level") or "")
+        if row_level and row_level != target_level:
             return False
     return True
 
@@ -58,9 +60,7 @@ def _row_matches_scope(row: dict, department: str, level: str) -> bool:
 def _resolve_active_timetable(college_id: str, department: str = "", level: str = "") -> dict:
     clean_college = (college_id or "COLAMRUD").strip().upper()
     clean_dept = (department or "").strip()
-    clean_level = (level or "").strip().upper()
-    if clean_level == "ALL":
-        clean_level = ""
+    clean_level = normalize_level(level)
 
     cache_key = f"academics:timetables:{clean_college}"
     packages = cache.get(cache_key)

@@ -1,3 +1,4 @@
+import re
 from rest_framework import serializers
 from apps.academics.models import AssistantThread, College, Course, CourseMaterial, Department, TimetablePackage, TimetableSlot
 from apps.academics.timtec import enrich_venue_info
@@ -6,9 +7,10 @@ from core.storage import ALLOWED_MATERIAL_MIME_TYPES
 
 def normalize_level(value: str) -> str:
     clean = (value or "").strip().upper()
-    if clean in {"", "ALL"}:
+    if clean in {"", "ALL", "ALL LEVELS"}:
         return ""
-    return clean
+    match = re.match(r"^([1-9]\d{2})\s*L?$", clean)
+    return f"{match.group(1)}L" if match else clean
 
 
 class DepartmentSerializer(serializers.ModelSerializer):

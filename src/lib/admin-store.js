@@ -126,7 +126,7 @@ export function AdminStoreProvider({ children }) {
       timetableScopeKey === "__admin__"
         ? apiRequest("/academics/timetables/?page_size=50", { auth: false })
         : timetableScopeKey
-          ? apiRequest(`/academics/timetables/?college=${encodeURIComponent(timetableScopeKey)}&page_size=10`, {
+          ? apiRequest(`/academics/timetables/?college=${encodeURIComponent(timetableScopeKey)}&page_size=25`, {
               auth: false,
             })
           : Promise.resolve({ ok: true, data: [] });
