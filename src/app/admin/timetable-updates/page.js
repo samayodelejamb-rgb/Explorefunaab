@@ -24,13 +24,13 @@ export default function AdminTimetableUpdatesPage() {
         <TimetableUpdateForm
           onSubmit={publishTimetableUpdate}
           title="Publish an update"
-          description="Semester-level courses & timetable by department and level. Published changes go live on /academics immediately."
-          submitLabel="Publish — live immediately"
-          successMessage={(e) => `Published: ${e.college} — ${e.semesterLabel} · now live on /academics`}
+          description="Semester courses and timetables by department and level. Published changes appear in students' schedules immediately."
+          submitLabel="Publish timetable"
+          successMessage={(e) => `Published ${e.college} — ${e.semesterLabel} for students`}
         />
 
         <div className="mt-8">
-          <SectionHeader icon={ListChecks} title="Published" subtitle="Newest first — /academics matches each student's department and level" />
+          <SectionHeader icon={ListChecks} title="Published" subtitle="Newest first — each student automatically sees their department and level" />
           <div className="mt-3 flex flex-col gap-4">
             {timetableUpdates.map((u) => (
               <PublishedTimetableCard key={u.id} update={u} onDelete={deleteTimetableUpdate} />

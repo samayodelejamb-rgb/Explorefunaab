@@ -268,7 +268,7 @@ function ProductCatalogContent() {
                   ? `Selected: ${selectedFile.name}`
                   : form.imageUrl
                     ? "Replace current photo"
-                    : "Choose a photo to upload to Neon Object Storage"}
+                    : "Choose a product photo"}
               </span>
               <input
                 id="prod-image"

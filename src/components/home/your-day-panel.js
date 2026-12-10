@@ -90,32 +90,47 @@ export function YourDayPanel({
           ))}
         </SubCard>
 
+        {safeDeadlines.length > 0 && (
+          <SubCard
+            icon={ClipboardList}
+            tint="bg-tagred-bg text-tagred-text"
+            title="Upcoming Deadline"
+            count={safeDeadlines.length}
+            empty="Nothing due soon."
+            footer="View details"
+            footerHref="/academics"
+          >
+            {safeDeadlines.map((d) => (
+              <div key={d.id} className="flex gap-2.5">
+                <span className="w-1 shrink-0 rounded-full bg-red-400" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink">{d.title}</p>
+                  <p className="text-xs text-ink-faint">{d.due}</p>
+                </div>
+              </div>
+            ))}
+          </SubCard>
+        )}
+
         <SubCard
-          icon={ClipboardList}
-          tint="bg-tagred-bg text-tagred-text"
-          title="Upcoming Deadline"
-          count={safeDeadlines.length}
-          empty="Nothing due soon."
-          footer="View details"
+          icon={AlertCircle}
+          tint="bg-amber-50 text-amber-600"
+          title="Important Notice"
+          empty={loading ? "Loading notice…" : "No notices yet."}
+          footer="View all notices"
           footerHref="/academics"
         >
-          {safeDeadlines.map((d) => (
-            <div key={d.id} className="flex gap-2.5">
-              <span className="w-1 shrink-0 rounded-full bg-red-400" />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-ink">{d.title}</p>
-                <p className="text-xs text-ink-faint">{d.due}</p>
-              </div>
-            </div>
-          ))}
+          {noticeText ? (
+            <p className="text-sm leading-relaxed text-ink-soft">{noticeText}</p>
+          ) : null}
         </SubCard>
 
         <SubCard
           icon={PartyPopper}
           tint="bg-violet-50 text-violet-600"
-          title="Today's Events"
+          title="Upcoming Events"
           count={safeEvents.length}
-          empty={loading ? "Loading events…" : "No events today."}
+          empty={loading ? "Loading events…" : "No upcoming events."}
           footer="View all events"
           footerHref="/events"
         >
@@ -130,19 +145,6 @@ export function YourDayPanel({
               </div>
             </div>
           ))}
-        </SubCard>
-
-        <SubCard
-          icon={AlertCircle}
-          tint="bg-amber-50 text-amber-600"
-          title="Important Notice"
-          empty={loading ? "Loading notice…" : "No important notices yet."}
-          footer="View details"
-          footerHref="/academics"
-        >
-          {noticeText ? (
-            <p className="text-sm leading-relaxed text-ink-soft">{noticeText}</p>
-          ) : null}
         </SubCard>
       </div>
     </section>

@@ -257,7 +257,7 @@ function BusinessProfileContent() {
               >
                 <UploadCloud className="h-5 w-5 shrink-0 text-brand-600" />
                 <span className="truncate">
-                  {selectedCover ? `Selected: ${selectedCover.name}` : "Upload store photo to Neon Object Storage"}
+                  {selectedCover ? `Selected: ${selectedCover.name}` : "Choose a store cover photo"}
                 </span>
                 <input
                   id="biz-cover"

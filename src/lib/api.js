@@ -285,7 +285,7 @@ export async function apiRequest(
       return {
         ok: false,
         status: 0,
-        error: "Couldn't reach the Explore FUNAAB API server. Check your connection and try again.",
+        error: "Couldn't connect right now. Check your network and try again.",
       };
     }
 
@@ -299,7 +299,7 @@ export async function apiRequest(
           return {
             ok: false,
             status: 0,
-            error: "Couldn't reach the Explore FUNAAB API server. Check your connection and try again.",
+            error: "Couldn't connect right now. Check your network and try again.",
           };
         }
         res = retry.res;

@@ -87,7 +87,7 @@ export default function CollegePresidentDashboard() {
             <div className="min-w-0 flex-1">
               <h2 className="font-display text-base font-semibold text-ink">Upload Course Materials</h2>
               <p className="mt-1 text-sm text-ink-soft">
-                Share verified lecture notes, slides, and past questions to /academics/materials.
+                Share verified lecture notes, slides, and past questions directly with your students.
               </p>
               <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 group-hover:underline">
                 Upload materials <ArrowRight className="h-3.5 w-3.5" />
@@ -100,7 +100,7 @@ export default function CollegePresidentDashboard() {
           <section className="card p-5">
             <SectionHeader
               icon={Globe}
-              title={`Live on /academics (${collegeId})`}
+              title={`Active Timetable (${collegeId})`}
               viewAllHref="/college-president/timetables"
             />
             {activeUpdate ? (

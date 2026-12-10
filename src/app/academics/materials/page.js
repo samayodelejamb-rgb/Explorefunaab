@@ -40,25 +40,18 @@ const REPORT_REASONS = [
   "Other",
 ];
 
-// Calls DRF for a presigned Neon Object Storage download URL when a real file
-// was uploaded; falls back to a clearly-labelled sample text file for seeded items.
-async function handleDownload(m) {
-  if (m.fileKey) {
-    const res = await apiRequest(`/academics/materials/${m.id}/download/`, { auth: false });
-    if (res.ok && res.data?.download_url) {
-      window.open(res.data.download_url, "_blank", "noopener,noreferrer");
-      return;
-    }
+// Calls backend for a temporary download link when an actual file is attached.
+async function handleDownload(m, onNotice) {
+  if (!m.fileKey) {
+    onNotice?.(`"${m.title}" is queued for file upload by your College Association.`);
+    return;
   }
-  const body =
-    `${m.title}\n${m.courseCode} · ${m.kind} · ${m.session}\n\n` +
-    "Sample placeholder file. Upload a PDF/PPTX/DOCX from the College President portal to download real files from Neon Object Storage.\n";
-  const url = URL.createObjectURL(new Blob([body], { type: "text/plain" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${m.courseCode}-${m.kind}`.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-sample.txt";
-  a.click();
-  URL.revokeObjectURL(url);
+  const res = await apiRequest(`/academics/materials/${m.id}/download/`, { auth: false });
+  if (res.ok && res.data?.download_url) {
+    window.open(res.data.download_url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  onNotice?.("Couldn't download this file right now. Check your connection and try again.");
 }
 
 function Chip({ active, onClick, children }) {
@@ -81,6 +74,7 @@ export default function CourseMaterialsPage() {
   const [session, setSession] = useState("All sessions");
   const [kind, setKind] = useState("All types");
   const [query, setQuery] = useState("");
+  const [downloadNotice, setDownloadNotice] = useState("");
 
   const myCodes = registeredCourses.map((c) => c.code);
   const mine = courseMaterials.filter((m) =>
@@ -177,6 +171,12 @@ export default function CourseMaterialsPage() {
           </div>
         </div>
 
+        {downloadNotice && (
+          <p role="status" className="rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-medium text-ink-soft">
+            {downloadNotice}
+          </p>
+        )}
+
         {mine.length === 0 && (
           <p className="rounded-xl bg-brand-50 px-4 py-2.5 text-xs text-brand-700">
             {scope === "mine"
@@ -221,12 +221,18 @@ export default function CourseMaterialsPage() {
                     </div>
 
                     <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-1.5">
-                      <button
-                        onClick={() => handleDownload(m)}
-                        className="flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
-                      >
-                        <Download className="h-3.5 w-3.5" /> Download
-                      </button>
+                      {m.fileKey ? (
+                        <button
+                          onClick={() => handleDownload(m, setDownloadNotice)}
+                          className="flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                        >
+                          <Download className="h-3.5 w-3.5" /> Download
+                        </button>
+                      ) : (
+                        <span className="rounded-full border border-line bg-bg px-3.5 py-1.5 text-xs font-medium text-ink-faint">
+                          Coming soon
+                        </span>
+                      )}
                       <ReportButton target={`Material: ${m.courseCode} ${m.title}`} reasons={REPORT_REASONS} />
                     </div>
                   </li>

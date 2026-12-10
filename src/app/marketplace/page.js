@@ -145,7 +145,7 @@ function MarketplaceContent() {
         setCatalogProducts(prodRes.items);
       }
       if (!bizRes.ok && !prodRes.ok && !listRes.ok && latestBusinesses.length === 0) {
-        setLoadError("Could not reach the Explore FUNAAB API server.");
+        setLoadError("Couldn't load the marketplace right now. Check your connection and try again.");
       }
       setLoading(false);
 

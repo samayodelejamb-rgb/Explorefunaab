@@ -40,39 +40,39 @@ const HOW_IT_WORKS = [
   {
     step: "01",
     icon: GraduationCap,
-    title: "Create your free account",
-    blurb: "Sign up with your FUNAAB email in under a minute — no fees, no paperwork.",
+    title: "Create your account",
+    blurb: "Sign up with your FUNAAB details in under a minute.",
   },
   {
     step: "02",
     icon: Compass,
-    title: "Explore everything",
-    blurb: "Browse events, vendors, past questions and hangout spots — or just search.",
+    title: "See your week & halls",
+    blurb: "View your department timetable, locate lecture halls, and download course notes.",
   },
   {
     step: "03",
     icon: Users,
-    title: "Connect & join in",
-    blurb: "Follow vendors, RSVP to events and never miss a deadline.",
+    title: "Stay ahead on campus",
+    blurb: "Discover campus vendors, student listings, events, and important notices.",
   },
 ];
 
 const ALL_NAV_LINKS = [
   { label: "Home", href: "/" },
-  { label: "Marketplace", href: "/marketplace" },
-  { label: "Events", href: "/events" },
   { label: "Academics", href: "/academics" },
   { label: "Explore", href: "/explore" },
+  { label: "Marketplace", href: "/marketplace" },
+  { label: "Events", href: "/events" },
   { label: "Communities", href: "/communities" },
 ];
 const NAV_LINKS = ALL_NAV_LINKS.filter((l) => l.href === "/" || routeEnabled(l.href));
 
 const ALL_CATEGORIES = [
-  { label: "Marketplace", href: "/marketplace", icon: ShoppingBag, blurb: "Buy & sell, shop local" },
-  { label: "Events", href: "/events", icon: CalendarDays, blurb: "Happenings, parties, seminars & more" },
-  { label: "Academics", href: "/academics", icon: GraduationCap, blurb: "Courses, materials, past questions" },
-  { label: "Explore", href: "/explore", icon: Compass, blurb: "Food, hangouts, places & more" },
-  { label: "Communities", href: "/communities", icon: Users, blurb: "Join groups, start discussions" },
+  { label: "Academics", href: "/academics", icon: GraduationCap, blurb: "Timetables, courses & materials" },
+  { label: "Explore", href: "/explore", icon: Compass, blurb: "Lecture halls, CBT, food & spots" },
+  { label: "Marketplace", href: "/marketplace", icon: ShoppingBag, blurb: "Campus vendors & student listings" },
+  { label: "Events", href: "/events", icon: CalendarDays, blurb: "Seminars, sports & happenings" },
+  { label: "Communities", href: "/communities", icon: Users, blurb: "Join groups & discussions" },
 ];
 const CATEGORIES = ALL_CATEGORIES.filter((c) => routeEnabled(c.href));
 
@@ -235,8 +235,8 @@ export function LandingPage() {
               </h1>
 
               <p className="max-w-lg text-sm leading-relaxed text-white/85 sm:text-base">
-                Monday timetables, verified course materials, campus vendors, events, and places to
-                explore — tailored to your college and level.
+                Weekly class timetables, lecture hall directions, course materials, campus vendors,
+                and events — tailored to your department and level.
               </p>
 
               <form
@@ -277,11 +277,10 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* Subtle editorial floating tag on wider screens */}
             <div className="ml-auto hidden self-end rounded-2xl border border-white/20 bg-brand-900/75 px-4 py-3 text-white shadow-2xl backdrop-blur-md md:block">
-              <p className="font-hand text-xl text-accent-400">Same campus, more possibilities.</p>
+              <p className="font-hand text-xl text-accent-400">Same campus, clearer days.</p>
               <p className="mt-0.5 text-[11px] text-white/75">
-                2026/2027 Session · Timetables, Materials &amp; Marketplace
+                2026/2027 Session · Timetables, Hall Guides &amp; Marketplace
               </p>
             </div>
           </div>
@@ -323,6 +322,61 @@ export function LandingPage() {
                 </span>
                 <span className="font-display text-sm font-semibold text-ink">{label}</span>
                 <span className="text-xs leading-snug text-ink-faint">{blurb}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Explore Campus */}
+      <section className="border-b border-line/70 px-4 py-14 lg:px-8 lg:py-16">
+        <div className="mx-auto grid max-w-5xl items-center gap-8 lg:grid-cols-[260px_1fr]">
+          <div>
+            <p className="eyebrow">Campus map &amp; guides</p>
+            <h2 className="font-display mt-1 flex items-center gap-2 text-2xl font-semibold text-ink">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-brand-200/70 bg-brand-100 text-brand-700">
+                <MapPin className="h-4 w-4" />
+              </span>
+              Explore Campus
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              From lecture theatres and CBT centres to food spots and study hangouts, find your way
+              around FUNAAB fast.
+            </p>
+            <Link
+              href="/explore"
+              className="group mt-5 inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
+            >
+              Explore now
+              <ArrowRight className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5" />
+            </Link>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-3">
+            {CAMPUS_SPOTS.map((spot) => (
+              <Link
+                key={spot.label}
+                href="/explore"
+                className="card card-lift group relative h-36 overflow-hidden sm:h-40"
+              >
+                <Photo
+                  alt={spot.label}
+                  icon={spot.icon}
+                  tone={spot.tone}
+                  className="h-full w-full"
+                  imgClassName="transition-transform duration-500 motion-safe:group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-brand-900/85 via-brand-900/20 to-transparent" />
+                <div className="absolute inset-x-3 bottom-3 flex items-center justify-between text-white">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-semibold backdrop-blur-md">
+                    <spot.icon className="h-3.5 w-3.5" />
+                    {spot.label}
+                  </span>
+                  <ArrowUpRight
+                    className="h-4 w-4 text-white/80 transition group-hover:text-white"
+                    aria-hidden="true"
+                  />
+                </div>
               </Link>
             ))}
           </div>
@@ -508,70 +562,15 @@ export function LandingPage() {
         </>
       )}
 
-      {/* Explore Campus */}
-      <section className="border-y border-line/70 bg-brand-50 px-4 py-14 lg:px-8 lg:py-16">
-        <div className="mx-auto grid max-w-5xl items-center gap-8 lg:grid-cols-[260px_1fr]">
-          <div>
-            <p className="eyebrow">Campus map &amp; guides</p>
-            <h2 className="font-display mt-1 flex items-center gap-2 text-2xl font-semibold text-ink">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-brand-200/70 bg-brand-100 text-brand-700">
-                <MapPin className="h-4 w-4" />
-              </span>
-              Explore Campus
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              From lecture theatres to the best suya spots and quiet study hangouts, find out what
-              makes FUNAAB special.
-            </p>
-            <Link
-              href="/explore"
-              className="group mt-5 inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
-            >
-              Explore now
-              <ArrowRight className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5" />
-            </Link>
-          </div>
-
-          <div className="grid gap-3.5 sm:grid-cols-3">
-            {CAMPUS_SPOTS.map((spot) => (
-              <Link
-                key={spot.label}
-                href="/explore"
-                className="card card-lift group relative h-36 overflow-hidden sm:h-40"
-              >
-                <Photo
-                  alt={spot.label}
-                  icon={spot.icon}
-                  tone={spot.tone}
-                  className="h-full w-full"
-                  imgClassName="transition-transform duration-500 motion-safe:group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-brand-900/85 via-brand-900/20 to-transparent" />
-                <div className="absolute inset-x-3 bottom-3 flex items-center justify-between text-white">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-semibold backdrop-blur-md">
-                    <spot.icon className="h-3.5 w-3.5" />
-                    {spot.label}
-                  </span>
-                  <ArrowUpRight
-                    className="h-4 w-4 text-white/80 transition group-hover:text-white"
-                    aria-hidden="true"
-                  />
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* How it works */}
-      <section className="px-4 py-14 lg:px-8 lg:py-16">
+      <section className="border-t border-line/70 px-4 py-14 lg:px-8 lg:py-16">
         <div className="mx-auto max-w-5xl">
           <div className="mb-10 text-center">
-            <p className="eyebrow">Simple onboarding</p>
+            <p className="eyebrow">Getting started</p>
             <h2 className="font-display mt-1 text-2xl font-semibold text-ink sm:text-3xl">
               How it works
             </h2>
-            <p className="mt-1.5 text-sm text-ink-soft">Three quick steps and you&apos;re in.</p>
+            <p className="mt-1.5 text-sm text-ink-soft">Three quick steps and you&apos;re set for the semester.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             {HOW_IT_WORKS.map(({ step, icon: Icon, title, blurb }) => (
@@ -629,8 +628,8 @@ export function LandingPage() {
                 Own a business around campus?
               </h2>
               <p className="mt-1 max-w-lg text-sm text-ink-soft">
-                List your products, manage your storefront, and reach thousands of FUNAAB students —
-                free to apply, verified by the platform.
+                List your menu or products, manage your storefront, and reach FUNAAB students directly —
+                free to apply.
               </p>
             </div>
           </div>
@@ -660,8 +659,8 @@ export function LandingPage() {
                 Ready to join your campus hub?
               </p>
               <p className="mt-1 max-w-md text-sm text-white/75">
-                Sign in or create your student account to unlock your Monday timetable, materials, and
-                student listings.
+                Sign in or create your student account to unlock your weekly class timetable, course
+                materials, and campus marketplace.
               </p>
             </div>
           </div>
@@ -704,10 +703,10 @@ export function LandingPage() {
             <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-white/50">Quick Links</p>
             <ul className="flex flex-col gap-2 text-sm text-white/80">
               <li><Link href="/" className="transition hover:text-white">Home</Link></li>
-              <li><Link href="/marketplace" className="transition hover:text-white">Marketplace</Link></li>
-              <li><Link href="/events" className="transition hover:text-white">Events</Link></li>
               <li><Link href="/academics" className="transition hover:text-white">Academics</Link></li>
               <li><Link href="/explore" className="transition hover:text-white">Explore Campus</Link></li>
+              <li><Link href="/marketplace" className="transition hover:text-white">Marketplace</Link></li>
+              <li><Link href="/events" className="transition hover:text-white">Events</Link></li>
             </ul>
           </div>
 

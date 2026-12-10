@@ -40,16 +40,16 @@ export default function CollegePresidentTimetablesPage() {
             )
           }
           title={`Publish an update for ${collegeId}`}
-          description="Published changes go live on /academics immediately for students in that department and level."
-          submitLabel="Publish — live immediately"
-          successMessage={(e) => `Published: ${e.college} — ${e.semesterLabel} · now live on /academics`}
+          description="Published changes appear immediately in students' My Schedule for that department and level."
+          submitLabel="Publish timetable"
+          successMessage={(e) => `Published ${e.college} — ${e.semesterLabel} for students`}
         />
 
         <div className="mt-8">
           <SectionHeader
             icon={ListChecks}
             title={`Published for ${collegeId}`}
-            subtitle="Newest first — /academics shows the latest package for each department and level"
+            subtitle="Newest first — students see the latest update for their department and level"
           />
           <div className="mt-3 flex flex-col gap-4">
             {mine.map((u) => (

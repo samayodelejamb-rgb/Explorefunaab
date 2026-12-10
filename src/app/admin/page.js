@@ -26,7 +26,7 @@ export default function AdminDashboardPage() {
 
   return (
     <AdminShell>
-      <PageHeader title="Admin Dashboard" subtitle="Platform-wide overview" />
+      <PageHeader title="Admin Dashboard" subtitle="Campus platform overview" />
 
       <div className="flex flex-col gap-6 p-4 lg:p-6">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -106,7 +106,7 @@ export default function AdminDashboardPage() {
               </div>
             ))}
             {recentActivity.length === 0 && (
-              <p className="py-4 text-center text-sm text-ink-faint">No admin actions taken yet this session.</p>
+              <p className="py-4 text-center text-sm text-ink-faint">No recent activity yet.</p>
             )}
           </div>
         </section>

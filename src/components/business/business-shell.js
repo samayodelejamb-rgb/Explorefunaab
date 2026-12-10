@@ -70,8 +70,8 @@ function BusinessShellInner({ children }) {
         <BusinessTopHeader />
         <main className="flex-1">
           <ComingSoonCard
-            title="Vendor portal coming soon"
-            message="The Business Portal is temporarily closed while maintenance runs."
+            title="Vendor store management unavailable"
+            message="Vendor store management is currently closed. Please check back later."
             backHref="/business"
             backLabel="Refresh"
           />

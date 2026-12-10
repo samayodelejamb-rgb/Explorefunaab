@@ -152,11 +152,11 @@ export const weather = {
 };
 
 export const quickActions = [
-  { id: "qa1", href: "/academics", label: "Academics", blurb: "Courses, timetable, materials & more", tone: "amber" },
-  { id: "qa2", href: "/events", label: "Events", blurb: "Happenings, parties, seminars & more", tone: "brand" },
-  { id: "qa3", href: "/marketplace", label: "Marketplace", blurb: "Food, fashion, services & student listings", tone: "amber" },
-  { id: "qa4", href: "/explore", label: "Explore", blurb: "Food, hangouts, date spots & more", tone: "brand" },
-  { id: "qa5", href: "/communities", label: "Communities", blurb: "Join groups, start discussions", tone: "violet" },
+  { id: "qa1", href: "/academics", label: "Academics", blurb: "Class timetable, courses & materials", tone: "amber" },
+  { id: "qa4", href: "/explore", label: "Explore", blurb: "Lecture halls, CBT, food & hangouts", tone: "brand" },
+  { id: "qa3", href: "/marketplace", label: "Marketplace", blurb: "Campus vendors & student listings", tone: "amber" },
+  { id: "qa2", href: "/events", label: "Events", blurb: "Seminars, sports & campus life", tone: "brand" },
+  { id: "qa5", href: "/communities", label: "Communities", blurb: "Join groups & discussions", tone: "violet" },
 ];
 
 // Feature-flagged placeholders (FEATURES.communities / FEATURES.adminAnalytics)

@@ -112,7 +112,7 @@ function CPShellInner({ children }) {
         <main className="flex-1">
           <ComingSoonCard
             title="Not open just yet"
-            message="The College President portal isn't switched on yet."
+            message="College President publishing tools are not open right now."
           />
         </main>
       </div>

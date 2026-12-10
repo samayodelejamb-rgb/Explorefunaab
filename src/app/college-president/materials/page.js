@@ -101,7 +101,7 @@ export default function CollegePresidentMaterialsPage() {
         file: selectedFile,
       });
 
-      setJustUploaded(`${entry.courseCode} (${formatScopeLabel(entry.department, entry.level)}): ${entry.title} is now live on /academics/materials`);
+      setJustUploaded(`${entry.courseCode} (${formatScopeLabel(entry.department, entry.level)}): ${entry.title} is now available to students.`);
       setCourseCode("");
       setCourseTitle("");
       setTitle("");
@@ -133,7 +133,7 @@ export default function CollegePresidentMaterialsPage() {
           <div>
             <h2 className="font-display text-base font-semibold text-ink">Upload a material</h2>
             <p className="text-sm text-ink-soft">
-              Files upload directly to Neon Object Storage and appear immediately on /academics/materials.
+              Uploaded notes, slides, and past questions are shared with students in your college immediately.
             </p>
             {justUploaded && (
               <div
@@ -283,7 +283,7 @@ export default function CollegePresidentMaterialsPage() {
               {fileName ? `Selected: ${fileName}` : "Choose a PDF, PPTX, or DOCX file (up to 25 MB)"}
             </span>
             <span className="text-xs text-ink-faint">
-              Selecting a file uploads directly to Neon Object Storage and auto-fills metadata above
+              Selecting a file fills in the file format and size automatically
             </span>
             <input
               type="file"

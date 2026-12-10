@@ -102,7 +102,7 @@ export function HomeDashboard() {
     ]);
 
     if (!evRes.ok && !annRes.ok && !bizRes.ok && !listRes.ok && !placeRes.ok) {
-      setLoadError("Could not reach the Explore FUNAAB backend server.");
+      setLoadError("Unable to refresh your feed right now. Check your connection and try again.");
     }
     setLoading(false);
   }, []);
@@ -180,7 +180,6 @@ export function HomeDashboard() {
       <div className="grid gap-8 p-4 lg:grid-cols-[1fr_320px] lg:gap-6 lg:p-6">
         <div className="flex min-w-0 flex-col gap-8 lg:gap-6">
           <HeroBanner />
-          <QuickActionsGrid actions={quickActions} />
           <YourDayPanel
             classes={todaysLiveClasses}
             deadlines={[]}
@@ -189,15 +188,16 @@ export function HomeDashboard() {
             loading={loading}
             loadingClasses={loadingAcademics}
           />
-          <PopularEventsCarousel events={events} loading={loading} />
-          <MarketplacePreview categories={marketplaceCategories} items={businesses} loading={loading} />
+          <QuickActionsGrid actions={quickActions} />
           <ExplorePlacesGrid places={placesGrid} loading={loading} />
+          <MarketplacePreview categories={marketplaceCategories} items={businesses} loading={loading} />
+          <PopularEventsCarousel events={events} loading={loading} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-8 lg:gap-6">
-          <WeatherWidget weather={weather} />
           <AnnouncementsFeed announcements={announcements} loading={loading} />
           <TrendingSidebar trending={liveTrending} loading={loading} />
+          <WeatherWidget weather={weather} />
         </div>
       </div>
     </AppShell>

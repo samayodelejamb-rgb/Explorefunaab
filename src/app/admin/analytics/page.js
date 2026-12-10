@@ -75,7 +75,7 @@ export default function AdminAnalyticsPage() {
       <ComingSoonPage
         shell={AdminShell}
         title="Analytics"
-        message="Analytics will switch on once there is real usage data to measure." backHref="/admin" backLabel="Back to dashboard"
+        message="Analytics will appear here as campus activity grows." backHref="/admin" backLabel="Back to dashboard"
       />
     );
   }

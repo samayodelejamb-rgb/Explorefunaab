@@ -6,7 +6,6 @@ import {
   Clock,
   MapPin,
   BookOpen,
-  ClipboardList,
   AlertCircle,
   BadgeCheck,
   FolderOpen,
@@ -60,7 +59,10 @@ function VenueDetailsRow({ venue, venueMeta }) {
 }
 
 export default function AcademicsPage() {
-  const [day, setDay] = useState("Monday");
+  const [day, setDay] = useState(() => {
+    const weekday = new Date().toLocaleDateString("en-US", { weekday: "long" });
+    return DAYS.includes(weekday) ? weekday : "Monday";
+  });
   const [notices, setNotices] = useState([]);
   const [loadingNotices, setLoadingNotices] = useState(true);
   const { courseMaterials, ensureMaterialsLoaded } = useAdminStore();
@@ -117,7 +119,7 @@ export default function AcademicsPage() {
       <PageHeader
         eyebrow={scopeLabel || "Your semester"}
         title="Academics"
-        subtitle="Your timetable, courses, deadlines, and notices"
+        subtitle="Your class timetable, registered courses, study materials, and campus notices"
       />
 
       <div className="grid gap-8 p-4 lg:grid-cols-[1fr_320px] lg:gap-6 lg:p-6">
@@ -127,8 +129,8 @@ export default function AcademicsPage() {
               <span className="flex items-center gap-2 font-medium">
                 <BadgeCheck className="h-4 w-4 shrink-0" />
                 {publishedUpdate.author && publishedUpdate.authorRole === "College President"
-                  ? `Published by ${publishedUpdate.author} (College President) · ${publishedUpdate.semesterLabel}`
-                  : `TIMTEC Official · ${publishedUpdate.semesterLabel}`}
+                  ? `Updated by ${publishedUpdate.author} (College President) · ${publishedUpdate.semesterLabel}`
+                  : `Official Timetable · ${publishedUpdate.semesterLabel}`}
               </span>
               {scopeLabel && <span className="font-semibold">{scopeLabel}</span>}
             </div>
@@ -205,13 +207,21 @@ export default function AcademicsPage() {
               })}
 
               {dayClasses.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-line py-8 text-center text-sm text-ink-faint">
-                  {loadingAcademics
-                    ? "Loading timetable…"
-                    : studentDepartment && studentLevel
-                      ? `No classes scheduled on ${day} for ${scopeLabel}.`
-                      : "Update your college, department, and level in your profile to see your schedule."}
-                </p>
+                <div className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-ink-faint">
+                  {loadingAcademics ? (
+                    "Loading timetable…"
+                  ) : studentDepartment && studentLevel ? (
+                    `No classes scheduled on ${day} for ${scopeLabel}.`
+                  ) : (
+                    <span>
+                      Set your college, department, and level in{" "}
+                      <Link href="/profile" className="font-semibold text-brand-700 underline underline-offset-2">
+                        Profile
+                      </Link>{" "}
+                      to see your classes.
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           </section>
@@ -244,8 +254,8 @@ export default function AcademicsPage() {
                   {loadingAcademics
                     ? "Loading your courses…"
                     : studentDepartment && studentLevel
-                      ? `Nothing published yet for ${scopeLabel}.`
-                      : "Update your college, department, and level in your profile to see matching courses."}
+                      ? `No courses listed yet for ${scopeLabel}.`
+                      : "Set your college, department, and level in Profile to view your courses."}
                 </p>
               )}
             </div>
@@ -270,11 +280,6 @@ export default function AcademicsPage() {
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-ink-faint transition group-hover:text-brand-600" />
           </Link>
-
-          <div className="card p-4">
-            <SectionHeader icon={ClipboardList} title="Deadlines" />
-            <p className="py-4 text-center text-xs text-ink-faint">No upcoming deadlines posted yet.</p>
-          </div>
 
           <div className="card p-4">
             <SectionHeader icon={AlertCircle} title="Notices" />

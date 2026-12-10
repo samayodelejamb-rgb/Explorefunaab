@@ -12,7 +12,7 @@ function AdminAuditLogPageContent() {
 
   return (
     <AdminShell>
-      <PageHeader title="Audit Log" subtitle="Every action taken across the Admin Platform, in order" />
+      <PageHeader title="Audit Log" subtitle="Recent administrative actions, newest first" />
 
       <div className="p-4 lg:p-6">
         <div className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface">
@@ -48,7 +48,7 @@ export default function AdminAuditLogPage() {
       <ComingSoonPage
         shell={AdminShell}
         title="Audit log"
-        message="The audit log page will switch on with the backend. Activity is still recorded." backHref="/admin" backLabel="Back to dashboard"
+        message="Audit history is not enabled for this workspace yet." backHref="/admin" backLabel="Back to dashboard"
       />
     );
   }

@@ -464,7 +464,7 @@ export function decodeRoomCode(query) {
       hints.push(`Room A${num} is on COLERM 1st Floor (50 capacity).`);
     } else {
       const floor = num.startsWith("1") ? "ground floor" : "1st floor";
-      hints.push(`TIMTEC room A ${num} sits in the COLERM/Sciences wing (${floor}).`);
+      hints.push(`Room A ${num} sits in the COLERM/Sciences wing (${floor}).`);
     }
   }
 

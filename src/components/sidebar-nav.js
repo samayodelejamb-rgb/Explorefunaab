@@ -8,11 +8,11 @@ import { routeEnabled } from "@/lib/features";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/assistant", label: "FUNAAB AI", icon: Sparkles },
   { href: "/academics", label: "Academics", icon: GraduationCap },
-  { href: "/events", label: "Events", icon: CalendarDays },
-  { href: "/marketplace", label: "Marketplace", icon: ShoppingBag },
   { href: "/explore", label: "Explore", icon: Compass },
+  { href: "/assistant", label: "FUNAAB AI", icon: Sparkles },
+  { href: "/marketplace", label: "Marketplace", icon: ShoppingBag },
+  { href: "/events", label: "Events", icon: CalendarDays },
   { href: "/communities", label: "Communities", icon: Users },
 ];
 

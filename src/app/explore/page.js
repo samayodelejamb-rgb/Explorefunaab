@@ -47,7 +47,7 @@ export default function ExplorePage() {
       if (!active) return;
       if (!res.ok) {
         setPlaces((prev) => {
-          if (prev.length === 0) setLoadError("Could not reach the Explore FUNAAB API server.");
+          if (prev.length === 0) setLoadError("Couldn't load campus places right now. Check your connection and try again.");
           return prev;
         });
       }
