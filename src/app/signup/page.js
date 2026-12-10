@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   UserRound,
   Mail,
@@ -200,6 +201,17 @@ export default function SignupPage() {
             Create account <ArrowRight className="h-4 w-4" />
           </span>
         </PrimaryButton>
+        <p className="text-center text-xs text-ink-faint">
+          By creating an account, you agree to our{" "}
+          <Link href="/terms" className="font-medium text-brand-700 hover:underline">
+            Terms of Use
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="font-medium text-brand-700 hover:underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </form>
 
       <div className="mt-6 flex flex-col gap-2 rounded-2xl border border-dashed border-line p-4">

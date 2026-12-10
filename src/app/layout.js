@@ -33,9 +33,38 @@ function resolveApiOrigin() {
 const API_ORIGIN = resolveApiOrigin();
 
 export const metadata = {
-  title: "Explore FUNAAB",
+  metadataBase: new URL("https://explorefunaab.vercel.app"),
+  applicationName: "Explore FUNAAB",
+  title: {
+    default: "Explore FUNAAB — Student Campus Hub",
+    template: "%s | Explore FUNAAB",
+  },
   description:
-    "University super-app for Federal University of Agriculture, Abeokuta (FUNAAB).",
+    "Student hub for Federal University of Agriculture, Abeokuta (FUNAAB): sorted department timetables, lecture hall directions, campus vendors, events, and FUNAAB AI.",
+  keywords: [
+    "FUNAAB",
+    "Explore FUNAAB",
+    "FUNAAB timetable",
+    "TIMTEC FUNAAB",
+    "FUNAAB lecture halls",
+    "FUNAAB marketplace",
+    "Federal University of Agriculture Abeokuta",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "en_NG",
+    url: "https://explorefunaab.vercel.app",
+    siteName: "Explore FUNAAB",
+    title: "Explore FUNAAB — Student Campus Hub",
+    description:
+      "Sorted department timetables, campus hall navigation, local student marketplace, events, and offline mobile app for FUNAAB students.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Explore FUNAAB — Student Campus Hub",
+    description:
+      "Sorted department timetables, lecture hall navigation, local marketplace, events, and FUNAAB AI.",
+  },
 };
 
 const THEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){var ms=document.querySelectorAll('meta[name="color-scheme"]');for(var i=0;i<ms.length;i++)ms[i].setAttribute("content",s);}}catch(e){}`;

@@ -13,7 +13,7 @@ import {
   ArrowRight,
   ArrowLeft,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/lib/auth-context";
@@ -85,7 +85,21 @@ function MobileBrandHeader() {
   );
 }
 
+const WARMUP_KEY = "ef_api_warmed_at";
+const WARMUP_INTERVAL_MS = 10 * 60 * 1000;
+
 export function AuthShell({ title, subtitle, cta, ctaHref, children }) {
+  useEffect(() => {
+    try {
+      const last = Number(sessionStorage.getItem(WARMUP_KEY) || "0");
+      if (Date.now() - last < WARMUP_INTERVAL_MS) return;
+      sessionStorage.setItem(WARMUP_KEY, String(Date.now()));
+    } catch {
+      // sessionStorage may be blocked in restricted contexts; still warm gently once per mount
+    }
+    fetch("/api/warmup", { cache: "no-store" }).catch(() => {});
+  }, []);
+
   return (
     <main className="grid min-h-screen bg-bg lg:grid-cols-2">
       <BrandPanel cta={cta} ctaHref={ctaHref} />

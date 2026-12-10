@@ -1,0 +1,19 @@
+name: Keep API Warm (Campus Hours)
+
+on:
+  schedule:
+    # ~14-minute cadence across Nigerian campus hours (06:00 - 23:59 WAT / 05:00 - 22:59 UTC)
+    - cron: "7,21,35,49 5-22 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Wake Render API via Health Endpoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Ping backend warm-up endpoint
+        run: |
+          RESPONSE="$(curl -sS --max-time 55 -w "\n%{http_code}" https://explorefunaab.vercel.app/api/warmup || true)"
+          echo "$RESPONSE"

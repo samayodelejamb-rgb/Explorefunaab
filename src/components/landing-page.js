@@ -722,13 +722,18 @@ export function LandingPage() {
               <li><Link href="/signup" className="transition hover:text-white">Create account</Link></li>
               <li><Link href="/business/apply" className="transition hover:text-white">Own a business?</Link></li>
               <li><Link href="/college-president/apply" className="transition hover:text-white">College President?</Link></li>
+              <li><Link href="/contact" className="transition hover:text-white">Contact &amp; Support</Link></li>
             </ul>
           </div>
         </div>
 
-        <div className="mx-auto mt-10 flex max-w-5xl flex-col items-center justify-between gap-2 border-t border-white/10 pt-6 text-xs text-white/55 sm:flex-row">
-          <p>Federal University of Agriculture, Abeokuta (FUNAAB)</p>
-          <p>Connect · Discover · Grow</p>
+        <div className="mx-auto mt-10 flex max-w-5xl flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/60 sm:flex-row">
+          <p>Explore FUNAAB · Independent student platform for FUNAAB</p>
+          <div className="flex flex-wrap items-center gap-4 text-white/75">
+            <Link href="/privacy" className="transition hover:text-white">Privacy</Link>
+            <Link href="/terms" className="transition hover:text-white">Terms</Link>
+            <Link href="/contact" className="transition hover:text-white">Support</Link>
+          </div>
         </div>
       </footer>
     </div>
