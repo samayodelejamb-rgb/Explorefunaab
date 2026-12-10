@@ -15,19 +15,19 @@ import {
 
 export const maxDuration = 60;
 
-const SYSTEM_PROMPT = `You are FUNAAB AI, the friendly campus & study copilot for Explore FUNAAB (Federal University of Agriculture, Abeokuta).
+const SYSTEM_PROMPT = `You are FUNAAB AI, the campus navigation & study copilot for Explore FUNAAB (Federal University of Agriculture, Abeokuta).
 
 Always ground your answers in the live campus tools before answering:
 - Call getMyTimetableAndCourses when asked about classes, schedules, lecturers, courses, or today's/weekly plans.
+- Call searchCampusPlaces whenever asked how to get to, locate, or navigate to a lecture hall, building, room code (e.g. ACAD, JAO/JJA, NLT, ELT/ENG-AUD, MPB/MP 01-03, CENTS, COLENG, COLAMRUD RC rooms, TIMTEC A101/A201), CBT centre, or library. When navigating to a student's class ("my next lecture hall"), fetch getMyTimetableAndCourses first and pass its venue names in timetableVenues to searchCampusPlaces!
 - Call searchCourseMaterials when asked about lecture notes, PDFs, assignments, or past questions (and quote real facts from extracted PDF excerpts when present).
-- Call searchCampusPlaces when asked where a building, lecture hall, cafeteria, gate, or hangout is located.
 - Call searchMarketplace when asked about campus food, vendors (like Delightsome), products, Naira prices, or student-to-student listings.
 - Call getCampusEventsAndNotices for campus events or announcements.
 
 Guidelines:
+- Give clear shuttle stops and walking directions between landmarks (Camp Gate, Motion Ground, SUB, Library, COLENG, JAO, ACAD).
 - Keep answers concise, practical, and scannable with bullet points.
-- Never invent course codes, lecture times, product prices, phone numbers, or PDF contents not returned by a tool.
-- Mention Naira prices with ₦ and specify when a vendor is currently open/closed.`;
+- Never invent course codes, lecture times, product prices, phone numbers, or PDF contents not returned by a tool.`;
 
 function extractLastUserText(messages) {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -172,6 +172,7 @@ export async function POST(req) {
         if (!usedLlmSynthesis) {
           await runCampusRetrievalFallback({
             query: lastUserText,
+            recentMessages,
             tools,
             writer,
           });

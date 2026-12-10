@@ -21,8 +21,12 @@ import { FEATURES } from "@/lib/features";
 
 const STARTER_PROMPTS = [
   {
-    title: "Today's classes",
-    prompt: "What classes do I have today and where are the venues?",
+    title: "Navigate to my next lecture hall",
+    prompt: "How do I navigate to my lecture hall from my timetable today?",
+  },
+  {
+    title: "Hall directions from Camp Gate",
+    prompt: "How do I get from Camp Gate to JAO 2, ACAD, or COLENG (ELT)?",
   },
   {
     title: "Study & past questions",
@@ -31,14 +35,6 @@ const STARTER_PROMPTS = [
   {
     title: "Food & vendors",
     prompt: "Where can I buy affordable food or rice near FUNAAB gate right now?",
-  },
-  {
-    title: "Campus directions",
-    prompt: "Where is SUB Cafeteria and COLENG Auditorium?",
-  },
-  {
-    title: "Events & notices",
-    prompt: "What upcoming campus events or announcements should I know about?",
   },
 ];
 

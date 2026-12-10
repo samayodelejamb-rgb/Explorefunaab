@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { resolveCampusNavigation } from "@/lib/funaab-navigation";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1").replace(/\/+$/, "");
 
@@ -170,37 +171,21 @@ export function buildFunaabTools({ bearerToken }) {
 
     searchCampusPlaces: tool({
       description:
-        "Find FUNAAB campus buildings, lecture theatres, cafeterias, hostels, gates, or hangouts, including coordinates and directions notes.",
+        "Navigate to FUNAAB lecture halls, theatres (ACAD, JAO/JJA, NLT, ELT/ENG-AUD, MPB/MP 01-03, CENTS, COLENG, COLAMRUD, COLCOMPS, COLBIOS, COLPHYS, COLERM, COLPLANT, COLANIM, COLFHEC, COLENDS, COLVET), CBT/ICT centre, library, and campus hangouts with shuttle stops, step-by-step walking directions, room-code decoding (RC/A101/A201), and Google Maps links.",
       inputSchema: z.object({
-        query: z.string().describe("Building, hangout, landmark, or food place keyword."),
+        query: z.string().describe("Lecture hall, room code, building, route ('from X to Y'), or landmark query."),
+        timetableVenues: z
+          .array(z.string())
+          .optional()
+          .describe("Optional venue names from the student's timetable to resolve directions for."),
       }),
-      execute: async ({ query }) => {
+      execute: async ({ query, timetableVenues = [] }) => {
         const allPlaces = unwrapList(await fetchBackendJson("/places/", { bearerToken }));
-        const terms = tokenize(query);
-        const ranked = allPlaces
-          .map((p) => ({
-            place: p,
-            score: scoreMatch(terms, p.name, p.category, p.note, p.id),
-          }))
-          .filter((x) => (terms.length ? x.score > 0 : true))
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 6)
-          .map(({ place }) => {
-            const hasCoords = place.latitude != null && place.longitude != null;
-            return {
-              id: place.id,
-              name: place.name,
-              category: place.category,
-              note: place.note || "",
-              latitude: place.latitude,
-              longitude: place.longitude,
-              mapsUrl: hasCoords
-                ? `https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}`
-                : null,
-            };
-          });
-
-        return { query, places: ranked };
+        return resolveCampusNavigation({
+          query,
+          dbPlaces: allPlaces,
+          timetableVenues,
+        });
       },
     }),
 
@@ -360,14 +345,53 @@ export function buildFunaabTools({ bearerToken }) {
   };
 }
 
-function detectIntent(text) {
-  const lower = String(text || "").toLowerCase();
-  const wantsTimetable = /\b(class|classes|lecture|lectures|timetable|schedule|course|courses|today|tomorrow|monday|tuesday|wednesday|thursday|friday|unit|units|lecturer)\b/.test(lower);
-  const wantsMaterials = /\b(material|materials|note|notes|slide|slides|past\s+question|pq|pdf|handout|assignment|study|exam|summarize|summary|explain|csc|mth|phy|chm|cos|gns|ets|abe|cve)\b/.test(lower);
-  const wantsPlaces = /\b(where|map|direction|directions|find|locate|hall|auditorium|cafeteria|sub|gate|camp|coleng|colcomps|colbios|colamrud|hostel|library|venue)\b/.test(lower);
-  const wantsMarket = /\b(food|eat|rice|shawarma|suya|buy|shop|vendor|store|market|marketplace|price|cheap|under|budget|delightsome|drink|phone|laptop|calculator|book|listing)\b/.test(lower);
-  const wantsEvents = /\b(event|events|announcement|announcements|notice|notices|news|happening|upcoming|summit|hackathon|orientation)\b/.test(lower);
-  const wantsTodayOverview = /\b(today|my\s+day|overview|help|what\s+can\s+you)\b/.test(lower);
+function extractRecentContextText(recentMessages = []) {
+  const texts = [];
+  for (const msg of recentMessages.slice(-4, -1)) {
+    if (Array.isArray(msg?.parts)) {
+      for (const p of msg.parts) {
+        if (p?.type === "text" && typeof p.text === "string") {
+          texts.push(p.text);
+        } else if (p?.type?.startsWith("tool-") && p.output) {
+          if (Array.isArray(p.output.slots)) {
+            texts.push(...p.output.slots.map((s) => `${s.course} ${s.venue}`));
+          }
+          if (Array.isArray(p.output.places)) {
+            texts.push(...p.output.places.map((pl) => pl.name));
+          }
+        }
+      }
+    }
+  }
+  return texts.join(" ").trim();
+}
+
+function detectIntent(text, recentMessages = []) {
+  const raw = String(text || "");
+  const lower = raw.toLowerCase();
+  const isFollowUp = /\b(there|that\s+(?:hall|place|venue|room|building)|this\s+(?:hall|place|venue)|it)\b/.test(lower);
+  const combinedForContext = isFollowUp ? `${raw} ${extractRecentContextText(recentMessages)}` : raw;
+  const combinedLower = combinedForContext.toLowerCase();
+
+  const wantsNavigationWords =
+    /\b(navigate|navigation|directions?|route|way\s+to|how\s+(?:do\s+i|to)\s+(?:get|reach|find|go|locate)|walk|shuttle|keke|where|find|locate|from\s+.+\s+to|map|acad|jao|jja|nlt|elt|eng[-\s]?aud|mpb|mpl|mp\s*0?[1-3]|rc\s*-?\d+|a\s*\d{3}|cents|motion\s+ground|library|nimbe|cbt|ict|coleng|colamrud|colcomps|colbios|colphys|colerm|colplant|colanim|colfhec|colends|colvet|sub|gate|obasanjo|oyewole|salako|auditorium|theatre|complex|building|venue|hall|halls|room|lab)\b/.test(
+      combinedLower
+    );
+
+  const wantsTimetable = /\b(class|classes|lecture|lectures|timetable|schedule|course|courses|today|tomorrow|monday|tuesday|wednesday|thursday|friday|unit|units|lecturer)\b/.test(
+    combinedLower
+  );
+  const wantsMaterials = /\b(material|materials|note|notes|slide|slides|past\s+question|pq|pdf|handout|assignment|study|exam|summarize|summary|explain|csc|mth|phy|chm|cos|gns|ets|abe|cve)\b/.test(
+    lower
+  );
+  const wantsPlaces = wantsNavigationWords;
+  const wantsMarket = /\b(food|eat|rice|shawarma|suya|buy|shop|vendor|store|market|marketplace|price|cheap|under|budget|delightsome|drink|phone|laptop|calculator|book|listing)\b/.test(
+    lower
+  );
+  const wantsEvents = /\b(event|events|announcement|announcements|notice|notices|news|happening|upcoming|summit|hackathon|orientation)\b/.test(
+    lower
+  );
+  const wantsTodayOverview = /\b(my\s+day|overview|help|what\s+can\s+you)\b/.test(lower);
 
   const budgetMatch = lower.match(/(?:under|below|max|less\s+than)\s*₦?\s*(\d[\d,]*)/i);
   const maxPriceNaira = budgetMatch ? Number(budgetMatch[1].replace(/,/g, "")) : undefined;
@@ -375,13 +399,18 @@ function detectIntent(text) {
   const weekdayMatch = lower.match(/\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday)\b/);
   const day = weekdayMatch ? weekdayMatch[1] : undefined;
 
-  const courseMatch = String(text || "").match(/\b([A-Za-z]{3}\s*\d{3})\b/);
+  const courseMatch = combinedForContext.match(/\b([A-Za-z]{3}\s*\d{3})\b/);
   const courseCode = courseMatch ? courseMatch[1].toUpperCase() : undefined;
 
+  const wantsClassVenueNav =
+    wantsPlaces && (wantsTimetable || /\b(my\s+(?:next\s+)?(?:class|lecture|hall|venue)|class\s+venue)\b/.test(combinedLower));
+
   return {
+    effectiveQuery: isFollowUp ? combinedForContext : raw,
     wantsTimetable,
     wantsMaterials,
     wantsPlaces,
+    wantsClassVenueNav,
     wantsMarket,
     wantsEvents,
     wantsTodayOverview,
@@ -403,8 +432,8 @@ async function emitToolResult(writer, toolName, input, output) {
  * key/credits are active yet (or if the gateway denies auth/credits). Executes the
  * exact same campus tools and streams structured markdown + UI tool cards.
  */
-export async function runCampusRetrievalFallback({ query, tools, writer }) {
-  const intent = detectIntent(query);
+export async function runCampusRetrievalFallback({ query, recentMessages = [], tools, writer }) {
+  const intent = detectIntent(query, recentMessages);
   const matchedAny =
     intent.wantsTimetable ||
     intent.wantsMaterials ||
@@ -412,16 +441,27 @@ export async function runCampusRetrievalFallback({ query, tools, writer }) {
     intent.wantsMarket ||
     intent.wantsEvents;
 
-  const calls = [];
-  if (intent.wantsTimetable || intent.wantsTodayOverview || !matchedAny) {
-    calls.push(
-      tools.getMyTimetableAndCourses
-        .execute({ day: intent.day, courseCode: intent.courseCode })
-        .then((out) => emitToolResult(writer, "getMyTimetableAndCourses", { day: intent.day, courseCode: intent.courseCode }, out))
-        .then((out) => ({ kind: "timetable", out }))
-    );
+  let timetableResult = null;
+  if (intent.wantsTimetable || intent.wantsClassVenueNav || intent.wantsTodayOverview || !matchedAny) {
+    timetableResult = await tools.getMyTimetableAndCourses
+      .execute({ day: intent.day, courseCode: intent.courseCode })
+      .then((out) =>
+        emitToolResult(
+          writer,
+          "getMyTimetableAndCourses",
+          { day: intent.day, courseCode: intent.courseCode },
+          out
+        )
+      );
   }
-  if (intent.wantsMaterials || intent.courseCode) {
+
+  const timetableVenues =
+    intent.wantsClassVenueNav && timetableResult?.slots?.length
+      ? [...new Set(timetableResult.slots.map((s) => s.venue).filter(Boolean))]
+      : [];
+
+  const calls = [];
+  if (intent.wantsMaterials || (intent.courseCode && !intent.wantsPlaces)) {
     calls.push(
       tools.searchCourseMaterials
         .execute({ query })
@@ -432,12 +472,19 @@ export async function runCampusRetrievalFallback({ query, tools, writer }) {
   if (intent.wantsPlaces) {
     calls.push(
       tools.searchCampusPlaces
-        .execute({ query })
-        .then((out) => emitToolResult(writer, "searchCampusPlaces", { query }, out))
+        .execute({ query: intent.effectiveQuery, timetableVenues })
+        .then((out) =>
+          emitToolResult(
+            writer,
+            "searchCampusPlaces",
+            { query: intent.effectiveQuery, timetableVenues },
+            out
+          )
+        )
         .then((out) => ({ kind: "places", out }))
     );
   }
-  if (intent.wantsMarket || intent.wantsTodayOverview && !matchedAny) {
+  if (intent.wantsMarket || (intent.wantsTodayOverview && !matchedAny)) {
     calls.push(
       tools.searchMarketplace
         .execute({ query, maxPriceNaira: intent.maxPriceNaira })
@@ -455,6 +502,9 @@ export async function runCampusRetrievalFallback({ query, tools, writer }) {
   }
 
   const settled = await Promise.all(calls);
+  if (timetableResult) {
+    settled.unshift({ kind: "timetable", out: timetableResult });
+  }
   const sections = [];
 
   for (const { kind, out } of settled) {
@@ -476,13 +526,33 @@ export async function runCampusRetrievalFallback({ query, tools, writer }) {
           .map((c) => `- **${c.code}** — ${c.title} (${c.units} units)`)
           .join("\n");
         sections.push(`**Registered Courses**${deptScope ? ` (${deptScope})` : ""}:\n${courseList}`);
-      } else {
+      } else if (!intent.wantsPlaces) {
         sections.push(
           deptScope
             ? `No published timetable slots matched ${deptScope}${out.dayFilter ? ` on ${out.dayFilter}` : ""} yet.`
             : "Update your college, department, and level in Profile so I can tailor your timetable."
         );
       }
+    }
+
+    if (kind === "places") {
+      const lines = [];
+      if (out.roomHints?.length) {
+        lines.push(...out.roomHints.map((hint) => `- ${hint}`));
+      }
+      if (out.places?.length) {
+        for (const p of out.places.slice(0, 3)) {
+          const stepSummary = p.steps?.length ? p.steps.join(" ") : p.note;
+          lines.push(
+            `- **${p.name}** (${p.zone || p.category}) — **Shuttle:** ${p.shuttleStop}. ${stepSummary}`
+          );
+        }
+      }
+      sections.push(
+        lines.length
+          ? `**FUNAAB Lecture Hall & Campus Navigation${out.originName ? ` (from ${out.originName})` : ""}**:\n${lines.join("\n")}`
+          : "I couldn't match a specific hall name—try mentioning codes like **ACAD**, **JAO 1–3**, **NLT**, **ELT / COLENG**, **MPB / MP 01**, **COLAMRUD**, or a course code like **CSC 301**."
+      );
     }
 
     if (kind === "materials") {
@@ -494,18 +564,6 @@ export async function runCampusRetrievalFallback({ query, tools, writer }) {
         sections.push(`**Course Materials & Past Questions**:\n${lines}`);
       } else {
         sections.push("No uploaded course materials or past questions matched that search yet.");
-      }
-    }
-
-    if (kind === "places") {
-      if (out.places?.length) {
-        const lines = out.places
-          .slice(0, 4)
-          .map((p) => `- **${p.name}** (${p.category})${p.note ? ` — ${p.note}` : ""}`)
-          .join("\n");
-        sections.push(`**Campus Places & Directions**:\n${lines}`);
-      } else {
-        sections.push("I didn't find a matching building or hangout in campus places.");
       }
     }
 
@@ -538,7 +596,7 @@ export async function runCampusRetrievalFallback({ query, tools, writer }) {
 
   const finalText =
     sections.join("\n\n") ||
-    "I can look up your FUNAAB timetable, search course materials & PDFs, find campus locations, check upcoming events, and compare marketplace vendors & prices. Try asking a specific question below!";
+    "I can guide you to FUNAAB lecture halls (ACAD, JAO 1–3, NLT, ELT/COLENG, MPB, COLAMRUD, CENTS), look up your timetable, extract study PDFs, and search marketplace vendors. Try asking where any hall or class is!";
 
   const textId = `txt_${Math.random().toString(36).slice(2, 10)}`;
   writer.write({ type: "text-start", id: textId });
