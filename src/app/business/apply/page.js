@@ -1,5 +1,6 @@
 "use client";
 
+import "@fontsource-variable/caveat";
 import { useState, useRef } from "react";
 import Link from "next/link";
 import {

@@ -12,7 +12,7 @@ import { BusinessCard, ProductCatalogCard, StudentListingCard } from "@/componen
 import { StorefrontModalContent } from "@/components/marketplace/storefront-dialog";
 import { PostStudentListingForm } from "@/components/marketplace/post-student-listing-form";
 import { marketplaceCategories } from "@/lib/mock-data";
-import { apiRequest, unwrapList } from "@/lib/api";
+import { apiRequest, fetchWithSWR, invalidateCachedApi, unwrapList } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatNaira } from "@/lib/business-portal-context";
 import { attachLightDismiss } from "@/lib/dialog-utils";
@@ -20,9 +20,14 @@ import { mapApiBusiness, mapApiCatalogProduct, mapApiListing } from "@/lib/media
 
 const BUSINESS_CATEGORIES = ["All", ...marketplaceCategories.filter((c) => c !== "Student to Student")];
 
-// Fetch paginated product catalog (capped at 4 pages) so direct item search and store item counts stay complete.
-async function fetchCatalogPages() {
-  const first = await apiRequest("/marketplace/products/?page_size=100", { auth: false });
+// Fetch paginated product catalog (page 1 cached via SWR, remaining pages streamed quietly if needed).
+async function fetchCatalogPages({ onFirstPage }) {
+  const first = await fetchWithSWR("/marketplace/products/?page_size=100", {
+    ttlMs: 180_000,
+    onData: (data) => {
+      onFirstPage?.(unwrapList(data).map(mapApiCatalogProduct));
+    },
+  });
   if (!first.ok) return { ok: false, items: [] };
   const all = [...unwrapList(first.data).map(mapApiCatalogProduct)];
   let nextUrl = first.data?.next || null;
@@ -88,40 +93,83 @@ function MarketplaceContent() {
       return;
     }
 
-    const res = await apiRequest(`/marketplace/businesses/${item.id}/`, { auth: false });
-    setStoreState((prev) => ({
-      ...prev,
-      detail: res.ok && res.data ? res.data : prev.detail,
-      loading: false,
-    }));
+    const res = await fetchWithSWR(`/marketplace/businesses/${item.id}/`, {
+      ttlMs: 180_000,
+      onData: (data) => {
+        setStoreState((prev) => ({
+          ...prev,
+          detail: data,
+          loading: false,
+        }));
+      },
+    });
+    if (!res.ok) {
+      setStoreState((prev) => ({ ...prev, loading: false }));
+    }
   }
 
   useEffect(() => {
     let active = true;
+    let latestBusinesses = [];
 
     Promise.all([
-      apiRequest("/marketplace/businesses/?page_size=50", { auth: false }),
-      fetchCatalogPages(),
-      apiRequest("/marketplace/listings/?page_size=50", { auth: false }),
+      fetchWithSWR("/marketplace/businesses/?page_size=50", {
+        ttlMs: 180_000,
+        onData: (data) => {
+          if (!active) return;
+          latestBusinesses = unwrapList(data).map(mapApiBusiness);
+          setBusinesses(latestBusinesses);
+          setLoadError("");
+          setLoading(false);
+        },
+      }),
+      fetchCatalogPages({
+        onFirstPage: (items) => {
+          if (!active) return;
+          setCatalogProducts(items);
+          setLoading(false);
+        },
+      }),
+      fetchWithSWR("/marketplace/listings/?page_size=50", {
+        ttlMs: 120_000,
+        onData: (data) => {
+          if (!active) return;
+          setListings(unwrapList(data).map(mapApiListing));
+          setLoading(false);
+        },
+      }),
     ]).then(async ([bizRes, prodRes, listRes]) => {
       if (!active) return;
 
-      const bizRows = bizRes.ok ? unwrapList(bizRes.data).map(mapApiBusiness) : [];
-      if (bizRes.ok) setBusinesses(bizRows);
-      if (prodRes.ok) setCatalogProducts(prodRes.items);
-      if (listRes.ok) setListings(unwrapList(listRes.data).map(mapApiListing));
-      if (!bizRes.ok && !prodRes.ok && !listRes.ok) {
+      if (prodRes.ok && prodRes.items.length > 0) {
+        setCatalogProducts(prodRes.items);
+      }
+      if (!bizRes.ok && !prodRes.ok && !listRes.ok && latestBusinesses.length === 0) {
         setLoadError("Could not reach the Explore FUNAAB API server.");
       }
       setLoading(false);
 
       if (initialStoreId && autoOpenedStoreRef.current !== initialStoreId) {
         autoOpenedStoreRef.current = initialStoreId;
-        const match = bizRows.find((b) => String(b.id) === String(initialStoreId));
+        const match = latestBusinesses.find((b) => String(b.id) === String(initialStoreId));
         if (match) {
           await openStoreDialog(match);
         } else {
-          const detailRes = await apiRequest(`/marketplace/businesses/${initialStoreId}/`, { auth: false });
+          const detailRes = await fetchWithSWR(`/marketplace/businesses/${initialStoreId}/`, {
+            ttlMs: 180_000,
+            onData: (detailData) => {
+              if (!active) return;
+              setStoreState((prev) => ({
+                key: prev.key + 1,
+                business: mapApiBusiness(detailData),
+                detail: detailData,
+                loading: false,
+                focusProductId: null,
+                seedBag: false,
+              }));
+              dialogRef.current?.showModal();
+            },
+          });
           if (active && detailRes.ok && detailRes.data) {
             setStoreState((prev) => ({
               key: prev.key + 1,
@@ -466,6 +514,7 @@ function MarketplaceContent() {
                 onCancel={() => postDialogRef.current?.close()}
                 onCreated={(created) => {
                   setListings((prev) => [created, ...prev]);
+                  invalidateCachedApi("/marketplace/listings");
                   postDialogRef.current?.close();
                 }}
               />

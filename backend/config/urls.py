@@ -5,18 +5,24 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from core.cache import apply_public_cache
 
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def health_view(request):
-    return Response({"status": "ok", "service": "explore-funaab-api"})
+    return apply_public_cache(
+        Response({"status": "ok", "service": "explore-funaab-api"}),
+        max_age=30,
+        s_maxage=120,
+        swr=300,
+    )
 
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def features_view(request):
-    return Response(settings.FEATURES)
+    return apply_public_cache(Response(settings.FEATURES), max_age=60, s_maxage=600, swr=3600)
 
 
 urlpatterns = [

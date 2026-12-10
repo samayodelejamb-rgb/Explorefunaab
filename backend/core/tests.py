@@ -551,3 +551,30 @@ class CloudSyncAndAutoBackupTests(TransactionTestCase):
 
         restored = UserProfile.objects.get(pk=profile.pk)
         self.assertEqual(restored.bio, "Updated campus bio")
+
+
+class EdgeCacheAndHeadersTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.college = College.objects.create(id="COLCOMPS", name="College of Computing")
+
+    def test_public_endpoints_emit_edge_cache_headers(self):
+        endpoints = [
+            "/api/v1/health/",
+            "/api/v1/features/",
+            "/api/v1/academics/colleges/",
+            "/api/v1/academics/timetable/?college=COLCOMPS&department=Computer%20Science&level=200L",
+            "/api/v1/places/",
+            "/api/v1/events/",
+            "/api/v1/announcements/",
+            "/api/v1/marketplace/businesses/",
+            "/api/v1/marketplace/products/",
+            "/api/v1/marketplace/listings/",
+        ]
+        for url in endpoints:
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 200, url)
+            cc = res.get("Cache-Control", "")
+            self.assertIn("public", cc, url)
+            self.assertIn("s-maxage=", cc, url)
+            self.assertIn("stale-while-revalidate=", cc, url)

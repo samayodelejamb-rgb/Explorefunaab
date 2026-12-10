@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { searchAll } from "@/lib/search";
-import { apiRequest, unwrapList } from "@/lib/api";
+import { fetchWithSWR, unwrapList } from "@/lib/api";
 import {
   mapApiAnnouncement,
   mapApiBusiness,
@@ -105,32 +105,37 @@ function SearchPageInner() {
   const initialQuery = searchParams.get("q") ?? "";
 
   const { registeredCourses } = useMyAcademics();
-  const { courseMaterials } = useAdminStore();
+  const { courseMaterials, ensureMaterialsLoaded } = useAdminStore();
 
   const [draft, setDraft] = useState(initialQuery);
   const [liveData, setLiveData] = useState({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    ensureMaterialsLoaded();
+  }, [ensureMaterialsLoaded]);
+
+  useEffect(() => {
     let active = true;
-    Promise.all([
-      apiRequest("/events/?page_size=50", { auth: false }),
-      apiRequest("/marketplace/businesses/?page_size=50", { auth: false }),
-      apiRequest("/marketplace/products/?page_size=100", { auth: false }),
-      apiRequest("/marketplace/listings/?page_size=50", { auth: false }),
-      apiRequest("/places/", { auth: false }),
-      apiRequest("/announcements/?page_size=20", { auth: false }),
-    ]).then(([evRes, bizRes, prodRes, listRes, placeRes, annRes]) => {
+    const apply = (key, mapper) => (data) => {
       if (!active) return;
-      const next = {};
-      if (evRes.ok) next.events = unwrapList(evRes.data).map(mapApiEvent);
-      if (bizRes.ok) next.businesses = unwrapList(bizRes.data).map(mapApiBusiness);
-      if (prodRes.ok) next.products = unwrapList(prodRes.data).map(mapApiCatalogProduct);
-      if (listRes.ok) next.listings = unwrapList(listRes.data).map(mapApiListing);
-      if (placeRes.ok) next.places = unwrapList(placeRes.data).map(mapApiPlace);
-      if (annRes.ok) next.posts = unwrapList(annRes.data).map(mapApiAnnouncement);
-      setLiveData(next);
+      setLiveData((prev) => ({ ...prev, [key]: unwrapList(data).map(mapper) }));
       setLoading(false);
+    };
+
+    Promise.all([
+      fetchWithSWR("/events/?page_size=50", { ttlMs: 180_000, onData: apply("events", mapApiEvent) }),
+      fetchWithSWR("/marketplace/businesses/?page_size=50", { ttlMs: 180_000, onData: apply("businesses", mapApiBusiness) }),
+      fetchWithSWR("/marketplace/products/?page_size=100", { ttlMs: 180_000, onData: apply("products", mapApiCatalogProduct) }),
+      fetchWithSWR("/marketplace/listings/?page_size=50", { ttlMs: 120_000, onData: apply("listings", mapApiListing) }),
+      fetchWithSWR("/places/", {
+        ttlMs: 600_000,
+        maxStaleMs: 7 * 24 * 60 * 60 * 1000,
+        onData: apply("places", mapApiPlace),
+      }),
+      fetchWithSWR("/announcements/?page_size=20", { ttlMs: 120_000, onData: apply("posts", mapApiAnnouncement) }),
+    ]).then(() => {
+      if (active) setLoading(false);
     });
     return () => {
       active = false;

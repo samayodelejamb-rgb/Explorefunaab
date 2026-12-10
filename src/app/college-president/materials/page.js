@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FolderUp, FileText, Trash2, UploadCloud, CheckCircle2 } from "lucide-react";
 import { CPShell } from "@/components/college-president/cp-shell";
 import { PageHeader } from "@/components/page-header";
@@ -18,7 +18,19 @@ function formatFileSize(bytes) {
 
 export default function CollegePresidentMaterialsPage() {
   const { session } = useAuth();
-  const { courseMaterials, timetableUpdates, publishCourseMaterial, deleteCourseMaterial } = useAdminStore();
+  const {
+    courseMaterials,
+    timetableUpdates,
+    publishCourseMaterial,
+    deleteCourseMaterial,
+    ensureMaterialsLoaded,
+    ensureTimetablesLoaded,
+  } = useAdminStore();
+
+  useEffect(() => {
+    ensureMaterialsLoaded({ bypassProxy: true });
+    ensureTimetablesLoaded();
+  }, [ensureMaterialsLoaded, ensureTimetablesLoaded]);
 
   const collegeId = session?.college ?? "";
   const departments = colleges.find((c) => c.id === collegeId)?.departments ?? [];

@@ -10,7 +10,7 @@ import { PostStudentListingForm } from "@/components/marketplace/post-student-li
 import { EditProfileForm } from "@/components/profile/edit-profile-dialog";
 import { Photo } from "@/components/photo";
 import { StatusBanner } from "@/components/status-banner";
-import { apiRequest, unwrapList } from "@/lib/api";
+import { fetchWithSWR, invalidateCachedApi, unwrapList } from "@/lib/api";
 import { attachLightDismiss } from "@/lib/dialog-utils";
 import { getInitials } from "@/lib/format";
 import { mapApiListing } from "@/lib/media-utils";
@@ -58,13 +58,16 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!session?.name) return undefined;
     let active = true;
-    apiRequest("/marketplace/listings/?page_size=50", { auth: false }).then((res) => {
-      if (!active || !res.ok) return;
-      const rows = unwrapList(res.data).map(mapApiListing);
-      const mine = rows.filter(
-        (l) => l.seller && l.seller.toLowerCase() === session.name.trim().toLowerCase()
-      );
-      setMyListings(mine);
+    fetchWithSWR("/marketplace/listings/?page_size=50", {
+      ttlMs: 120_000,
+      onData: (data) => {
+        if (!active) return;
+        const rows = unwrapList(data).map(mapApiListing);
+        const mine = rows.filter(
+          (l) => l.seller && l.seller.toLowerCase() === session.name.trim().toLowerCase()
+        );
+        setMyListings(mine);
+      },
     });
     return () => {
       active = false;
@@ -211,6 +214,7 @@ export default function ProfilePage() {
               onCreated={(created) => {
                 setMyListings((prev) => [created, ...prev]);
                 setJustPosted(created);
+                invalidateCachedApi("/marketplace/listings");
               }}
             />
           </section>

@@ -13,7 +13,7 @@ import {
   Wallet,
   CalendarCheck,
 } from "lucide-react";
-import { apiRequest, unwrapList } from "@/lib/api";
+import { fetchWithSWR, unwrapList } from "@/lib/api";
 import { mapApiAnnouncement } from "@/lib/media-utils";
 import { useAuth } from "@/lib/auth-context";
 import { BrandMark } from "@/components/brand-mark";
@@ -63,19 +63,22 @@ export function TopHeader() {
 
   useEffect(() => {
     let active = true;
-    apiRequest("/announcements/?page_size=8", { auth: false }).then((res) => {
-      if (!active || !res.ok) return;
-      const rows = unwrapList(res.data).map(mapApiAnnouncement);
-      setNotifications(
-        rows.map((a) => ({
-          id: a.id,
-          title: a.title,
-          body: a.body || a.source,
-          time: a.postedAt,
-          tag: a.tag,
-          read: false,
-        }))
-      );
+    fetchWithSWR("/announcements/?page_size=8", {
+      ttlMs: 120_000,
+      onData: (data) => {
+        if (!active) return;
+        const rows = unwrapList(data).map(mapApiAnnouncement);
+        setNotifications(
+          rows.map((a) => ({
+            id: a.id,
+            title: a.title,
+            body: a.body || a.source,
+            time: a.postedAt,
+            tag: a.tag,
+            read: false,
+          }))
+        );
+      },
     });
     return () => {
       active = false;

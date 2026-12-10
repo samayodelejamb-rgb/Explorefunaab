@@ -23,14 +23,34 @@ function listPhotos(dir, base = "/images") {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Turbopack was complaining that package-lock.json sat "outside the
-  // current Git repository" — pinning the root to this folder fixes the
-  // workspace detection (matters when the repo is nested, e.g. C:\Users\HP\Explorefunaab).
   turbopack: {
     root: __dirname,
   },
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
+  experimental: {
+    optimizePackageImports: ["lucide-react", "recharts"],
+  },
   env: {
     NEXT_PUBLIC_PHOTOS: JSON.stringify(listPhotos(path.join(__dirname, "public", "images"))),
+  },
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "application/javascript; charset=utf-8",
+          },
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+        ],
+      },
+    ];
   },
 };
 

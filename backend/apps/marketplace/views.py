@@ -19,6 +19,7 @@ from apps.marketplace.serializers import (
     StudentListingSerializer,
 )
 from core.audit import record_audit_log
+from core.cache import PublicCacheMixin
 from core.storage import generate_presigned_upload, get_public_object_url
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
@@ -31,13 +32,16 @@ def _get_owned_business(user: UserProfile) -> Business:
     return biz
 
 
-class PublicBusinessListView(generics.ListAPIView):
+class PublicBusinessListView(PublicCacheMixin, generics.ListAPIView):
     """Lists approved campus businesses with prefetched available product previews."""
 
     permission_classes = [AllowAny]
     serializer_class = BusinessSerializer
     filterset_fields = ["category", "verified"]
     search_fields = ["name", "category", "location", "description", "products__name", "products__category"]
+    cache_max_age = 60
+    cache_s_maxage = 300
+    cache_swr = 1800
 
     def get_queryset(self):
         return (
@@ -60,10 +64,13 @@ class PublicBusinessListView(generics.ListAPIView):
         return super().filter_queryset(queryset).distinct()
 
 
-class PublicBusinessDetailView(APIView):
+class PublicBusinessDetailView(PublicCacheMixin, APIView):
     """Returns a single approved business together with all currently available products."""
 
     permission_classes = [AllowAny]
+    cache_max_age = 60
+    cache_s_maxage = 300
+    cache_swr = 1800
 
     def get(self, request, pk):
         biz = generics.get_object_or_404(Business, pk=pk, status=Business.Status.APPROVED)
@@ -75,13 +82,16 @@ class PublicBusinessDetailView(APIView):
         return Response(data)
 
 
-class PublicProductListView(generics.ListAPIView):
+class PublicProductListView(PublicCacheMixin, generics.ListAPIView):
     """Public product and menu catalog across all approved campus businesses."""
 
     permission_classes = [AllowAny]
     serializer_class = PublicProductCatalogSerializer
     filterset_fields = ["business", "business__category", "category"]
     search_fields = ["name", "category", "description", "business__name", "business__location"]
+    cache_max_age = 60
+    cache_s_maxage = 300
+    cache_swr = 1800
 
     def get_queryset(self):
         return (
@@ -119,10 +129,13 @@ class BusinessApplyView(APIView):
         return Response(BusinessSerializer(business).data, status=status.HTTP_201_CREATED)
 
 
-class StudentListingListCreateView(generics.ListCreateAPIView):
+class StudentListingListCreateView(PublicCacheMixin, generics.ListCreateAPIView):
     serializer_class = StudentListingSerializer
     filterset_fields = ["category"]
     search_fields = ["title", "location"]
+    cache_max_age = 30
+    cache_s_maxage = 180
+    cache_swr = 900
 
     def get_permissions(self):
         if self.request.method == "POST":

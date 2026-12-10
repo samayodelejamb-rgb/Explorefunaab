@@ -1,7 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { apiRequest, unwrapList, uploadToPresignedPost } from "@/lib/api";
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import {
+  apiRequest,
+  fetchWithSWR,
+  invalidateCachedApi,
+  unwrapList,
+  uploadToPresignedPost,
+} from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 const AdminStoreContext = createContext(null);
@@ -108,8 +114,13 @@ export function AdminStoreProvider({ children }) {
   const [auditLog, setAuditLog] = useState([]);
   const [timetableUpdates, setTimetableUpdates] = useState([]);
   const [courseMaterials, setCourseMaterials] = useState([]);
-  const [loadingAcademics, setLoadingAcademics] = useState(true);
+  const [loadingAcademics, setLoadingAcademics] = useState(false);
+  const [loadingMaterials, setLoadingMaterials] = useState(false);
   const [loadingAdmin, setLoadingAdmin] = useState(false);
+  const [timetableRevision, setTimetableRevision] = useState(0);
+
+  const loadedTimetablesScopeRef = useRef(null);
+  const loadedMaterialsRef = useRef(false);
 
   const timetableScopeKey =
     session === undefined
@@ -118,32 +129,58 @@ export function AdminStoreProvider({ children }) {
         ? "__admin__"
         : session?.college || "";
 
-  const loadPublicAcademics = useCallback(async () => {
-    if (timetableScopeKey === undefined) return;
-    setLoadingAcademics(true);
+  const ensureTimetablesLoaded = useCallback(
+    async ({ force = false, bypassProxy = false } = {}) => {
+      if (timetableScopeKey === undefined || !timetableScopeKey) return;
+      if (!force && loadedTimetablesScopeRef.current === timetableScopeKey) return;
 
-    const timetablePromise =
-      timetableScopeKey === "__admin__"
-        ? apiRequest("/academics/timetables/?page_size=50", { auth: false })
-        : timetableScopeKey
-          ? apiRequest(`/academics/timetables/?college=${encodeURIComponent(timetableScopeKey)}&page_size=25`, {
-              auth: false,
-            })
-          : Promise.resolve({ ok: true, data: [] });
+      loadedTimetablesScopeRef.current = timetableScopeKey;
+      setLoadingAcademics(true);
 
-    const [ttRes, matRes] = await Promise.all([
-      timetablePromise,
-      apiRequest("/academics/materials/?page_size=50", { auth: false }),
-    ]);
+      const path =
+        timetableScopeKey === "__admin__"
+          ? "/academics/timetables/?page_size=50"
+          : `/academics/timetables/?college=${encodeURIComponent(timetableScopeKey)}&page_size=25`;
 
-    if (ttRes.ok) {
-      setTimetableUpdates(unwrapList(ttRes.data).map(normalizeTimetable));
-    }
-    if (matRes.ok) {
-      setCourseMaterials(unwrapList(matRes.data).map(normalizeMaterial));
-    }
-    setLoadingAcademics(false);
-  }, [timetableScopeKey]);
+      const res = await fetchWithSWR(path, {
+        ttlMs: 120_000,
+        maxStaleMs: 7 * 24 * 60 * 60 * 1000,
+        force,
+        bypassProxy,
+        onData: (data) => {
+          setTimetableUpdates(unwrapList(data).map(normalizeTimetable));
+        },
+      });
+      if (!res.ok) {
+        loadedTimetablesScopeRef.current = null;
+      }
+      setLoadingAcademics(false);
+    },
+    [timetableScopeKey]
+  );
+
+  const ensureMaterialsLoaded = useCallback(
+    async ({ force = false, bypassProxy = false } = {}) => {
+      if (!force && loadedMaterialsRef.current) return;
+      loadedMaterialsRef.current = true;
+      setLoadingMaterials(true);
+
+      const res = await fetchWithSWR("/academics/materials/?page_size=50", {
+        ttlMs: 120_000,
+        maxStaleMs: 7 * 24 * 60 * 60 * 1000,
+        force,
+        bypassProxy,
+        onData: (data) => {
+          setCourseMaterials(unwrapList(data).map(normalizeMaterial));
+        },
+      });
+      if (!res.ok) {
+        loadedMaterialsRef.current = false;
+      }
+      setLoadingMaterials(false);
+    },
+    []
+  );
 
   const loadAdminData = useCallback(async () => {
     if (session?.role !== "admin") {
@@ -161,6 +198,7 @@ export function AdminStoreProvider({ children }) {
       apiRequest("/admin/users/?page_size=50"),
       apiRequest("/admin/moderation/?page_size=50"),
       apiRequest("/admin/audit-logs/?page_size=50"),
+      ensureMaterialsLoaded(),
     ]);
 
     if (bizRes.ok) setBusinesses(unwrapList(bizRes.data).map(normalizeBusiness));
@@ -168,12 +206,11 @@ export function AdminStoreProvider({ children }) {
     if (modRes.ok) setModeration(unwrapList(modRes.data).map(normalizeModeration));
     if (logRes.ok) setAuditLog(unwrapList(logRes.data).map(normalizeAudit));
     setLoadingAdmin(false);
-  }, [session?.role]);
+  }, [session?.role, ensureMaterialsLoaded]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadPublicAcademics();
-  }, [loadPublicAcademics]);
+    loadedTimetablesScopeRef.current = null;
+  }, [timetableScopeKey]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -194,6 +231,7 @@ export function AdminStoreProvider({ children }) {
     if (!res.ok) return { ok: false, error: res.error };
     const updated = normalizeBusiness(res.data);
     setBusinesses((prev) => prev.map((b) => (b.id === id ? updated : b)));
+    invalidateCachedApi("/marketplace/businesses");
     refreshAuditLogs();
     return { ok: true, data: updated };
   }
@@ -253,6 +291,8 @@ export function AdminStoreProvider({ children }) {
     }
     const created = normalizeTimetable(res.data);
     setTimetableUpdates((prev) => [created, ...prev]);
+    invalidateCachedApi("/academics/timetable");
+    setTimetableRevision((r) => r + 1);
     refreshAuditLogs();
     return created;
   }
@@ -261,6 +301,8 @@ export function AdminStoreProvider({ children }) {
     const res = await apiRequest(`/academics/timetables/${id}/`, { method: "DELETE" });
     if (!res.ok) return { ok: false, error: res.error };
     setTimetableUpdates((prev) => prev.filter((u) => u.id !== id));
+    invalidateCachedApi("/academics/timetable");
+    setTimetableRevision((r) => r + 1);
     refreshAuditLogs();
     return { ok: true };
   }
@@ -316,6 +358,7 @@ export function AdminStoreProvider({ children }) {
 
     const created = normalizeMaterial(res.data);
     setCourseMaterials((prev) => [created, ...prev]);
+    invalidateCachedApi("/academics/materials");
     refreshAuditLogs();
     return created;
   }
@@ -324,6 +367,7 @@ export function AdminStoreProvider({ children }) {
     const res = await apiRequest(`/academics/materials/${id}/`, { method: "DELETE" });
     if (!res.ok) return { ok: false, error: res.error };
     setCourseMaterials((prev) => prev.filter((m) => m.id !== id));
+    invalidateCachedApi("/academics/materials");
     refreshAuditLogs();
     return { ok: true };
   }
@@ -339,10 +383,14 @@ export function AdminStoreProvider({ children }) {
         users,
         moderation,
         auditLog,
-        timetableUpdates,
+        timetableUpdates: session ? timetableUpdates : [],
         courseMaterials,
         loadingAcademics,
+        loadingMaterials,
         loadingAdmin,
+        timetableRevision,
+        ensureTimetablesLoaded,
+        ensureMaterialsLoaded,
         recordAction,
         setBusinessStatus,
         setUserStatus,
@@ -352,7 +400,8 @@ export function AdminStoreProvider({ children }) {
         publishCourseMaterial,
         deleteCourseMaterial,
         reloadStore: () => {
-          loadPublicAcademics();
+          ensureTimetablesLoaded({ force: true, bypassProxy: true });
+          ensureMaterialsLoaded({ force: true, bypassProxy: true });
           loadAdminData();
         },
       }}

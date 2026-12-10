@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { ListChecks } from "lucide-react";
 import { CPShell } from "@/components/college-president/cp-shell";
 import { PageHeader } from "@/components/page-header";
@@ -12,7 +13,11 @@ import { colleges } from "@/lib/mock-data";
 
 export default function CollegePresidentTimetablesPage() {
   const { session } = useAuth();
-  const { timetableUpdates, publishTimetableUpdate, deleteTimetableUpdate } = useAdminStore();
+  const { timetableUpdates, publishTimetableUpdate, deleteTimetableUpdate, ensureTimetablesLoaded } = useAdminStore();
+
+  useEffect(() => {
+    ensureTimetablesLoaded({ bypassProxy: true });
+  }, [ensureTimetablesLoaded]);
 
   const collegeId = session?.college ?? colleges[0].id;
   const mine = timetableUpdates.filter((u) => u.college === collegeId);

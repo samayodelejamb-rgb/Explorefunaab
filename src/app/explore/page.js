@@ -9,7 +9,7 @@ import { Photo } from "@/components/photo";
 import { ReportButton } from "@/components/report-button";
 import { StatusBanner } from "@/components/status-banner";
 import { PLACE_CATEGORIES } from "@/lib/mock-data";
-import { apiRequest, unwrapList } from "@/lib/api";
+import { fetchWithSWR, unwrapList } from "@/lib/api";
 import { mapApiPlace } from "@/lib/media-utils";
 import { placeIcon, placeTone } from "@/lib/place-style";
 
@@ -34,12 +34,22 @@ export default function ExplorePage() {
 
   useEffect(() => {
     let active = true;
-    apiRequest("/places/", { auth: false }).then((res) => {
+    fetchWithSWR("/places/", {
+      ttlMs: 600_000,
+      maxStaleMs: 7 * 24 * 60 * 60 * 1000,
+      onData: (data) => {
+        if (!active) return;
+        setPlaces(unwrapList(data).map(mapApiPlace));
+        setLoadError("");
+        setLoading(false);
+      },
+    }).then((res) => {
       if (!active) return;
-      if (res.ok) {
-        setPlaces(unwrapList(res.data).map(mapApiPlace));
-      } else {
-        setLoadError("Could not reach the Explore FUNAAB API server.");
+      if (!res.ok) {
+        setPlaces((prev) => {
+          if (prev.length === 0) setLoadError("Could not reach the Explore FUNAAB API server.");
+          return prev;
+        });
       }
       setLoading(false);
     });

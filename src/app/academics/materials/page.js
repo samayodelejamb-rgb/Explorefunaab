@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -70,8 +70,12 @@ function Chip({ active, onClick, children }) {
 }
 
 export default function CourseMaterialsPage() {
-  const { courseMaterials } = useAdminStore();
+  const { courseMaterials, ensureMaterialsLoaded } = useAdminStore();
   const { college, department, level, registeredCourses } = useMyAcademics();
+
+  useEffect(() => {
+    ensureMaterialsLoaded();
+  }, [ensureMaterialsLoaded]);
   const [scopeChoice, setScopeChoice] = useState(null);
   const [selectedLevel, setSelectedLevel] = useState("All levels");
   const [session, setSession] = useState("All sessions");

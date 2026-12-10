@@ -49,6 +49,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -151,12 +152,21 @@ for _origin in [*CORS_ALLOWED_ORIGINS, _clean_env("RENDER_EXTERNAL_URL", "")]:
     if _origin and _origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(_origin)
 
-# Cache: Postgres-backed DatabaseCache in Neon (shared across workers at $0 extra cost)
+# Cache: per-worker RAM cache in front of Postgres-backed DatabaseCache in Neon ($0 extra cost)
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.db.DatabaseCache",
         "LOCATION": "django_cache_table",
-    }
+    },
+    "hot": {
+        "BACKEND": (
+            "django.core.cache.backends.dummy.DummyCache"
+            if _is_test_cmd
+            else "django.core.cache.backends.locmem.LocMemCache"
+        ),
+        "LOCATION": "explore-hot-cache",
+        "OPTIONS": {"MAX_ENTRIES": 500},
+    },
 }
 
 # DRF

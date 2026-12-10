@@ -12,7 +12,7 @@ import { WeatherWidget } from "@/components/home/weather-widget";
 import { AnnouncementsFeed } from "@/components/home/announcements-feed";
 import { TrendingSidebar } from "@/components/home/trending-sidebar";
 import { StatusBanner } from "@/components/status-banner";
-import { apiRequest, unwrapList } from "@/lib/api";
+import { fetchWithSWR, unwrapList } from "@/lib/api";
 import { useMyAcademics } from "@/lib/use-my-academics";
 import {
   mapApiAnnouncement,
@@ -34,23 +34,10 @@ export function HomeDashboard() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
+  const loadDashboard = useCallback(async ({ force = false } = {}) => {
     setLoadError("");
-    const [evRes, annRes, bizRes, listRes, placeRes] = await Promise.all([
-      apiRequest("/events/?page_size=12", { auth: false }),
-      apiRequest("/announcements/?page_size=8", { auth: false }),
-      apiRequest("/marketplace/businesses/?page_size=20", { auth: false }),
-      apiRequest("/marketplace/listings/?page_size=12", { auth: false }),
-      apiRequest("/places/", { auth: false }),
-    ]);
-
-    if (evRes.ok) setEvents(unwrapList(evRes.data).map(mapApiEvent));
-    if (annRes.ok) setAnnouncements(unwrapList(annRes.data).map(mapApiAnnouncement));
-    if (bizRes.ok) setBusinesses(unwrapList(bizRes.data).map(mapApiBusiness));
-    if (listRes.ok) setListings(unwrapList(listRes.data).map(mapApiListing));
-    if (placeRes.ok) {
-      const placeRows = unwrapList(placeRes.data).map(mapApiPlace);
+    const applyPlaces = (data) => {
+      const placeRows = unwrapList(data).map(mapApiPlace);
       setPlaces(placeRows);
       const grouped = new Map();
       for (const p of placeRows) {
@@ -70,7 +57,49 @@ export function HomeDashboard() {
           count: `${g.count} ${g.count === 1 ? "place" : "places"}`,
         }))
       );
-    }
+      setLoading(false);
+    };
+
+    const [evRes, annRes, bizRes, listRes, placeRes] = await Promise.all([
+      fetchWithSWR("/events/?page_size=12", {
+        ttlMs: 180_000,
+        force,
+        onData: (data) => {
+          setEvents(unwrapList(data).map(mapApiEvent));
+          setLoading(false);
+        },
+      }),
+      fetchWithSWR("/announcements/?page_size=8", {
+        ttlMs: 120_000,
+        force,
+        onData: (data) => {
+          setAnnouncements(unwrapList(data).map(mapApiAnnouncement));
+          setLoading(false);
+        },
+      }),
+      fetchWithSWR("/marketplace/businesses/?page_size=20", {
+        ttlMs: 180_000,
+        force,
+        onData: (data) => {
+          setBusinesses(unwrapList(data).map(mapApiBusiness));
+          setLoading(false);
+        },
+      }),
+      fetchWithSWR("/marketplace/listings/?page_size=12", {
+        ttlMs: 120_000,
+        force,
+        onData: (data) => {
+          setListings(unwrapList(data).map(mapApiListing));
+          setLoading(false);
+        },
+      }),
+      fetchWithSWR("/places/", {
+        ttlMs: 600_000,
+        maxStaleMs: 7 * 24 * 60 * 60 * 1000,
+        force,
+        onData: applyPlaces,
+      }),
+    ]);
 
     if (!evRes.ok && !annRes.ok && !bizRes.ok && !listRes.ok && !placeRes.ok) {
       setLoadError("Could not reach the Explore FUNAAB backend server.");
@@ -137,7 +166,7 @@ export function HomeDashboard() {
           action={
             <button
               type="button"
-              onClick={loadDashboard}
+              onClick={() => loadDashboard({ force: true })}
               className="rounded-lg border border-tagred-text/35 bg-surface px-3 py-1.5 text-xs font-semibold text-tagred-text transition hover:bg-bg"
             >
               Retry

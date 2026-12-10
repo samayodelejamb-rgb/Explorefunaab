@@ -26,7 +26,7 @@ import {
 import { Photo } from "@/components/photo";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { apiRequest, unwrapList } from "@/lib/api";
+import { fetchWithSWR, unwrapList } from "@/lib/api";
 import { mapApiBusiness, mapApiEvent } from "@/lib/media-utils";
 import { routeEnabled, FEATURES } from "@/lib/features";
 
@@ -112,17 +112,24 @@ export function LandingPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      apiRequest("/marketplace/businesses/?page_size=10", { auth: false }),
-      apiRequest("/events/?page_size=8", { auth: false }),
-    ]).then(([bizRes, evRes]) => {
-      if (!active) return;
-      if (bizRes.ok) {
-        setBusinesses(unwrapList(bizRes.data).map(mapApiBusiness));
-      }
-      if (evRes.ok) {
-        setEvents(unwrapList(evRes.data).map(mapApiEvent));
-      }
-      setLoading(false);
+      fetchWithSWR("/marketplace/businesses/?page_size=10", {
+        ttlMs: 180_000,
+        onData: (data) => {
+          if (!active) return;
+          setBusinesses(unwrapList(data).map(mapApiBusiness));
+          setLoading(false);
+        },
+      }),
+      fetchWithSWR("/events/?page_size=8", {
+        ttlMs: 180_000,
+        onData: (data) => {
+          if (!active) return;
+          setEvents(unwrapList(data).map(mapApiEvent));
+          setLoading(false);
+        },
+      }),
+    ]).then(() => {
+      if (active) setLoading(false);
     });
     return () => {
       active = false;

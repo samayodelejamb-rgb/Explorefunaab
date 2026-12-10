@@ -11,7 +11,7 @@ import { ReportButton } from "@/components/report-button";
 import { StatusBanner } from "@/components/status-banner";
 import { useTickets } from "@/lib/tickets-context";
 import { eventCategories } from "@/lib/mock-data";
-import { apiRequest, unwrapList } from "@/lib/api";
+import { fetchWithSWR, unwrapList } from "@/lib/api";
 import { mapApiEvent } from "@/lib/media-utils";
 import { FEATURES } from "@/lib/features";
 
@@ -118,12 +118,22 @@ export default function EventsPage() {
 
   useEffect(() => {
     let active = true;
-    apiRequest("/events/?page_size=50", { auth: false }).then((res) => {
+    fetchWithSWR("/events/?page_size=50", {
+      ttlMs: 180_000,
+      maxStaleMs: 24 * 60 * 60 * 1000,
+      onData: (data) => {
+        if (!active) return;
+        setEvents(unwrapList(data).map(mapApiEvent));
+        setLoadError("");
+        setLoading(false);
+      },
+    }).then((res) => {
       if (!active) return;
-      if (res.ok) {
-        setEvents(unwrapList(res.data).map(mapApiEvent));
-      } else {
-        setLoadError("Could not reach the Explore FUNAAB API server.");
+      if (!res.ok) {
+        setEvents((prev) => {
+          if (prev.length === 0) setLoadError("Could not reach the Explore FUNAAB API server.");
+          return prev;
+        });
       }
       setLoading(false);
     });

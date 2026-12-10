@@ -2,9 +2,71 @@
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { authClient } from "@/lib/auth/client";
-import { apiRequest, clearAuthTokenCache, getAuthToken } from "@/lib/api";
+import {
+  apiRequest,
+  clearAllApiCaches,
+  clearAuthTokenCache,
+  getAuthToken,
+  invalidateCachedApi,
+} from "@/lib/api";
 
 const AuthContext = createContext(null);
+
+const PROFILE_CACHE_KEY = "ef_profile_v1";
+const AUTH_HINT_KEY = "ef_auth_hint_v1";
+const PROFILE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function readCachedProfile() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(PROFILE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.profile || typeof parsed.savedAt !== "number") return null;
+    if (Date.now() - parsed.savedAt > PROFILE_MAX_AGE_MS) {
+      window.localStorage.removeItem(PROFILE_CACHE_KEY);
+      return null;
+    }
+    return parsed.profile;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedProfile(profile) {
+  if (typeof window === "undefined") return;
+  try {
+    if (profile) {
+      window.localStorage.setItem(
+        PROFILE_CACHE_KEY,
+        JSON.stringify({ profile, savedAt: Date.now() })
+      );
+      window.localStorage.setItem(AUTH_HINT_KEY, "in");
+    } else {
+      window.localStorage.removeItem(PROFILE_CACHE_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors cleanly.
+  }
+}
+
+function setAuthHint(value) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUTH_HINT_KEY, value);
+  } catch {
+    // Ignore storage errors cleanly.
+  }
+}
+
+function readAuthHint() {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(AUTH_HINT_KEY) || "";
+  } catch {
+    return "";
+  }
+}
 
 function extractAuthError(err, fallback) {
   if (!err) return null;
@@ -86,11 +148,27 @@ export function AuthProvider({ children }) {
   // undefined = still checking Neon Auth session, null = signed out, object = signed in profile
   const [session, setSession] = useState(undefined);
 
-  const loadProfile = useCallback(async ({ allowOfflineFallback = true } = {}) => {
+  const loadProfile = useCallback(async ({ allowOfflineFallback = true, useCachedPreview = false } = {}) => {
+    const cached = useCachedPreview ? readCachedProfile() : null;
+    if (useCachedPreview) {
+      if (cached) {
+        setSession(cached);
+      } else if (readAuthHint() === "out") {
+        setSession(null);
+      }
+    }
+
     try {
       clearAuthTokenCache();
-      const { data: authSession } = await authClient.getSession();
-      if (!authSession?.user) {
+      const [sessionResult, token] = await Promise.all([
+        authClient.getSession().catch(() => ({ data: null })),
+        getAuthToken(),
+      ]);
+      const authSession = sessionResult?.data;
+      if (!authSession?.user && !token) {
+        writeCachedProfile(null);
+        setAuthHint("out");
+        clearAllApiCaches();
         setSession(null);
         return null;
       }
@@ -98,28 +176,42 @@ export function AuthProvider({ children }) {
       const res = await apiRequest("/me/");
       if (res.ok && res.data) {
         const normalized = normalizeProfile(res.data);
+        writeCachedProfile(normalized);
         setSession(normalized);
         return normalized;
       }
 
-      // Only fall back when the DRF backend is unreachable over the network;
-      // never mask 401/403 authentication errors as a fake student profile.
+      // Only keep cached/offline profile when backend or network is temporarily unreachable;
+      // never mask 401/403 authentication errors as a valid session.
       if (allowOfflineFallback && res.status === 0) {
-        const fallback = {
-          id: authSession.user.id,
-          authUserId: authSession.user.id,
-          name: authSession.user.name || authSession.user.email?.split("@")[0] || "FUNAAB User",
-          email: authSession.user.email,
-          role: "student",
-          status: "active",
-        };
-        setSession(fallback);
-        return fallback;
+        if (cached) {
+          setSession(cached);
+          return cached;
+        }
+        if (authSession?.user) {
+          const fallback = {
+            id: authSession.user.id,
+            authUserId: authSession.user.id,
+            name: authSession.user.name || authSession.user.email?.split("@")[0] || "FUNAAB User",
+            email: authSession.user.email,
+            role: "student",
+            status: "active",
+          };
+          setSession(fallback);
+          return fallback;
+        }
       }
 
+      writeCachedProfile(null);
+      setAuthHint("out");
+      clearAllApiCaches();
       setSession(null);
       return null;
     } catch {
+      if (allowOfflineFallback && cached) {
+        setSession(cached);
+        return cached;
+      }
       setSession(null);
       return null;
     }
@@ -127,7 +219,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadProfile();
+    loadProfile({ useCachedPreview: true });
   }, [loadProfile]);
 
   async function login({ email, password }) {
@@ -341,6 +433,9 @@ export function AuthProvider({ children }) {
 
   async function logout() {
     clearAuthTokenCache();
+    writeCachedProfile(null);
+    setAuthHint("out");
+    clearAllApiCaches();
     try {
       await authClient.signOut();
     } finally {
@@ -362,6 +457,8 @@ export function AuthProvider({ children }) {
       return { success: false, error: res.error || "Could not update your profile." };
     }
     const normalized = normalizeProfile(res.data);
+    writeCachedProfile(normalized);
+    invalidateCachedApi("/academics/timetable");
     setSession(normalized);
     if (updates?.full_name && typeof authClient.updateUser === "function") {
       try {

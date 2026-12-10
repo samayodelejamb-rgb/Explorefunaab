@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { CalendarClock, FolderUp, BookOpen, Globe, ArrowRight, FileText } from "lucide-react";
 import { CPShell } from "@/components/college-president/cp-shell";
@@ -12,7 +13,12 @@ import { plural } from "@/lib/plural";
 
 export default function CollegePresidentDashboard() {
   const { session } = useAuth();
-  const { timetableUpdates, courseMaterials } = useAdminStore();
+  const { timetableUpdates, courseMaterials, ensureTimetablesLoaded, ensureMaterialsLoaded } = useAdminStore();
+
+  useEffect(() => {
+    ensureTimetablesLoaded();
+    ensureMaterialsLoaded();
+  }, [ensureTimetablesLoaded, ensureMaterialsLoaded]);
 
   const collegeId = session?.college ?? "";
   const collegeName = colleges.find((c) => c.id === collegeId)?.name ?? collegeId;

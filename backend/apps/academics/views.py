@@ -26,23 +26,27 @@ from apps.academics.serializers import (
 )
 from apps.academics.tasks import verify_uploaded_material
 from core.audit import record_audit_log
+from core.cache import PublicCacheMixin, hot_delete, hot_get, hot_set
 from core.storage import ALLOWED_MATERIAL_MIME_TYPES, generate_presigned_download, generate_presigned_upload
 
 
 MAX_MATERIAL_BYTES = 25 * 1024 * 1024  # 25 MB
 
 
-class CollegeListView(generics.ListAPIView):
+class CollegeListView(PublicCacheMixin, generics.ListAPIView):
     permission_classes = [AllowAny]
     serializer_class = CollegeSerializer
     pagination_class = None
+    cache_max_age = 300
+    cache_s_maxage = 3600
+    cache_swr = 86400
 
     def list(self, request, *args, **kwargs):
-        cached = cache.get("academics:colleges")
+        cached = hot_get("academics:colleges", hot_ttl=300)
         if cached is not None:
             return Response(cached)
         data = CollegeSerializer(College.objects.prefetch_related("departments").all(), many=True).data
-        cache.set("academics:colleges", data, timeout=3600)
+        hot_set("academics:colleges", data, hot_ttl=300, db_ttl=3600)
         return Response(data)
 
 
@@ -63,14 +67,14 @@ def _resolve_active_timetable(college_id: str, department: str = "", level: str 
     clean_level = normalize_level(level)
 
     cache_key = f"academics:timetables:{clean_college}"
-    packages = cache.get(cache_key)
+    packages = hot_get(cache_key, hot_ttl=20)
     if packages is None:
         qs = (
             TimetablePackage.objects.filter(college_id=clean_college, is_published=True)
             .prefetch_related("courses", "timetable")[:25]
         )
         packages = TimetablePackageSerializer(qs, many=True).data
-        cache.set(cache_key, packages, timeout=1800)
+        hot_set(cache_key, packages, hot_ttl=20, db_ttl=1800)
 
     if not packages:
         return {"package": None, "courses": [], "timetable": []}
@@ -106,10 +110,13 @@ def _resolve_active_timetable(college_id: str, department: str = "", level: str 
     }
 
 
-class ActiveTimetableView(APIView):
+class ActiveTimetableView(PublicCacheMixin, APIView):
     """Returns the newest published timetable package for a college (optionally filtered by department and level)."""
 
     permission_classes = [AllowAny]
+    cache_max_age = 60
+    cache_s_maxage = 300
+    cache_swr = 1800
 
     def get(self, request):
         college_id = request.query_params.get("college") or "COLAMRUD"
@@ -118,10 +125,13 @@ class ActiveTimetableView(APIView):
         return Response(_resolve_active_timetable(college_id, department, level))
 
 
-class MasterTimetableView(APIView):
+class MasterTimetableView(PublicCacheMixin, APIView):
     """Searchable official 2026/2027 First Semester TIMTEC v4.0 timetable and venue directory."""
 
     permission_classes = [AllowAny]
+    cache_max_age = 60
+    cache_s_maxage = 300
+    cache_swr = 1800
 
     def get(self, request):
         try:
@@ -142,10 +152,13 @@ class MasterTimetableView(APIView):
         )
 
 
-class TimetablePublishListView(generics.ListCreateAPIView):
+class TimetablePublishListView(PublicCacheMixin, generics.ListCreateAPIView):
     """List published packages or publish a new package (Admin or approved College President)."""
 
     serializer_class = TimetablePackageSerializer
+    cache_max_age = 15
+    cache_s_maxage = 120
+    cache_swr = 900
 
     def get_permissions(self):
         if self.request.method == "POST":
@@ -192,7 +205,7 @@ class TimetablePublishListView(generics.ListCreateAPIView):
             [TimetableSlot(package=package, **s) for s in data.get("timetable", [])]
         )
 
-        cache.delete(f"academics:timetables:{college.id}")
+        hot_delete(f"academics:timetables:{college.id}")
         record_audit_log(
             actor=user,
             action="Published timetable update for",
@@ -208,7 +221,7 @@ class TimetableDetailView(generics.DestroyAPIView):
 
     @transaction.atomic
     def perform_destroy(self, instance):
-        cache.delete(f"academics:timetables:{instance.college_id}")
+        hot_delete(f"academics:timetables:{instance.college_id}")
         record_audit_log(
             actor=self.request.user,
             action="Removed timetable update for",
@@ -244,10 +257,13 @@ class MaterialUploadUrlView(APIView):
         return Response(presigned, status=status.HTTP_200_OK)
 
 
-class CourseMaterialListCreateView(generics.ListCreateAPIView):
+class CourseMaterialListCreateView(PublicCacheMixin, generics.ListCreateAPIView):
     serializer_class = CourseMaterialSerializer
     filterset_fields = ["college_id", "department", "level", "course_code", "kind", "session"]
     search_fields = ["title", "course_code", "course_title", "department"]
+    cache_max_age = 30
+    cache_s_maxage = 180
+    cache_swr = 1800
 
     def get_permissions(self):
         if self.request.method == "POST":

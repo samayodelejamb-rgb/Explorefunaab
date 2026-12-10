@@ -18,7 +18,7 @@ import {
 import { AppShell } from "@/components/app-shell";
 import { PageHeader } from "@/components/page-header";
 import { SectionHeader } from "@/components/home/section-header";
-import { apiRequest, unwrapList } from "@/lib/api";
+import { fetchWithSWR, unwrapList } from "@/lib/api";
 import { mapApiAnnouncement } from "@/lib/media-utils";
 import {
   formatScopeLabel,
@@ -63,7 +63,7 @@ export default function AcademicsPage() {
   const [day, setDay] = useState("Monday");
   const [notices, setNotices] = useState([]);
   const [loadingNotices, setLoadingNotices] = useState(true);
-  const { courseMaterials } = useAdminStore();
+  const { courseMaterials, ensureMaterialsLoaded } = useAdminStore();
   const {
     college: studentCollege,
     department: studentDepartment,
@@ -76,11 +76,20 @@ export default function AcademicsPage() {
   } = useMyAcademics();
 
   useEffect(() => {
+    ensureMaterialsLoaded();
+  }, [ensureMaterialsLoaded]);
+
+  useEffect(() => {
     let active = true;
-    apiRequest("/announcements/?page_size=8", { auth: false }).then((res) => {
-      if (!active) return;
-      if (res.ok) setNotices(unwrapList(res.data).map(mapApiAnnouncement));
-      setLoadingNotices(false);
+    fetchWithSWR("/announcements/?page_size=8", {
+      ttlMs: 120_000,
+      onData: (data) => {
+        if (!active) return;
+        setNotices(unwrapList(data).map(mapApiAnnouncement));
+        setLoadingNotices(false);
+      },
+    }).then(() => {
+      if (active) setLoadingNotices(false);
     });
     return () => {
       active = false;

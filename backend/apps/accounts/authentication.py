@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 @lru_cache(maxsize=4)
 def get_jwks_client(jwks_url: str) -> PyJWKClient:
-    return PyJWKClient(jwks_url, cache_keys=True, lifespan=3600)
+    return PyJWKClient(jwks_url, cache_keys=True, lifespan=3600, timeout=8)
 
 
 class NeonJWTAuthentication(BaseAuthentication):
@@ -60,15 +60,17 @@ class NeonJWTAuthentication(BaseAuthentication):
         auth_user_id = payload["sub"]
         email = (payload.get("email") or "").lower().strip()
 
-        profile, _ = UserProfile.objects.get_or_create(
-            auth_user_id=auth_user_id,
-            defaults={
-                "email": email or f"{auth_user_id}@pending.local",
-                "full_name": payload.get("name") or (email.split("@")[0] if email else "FUNAAB User"),
-                "role": UserProfile.Role.STUDENT,
-                "status": UserProfile.Status.ACTIVE,
-            },
-        )
+        profile = UserProfile.objects.filter(auth_user_id=auth_user_id).first()
+        if profile is None:
+            profile, _ = UserProfile.objects.get_or_create(
+                auth_user_id=auth_user_id,
+                defaults={
+                    "email": email or f"{auth_user_id}@pending.local",
+                    "full_name": payload.get("name") or (email.split("@")[0] if email else "FUNAAB User"),
+                    "role": UserProfile.Role.STUDENT,
+                    "status": UserProfile.Status.ACTIVE,
+                },
+            )
 
         if profile.status == UserProfile.Status.SUSPENDED:
             raise AuthenticationFailed("This account has been suspended by an administrator.")

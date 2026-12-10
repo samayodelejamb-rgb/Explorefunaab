@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { ListChecks } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { PageHeader } from "@/components/page-header";
@@ -9,7 +10,11 @@ import { PublishedTimetableCard } from "@/components/published-timetable-card";
 import { useAdminStore } from "@/lib/admin-store";
 
 export default function AdminTimetableUpdatesPage() {
-  const { timetableUpdates, publishTimetableUpdate, deleteTimetableUpdate } = useAdminStore();
+  const { timetableUpdates, publishTimetableUpdate, deleteTimetableUpdate, ensureTimetablesLoaded } = useAdminStore();
+
+  useEffect(() => {
+    ensureTimetablesLoaded({ bypassProxy: true });
+  }, [ensureTimetablesLoaded]);
 
   return (
     <AdminShell>
