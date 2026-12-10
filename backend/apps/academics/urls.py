@@ -1,9 +1,11 @@
 from django.urls import path
 from apps.academics.views import (
     ActiveTimetableView,
+    AssistantContextView,
     CollegeListView,
     CourseMaterialDetailView,
     CourseMaterialDownloadView,
+    CourseMaterialExtractView,
     CourseMaterialListCreateView,
     MaterialUploadUrlView,
     TimetableDetailView,
@@ -12,6 +14,7 @@ from apps.academics.views import (
 
 urlpatterns = [
     path("academics/colleges/", CollegeListView.as_view(), name="academics-colleges"),
+    path("academics/assistant-context/", AssistantContextView.as_view(), name="academics-assistant-context"),
     path("academics/timetable/", ActiveTimetableView.as_view(), name="academics-active-timetable"),
     path("academics/timetables/", TimetablePublishListView.as_view(), name="academics-timetables"),
     path("academics/timetables/<uuid:pk>/", TimetableDetailView.as_view(), name="academics-timetable-detail"),
@@ -19,4 +22,5 @@ urlpatterns = [
     path("academics/materials/", CourseMaterialListCreateView.as_view(), name="academics-materials"),
     path("academics/materials/<uuid:pk>/", CourseMaterialDetailView.as_view(), name="academics-material-detail"),
     path("academics/materials/<uuid:pk>/download/", CourseMaterialDownloadView.as_view(), name="academics-material-download"),
+    path("academics/materials/<uuid:pk>/extract/", CourseMaterialExtractView.as_view(), name="academics-material-extract"),
 ]

@@ -20,6 +20,8 @@ export const FEATURES = {
   // then they directly publish timetable updates and course materials for
   // their own college.
   collegePresidents: true,
+  // FUNAAB AI campus & study assistant (/assistant).
+  assistant: true,
   // Star ratings / review counts. Placeholder numbers until a real review
   // system exists.
   ratings: false,
@@ -27,6 +29,7 @@ export const FEATURES = {
 
 // Which flag guards which route, so navigation can hide dead links in one place.
 const ROUTE_FLAGS = {
+  "/assistant": "assistant",
   "/tickets": "ticketing",
   "/communities": "communities",
   "/admin/analytics": "adminAnalytics",

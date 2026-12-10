@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, ArrowRight, CalendarDays } from "lucide-react";
+import { Search, ArrowRight, CalendarDays, Sparkles } from "lucide-react";
 import { Photo } from "@/components/photo";
 import { useAuth } from "@/lib/auth-context";
+import { FEATURES } from "@/lib/features";
 
 const SHORTCUTS = ["Timetable", "Past questions", "Suya", "Lecture halls"];
 
@@ -83,6 +85,14 @@ export function HeroBanner() {
           </form>
 
           <div className="scroll-row mt-3 flex gap-2 overflow-x-auto">
+            {FEATURES.assistant && (
+              <Link
+                href="/assistant"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-400 px-3 py-1 text-xs font-semibold text-[#0A2717] shadow-sm transition hover:bg-accent-500"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Ask FUNAAB AI
+              </Link>
+            )}
             {SHORTCUTS.map((t) => (
               <button
                 key={t}

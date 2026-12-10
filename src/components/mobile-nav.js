@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, GraduationCap, CalendarDays, ShoppingBag, Compass, Users } from "lucide-react";
+import { Home, Sparkles, GraduationCap, CalendarDays, ShoppingBag, Compass, Users } from "lucide-react";
 import { routeEnabled } from "@/lib/features";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
+  { href: "/assistant", label: "AI", icon: Sparkles },
   { href: "/academics", label: "Academics", icon: GraduationCap },
   { href: "/events", label: "Events", icon: CalendarDays },
   { href: "/marketplace", label: "Market", icon: ShoppingBag },

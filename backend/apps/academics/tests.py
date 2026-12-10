@@ -1,0 +1,138 @@
+import io
+import uuid
+from unittest.mock import MagicMock, patch
+
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from apps.academics.models import College, Course, CourseMaterial, TimetablePackage, TimetableSlot
+from apps.accounts.models import UserProfile
+
+
+def _build_minimal_pdf_bytes(text: str) -> bytes:
+    """Create a valid single-page uncompressed PDF containing searchable text."""
+    escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    stream = f"BT\n/F1 12 Tf\n72 720 Td\n({escaped}) Tj\nET\n".encode("latin-1")
+    objects = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /MediaBox [0 0 612 792] /Contents 5 0 R >>\nendobj\n",
+        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+        f"5 0 obj\n<< /Length {len(stream)} >>\nstream\n".encode("latin-1") + stream + b"endstream\nendobj\n",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for obj in objects:
+        offsets.append(len(out))
+        out.extend(obj)
+    xref_pos = len(out)
+    out.extend(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode("latin-1"))
+    for off in offsets:
+        out.extend(f"{off:010d} 00000 n \n".encode("latin-1"))
+    out.extend(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("latin-1")
+    )
+    return bytes(out)
+
+
+class AcademicsAssistantTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.college = College.objects.create(id="COLCOMPS", name="College of Computing Sciences")
+        self.student = UserProfile.objects.create(
+            auth_user_id=uuid.uuid4(),
+            email="student@funaab.edu.ng",
+            full_name="Tolu Student",
+            role=UserProfile.Role.STUDENT,
+            status=UserProfile.Status.ACTIVE,
+            college_id="COLCOMPS",
+            department="Computer Science",
+            level="300",
+        )
+        self.pkg = TimetablePackage.objects.create(
+            college=self.college,
+            semester_label="Harmattan 2026",
+            author=self.student,
+            author_name="COLCOMPS Rep",
+        )
+        Course.objects.create(
+            package=self.pkg,
+            code="CSC 301",
+            title="Data Structures & Algorithms",
+            units=3,
+            lecturer="Dr. Adewale",
+            department="Computer Science",
+            level="300",
+        )
+        TimetableSlot.objects.create(
+            package=self.pkg,
+            day="Monday",
+            time="8:00 AM - 10:00 AM",
+            course="CSC 301",
+            venue="COLCOMPS Auditorium",
+            department="Computer Science",
+            level="300",
+        )
+        self.material = CourseMaterial.objects.create(
+            college=self.college,
+            department="Computer Science",
+            level="300",
+            course_code="CSC 301",
+            course_title="Data Structures & Algorithms",
+            title="Dijkstra Shortest Path Notes",
+            kind=CourseMaterial.Kind.LECTURE_NOTES,
+            session="2025/2026",
+            file_key="materials/COLCOMPS/CSC301/notes.pdf",
+            format="PDF",
+            uploaded_by="COLCOMPS Rep",
+            scan_status=CourseMaterial.ScanStatus.CLEAN,
+        )
+
+    def test_assistant_endpoints_require_authentication(self):
+        self.assertEqual(self.client.get("/api/v1/academics/assistant-context/").status_code, 401)
+        self.assertEqual(
+            self.client.get(f"/api/v1/academics/materials/{self.material.id}/extract/").status_code,
+            401,
+        )
+
+    @override_settings(
+        AWS_ENDPOINT_URL_S3="https://storage.example.neon.tech",
+        NEON_PRIVATE_BUCKET="explorefunaab",
+    )
+    @patch("apps.academics.assistant.get_neon_s3_client")
+    def test_extract_material_parses_pdf_and_caches(self, mock_s3_factory):
+        pdf_bytes = _build_minimal_pdf_bytes(
+            "Binary trees and Dijkstra shortest path complexity O(E log V) in CSC 301."
+        )
+        fake_client = MagicMock()
+        fake_client.get_object.return_value = {"Body": io.BytesIO(pdf_bytes)}
+        mock_s3_factory.return_value = fake_client
+
+        self.client.force_authenticate(user=self.student)
+        res = self.client.get(
+            f"/api/v1/academics/materials/{self.material.id}/extract/",
+            {"q": "Dijkstra"},
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["source"], "pdf")
+        self.assertEqual(res.data["total_pages"], 1)
+        self.assertIn("Dijkstra shortest path", res.data["excerpt"])
+        fake_client.get_object.assert_called_once()
+
+        # Second query hits cache instead of fetching S3 again.
+        res2 = self.client.get(
+            f"/api/v1/academics/materials/{self.material.id}/extract/",
+            {"q": "Binary trees"},
+        )
+        self.assertEqual(res2.status_code, 200)
+        self.assertEqual(fake_client.get_object.call_count, 1)
+
+        # Assistant context combines student timetable and material match.
+        ctx_res = self.client.get("/api/v1/academics/assistant-context/", {"q": "CSC 301"})
+        self.assertEqual(ctx_res.status_code, 200)
+        self.assertEqual(ctx_res.data["profile"]["college_id"], "COLCOMPS")
+        self.assertEqual(len(ctx_res.data["timetable"]["courses"]), 1)
+        self.assertEqual(len(ctx_res.data["materials"]), 1)
+        self.assertIn("Dijkstra shortest path", ctx_res.data["materials"][0]["excerpt"])

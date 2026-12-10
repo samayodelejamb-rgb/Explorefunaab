@@ -1,14 +1,15 @@
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.accounts.models import UserProfile
 from apps.accounts.permissions import IsApprovedCollegePresidentOrAdmin
+from apps.academics.assistant import extract_material_content
 from apps.academics.models import College, Course, CourseMaterial, TimetablePackage, TimetableSlot
 from apps.academics.serializers import (
     CollegeSerializer,
@@ -49,63 +50,67 @@ def _row_matches_scope(row: dict, department: str, level: str) -> bool:
     return True
 
 
+def _resolve_active_timetable(college_id: str, department: str = "", level: str = "") -> dict:
+    clean_college = (college_id or "COLAMRUD").strip().upper()
+    clean_dept = (department or "").strip()
+    clean_level = (level or "").strip().upper()
+    if clean_level == "ALL":
+        clean_level = ""
+
+    cache_key = f"academics:timetables:{clean_college}"
+    packages = cache.get(cache_key)
+    if packages is None:
+        qs = (
+            TimetablePackage.objects.filter(college_id=clean_college, is_published=True)
+            .prefetch_related("courses", "timetable")[:25]
+        )
+        packages = TimetablePackageSerializer(qs, many=True).data
+        cache.set(cache_key, packages, timeout=1800)
+
+    if not packages:
+        return {"package": None, "courses": [], "timetable": []}
+
+    selected = None
+    if clean_dept or clean_level:
+        for pkg in packages:
+            if any(_row_matches_scope(c, clean_dept, clean_level) for c in pkg["courses"]) or any(
+                _row_matches_scope(s, clean_dept, clean_level) for s in pkg["timetable"]
+            ):
+                selected = pkg
+                break
+    else:
+        selected = packages[0]
+
+    if not selected:
+        return {"package": None, "courses": [], "timetable": []}
+
+    courses = [c for c in selected["courses"] if _row_matches_scope(c, clean_dept, clean_level)]
+    slots = [s for s in selected["timetable"] if _row_matches_scope(s, clean_dept, clean_level)]
+    return {
+        "package": {
+            "id": selected["id"],
+            "college_id": selected["college_id"],
+            "semester_label": selected["semester_label"],
+            "note": selected["note"],
+            "author_name": selected["author_name"],
+            "author_role": selected["author_role"],
+            "published_at": selected["published_at"],
+        },
+        "courses": courses,
+        "timetable": slots,
+    }
+
+
 class ActiveTimetableView(APIView):
     """Returns the newest published timetable package for a college (optionally filtered by department and level)."""
 
     permission_classes = [AllowAny]
 
     def get(self, request):
-        college_id = (request.query_params.get("college") or "COLAMRUD").strip().upper()
-        department = (request.query_params.get("department") or "").strip()
-        level = (request.query_params.get("level") or "").strip().upper()
-        if level == "ALL":
-            level = ""
-
-        cache_key = f"academics:timetables:{college_id}"
-        packages = cache.get(cache_key)
-        if packages is None:
-            qs = (
-                TimetablePackage.objects.filter(college_id=college_id, is_published=True)
-                .prefetch_related("courses", "timetable")[:25]
-            )
-            packages = TimetablePackageSerializer(qs, many=True).data
-            cache.set(cache_key, packages, timeout=1800)
-
-        if not packages:
-            return Response({"package": None, "courses": [], "timetable": []})
-
-        selected = None
-        if department or level:
-            for pkg in packages:
-                if any(_row_matches_scope(c, department, level) for c in pkg["courses"]) or any(
-                    _row_matches_scope(s, department, level) for s in pkg["timetable"]
-                ):
-                    selected = pkg
-                    break
-        else:
-            selected = packages[0]
-
-        if not selected:
-            return Response({"package": None, "courses": [], "timetable": []})
-
-        courses = [c for c in selected["courses"] if _row_matches_scope(c, department, level)]
-        slots = [s for s in selected["timetable"] if _row_matches_scope(s, department, level)]
-
-        return Response(
-            {
-                "package": {
-                    "id": selected["id"],
-                    "college_id": selected["college_id"],
-                    "semester_label": selected["semester_label"],
-                    "note": selected["note"],
-                    "author_name": selected["author_name"],
-                    "author_role": selected["author_role"],
-                    "published_at": selected["published_at"],
-                },
-                "courses": courses,
-                "timetable": slots,
-            }
-        )
+        college_id = request.query_params.get("college") or "COLAMRUD"
+        department = request.query_params.get("department") or ""
+        level = request.query_params.get("level") or ""
+        return Response(_resolve_active_timetable(college_id, department, level))
 
 
 class TimetablePublishListView(generics.ListCreateAPIView):
@@ -291,5 +296,96 @@ class CourseMaterialDownloadView(APIView):
                 "title": material.title,
                 "course_code": material.course_code,
                 "download_url": url,
+            }
+        )
+
+
+class CourseMaterialExtractView(APIView):
+    """Extracts cached PDF text excerpts from a verified course material for AI study assistance."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        material = generics.get_object_or_404(
+            CourseMaterial.objects.exclude(scan_status=CourseMaterial.ScanStatus.REJECTED),
+            pk=pk,
+        )
+        query = (request.query_params.get("q") or "").strip()
+        return Response(extract_material_content(material, query=query))
+
+
+class AssistantContextView(APIView):
+    """Returns the signed-in student's academic context, timetable, and matching material excerpts."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        query = (request.query_params.get("q") or "").strip()
+
+        timetable_data = (
+            _resolve_active_timetable(user.college_id, user.department, user.level)
+            if user.college_id
+            else {"package": None, "courses": [], "timetable": []}
+        )
+
+        qs = CourseMaterial.objects.exclude(scan_status=CourseMaterial.ScanStatus.REJECTED)
+        if query:
+            terms = [t for t in query.split() if len(t) >= 2]
+            term_filter = Q()
+            for term in terms[:5]:
+                term_filter |= (
+                    Q(course_code__icontains=term)
+                    | Q(course_title__icontains=term)
+                    | Q(title__icontains=term)
+                    | Q(kind__icontains=term)
+                    | Q(department__icontains=term)
+                )
+            if term_filter:
+                qs = qs.filter(term_filter)
+        elif user.college_id:
+            scoped = qs.filter(college_id=user.college_id)
+            if user.department:
+                dept_scoped = scoped.filter(Q(department__iexact=user.department) | Q(department=""))
+                if dept_scoped.exists():
+                    scoped = dept_scoped
+            if scoped.exists():
+                qs = scoped
+
+        matched = list(qs[:6])
+        materials_out = []
+        for idx, mat in enumerate(matched):
+            if query and idx < 2 and mat.file_key:
+                materials_out.append(extract_material_content(mat, query=query))
+            else:
+                materials_out.append(
+                    {
+                        "id": str(mat.id),
+                        "course_code": mat.course_code,
+                        "course_title": mat.course_title,
+                        "title": mat.title,
+                        "kind": mat.kind,
+                        "session": mat.session,
+                        "department": mat.department,
+                        "level": mat.level,
+                        "format": mat.format,
+                        "uploaded_by": mat.uploaded_by,
+                        "has_download": bool(mat.file_key),
+                        "source": "summary",
+                        "excerpt": f"{mat.course_code} — {mat.course_title}: {mat.title} ({mat.kind}, {mat.session}).",
+                    }
+                )
+
+        return Response(
+            {
+                "profile": {
+                    "full_name": user.full_name,
+                    "role": user.role,
+                    "college_id": user.college_id,
+                    "department": user.department,
+                    "level": user.level,
+                },
+                "timetable": timetable_data,
+                "materials": materials_out,
             }
         )
