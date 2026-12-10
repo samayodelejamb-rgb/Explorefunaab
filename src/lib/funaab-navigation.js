@@ -414,7 +414,14 @@ export function cleanNavigationTokens(text) {
 
 function matchEntryScore(textLower, tokens, entry) {
   let score = 0;
-  const haystack = `${entry.name} ${entry.category || ""} ${entry.zone || ""} ${entry.note || ""} ${(entry.aliases || []).join(" ")}`.toLowerCase();
+  const nameLower = String(entry.name || "").toLowerCase();
+  const haystack = `${nameLower} ${String(entry.category || "").toLowerCase()} ${String(entry.zone || "").toLowerCase()} ${String(entry.note || "").toLowerCase()} ${(entry.aliases || []).join(" ").toLowerCase()}`;
+
+  if (nameLower === textLower || (entry.aliases || []).some((a) => a.toLowerCase() === textLower)) {
+    score += 12;
+  } else if (nameLower && textLower.includes(nameLower)) {
+    score += 8;
+  }
 
   for (const alias of entry.aliases || []) {
     if (textLower.includes(alias.toLowerCase())) {
@@ -425,6 +432,10 @@ function matchEntryScore(textLower, tokens, entry) {
     if (haystack.includes(tok)) {
       score += 2;
     }
+  }
+
+  if (score > 0 && entry.category === "Lecture halls") {
+    score += 2;
   }
   return score;
 }
@@ -442,16 +453,14 @@ export function resolveCampusNavigation({ query, dbPlaces = [], timetableVenues 
   const tokens = cleanNavigationTokens(combinedQuery);
   const combinedLower = `${searchLower} ${venueTerms.join(" ").toLowerCase()}`.trim();
 
-  // Merge DB places + directory entries by matching id/name cleanly without duplicates.
+  // Merge DB places + directory entries by matching id/name strictly without alias bleed.
   const merged = [];
   const seenIds = new Set();
 
   for (const dbPlace of dbPlaces) {
+    const dbNameLower = String(dbPlace.name || "").trim().toLowerCase();
     const dirMatch = FUNAAB_HALL_DIRECTORY.find(
-      (d) =>
-        d.id === dbPlace.id ||
-        d.name.toLowerCase() === String(dbPlace.name || "").toLowerCase() ||
-        (d.aliases || []).some((a) => String(dbPlace.name || "").toLowerCase().includes(a))
+      (d) => d.id === dbPlace.id || d.name.toLowerCase() === dbNameLower
     );
     const mergedEntry = {
       id: dbPlace.id,
