@@ -227,3 +227,74 @@ class AcademicsAssistantTests(TestCase):
         self.assertGreaterEqual(len(r205_res.data["slots"]), 1)
         self.assertEqual(r205_res.data["slots"][0]["venue_meta"]["building"], "COLPLANT")
         self.assertEqual(r205_res.data["slots"][0]["venue_meta"]["floor"], "1st Floor")
+
+    def test_department_curriculum_sorting_across_colleges(self):
+        from collections import defaultdict
+        from apps.academics.timtec import (
+            FUNAAB_COLLEGES,
+            build_college_timetable_rows,
+            enrich_venue_info,
+            get_timtec_data,
+        )
+
+        data = get_timtec_data()
+        for slot in data["slots"]:
+            self.assertIsNotNone(enrich_venue_info(slot["venue"]), f"Missing venue metadata: {slot['venue']}")
+
+        rows_by_col = build_college_timetable_rows(FUNAAB_COLLEGES)
+
+        def courses_for(col_id, dept, lvl):
+            return {r[2] for r in rows_by_col[col_id] if r[0] == dept and r[1] == lvl}
+
+        # Non-life-science cohorts must never receive BIO 101/103/107 or PCP 191
+        csc_100 = courses_for("COLCOMPS", "Computer Science", "100")
+        self.assertIn("CSC 101/COS 101", csc_100)
+        self.assertTrue(all(not c.startswith(("BIO ", "PCP ")) for c in csc_100))
+
+        mce_100 = courses_for("COLENG", "Mechanical Engineering", "100")
+        self.assertIn("MEE 101", mce_100)
+        self.assertTrue(all(not c.startswith(("BIO ", "PCP ")) for c in mce_100))
+
+        # Computing 200 gets CCMAS shared core + department specialization
+        csc_200 = courses_for("COLCOMPS", "Computer Science", "200")
+        self.assertTrue({"COS 201", "CSC 209", "IFT 211", "SEN 201"}.issubset(csc_200))
+        cyb_200 = courses_for("COLCOMPS", "Cyber Security and Data Science", "200")
+        self.assertTrue({"COS 201", "CYB 201", "DTS 203", "SEN 201"}.issubset(cyb_200))
+
+        # Mechatronics 300 receives hybrid ELE + MCE courses (no empty 300)
+        mte_300 = courses_for("COLENG", "Mechatronics Engineering", "300")
+        self.assertGreaterEqual(len(mte_300), 10)
+        self.assertIn("ELE 301", mte_300)
+        self.assertIn("MCE 321", mte_300)
+
+        # Soil Science 300 gets B.Agric common core courses
+        sos_300 = courses_for("COLPLANT", "Soil Science and Land Management", "300")
+        self.assertGreaterEqual(len(sos_300), 10)
+        self.assertIn("AEM 301", sos_300)
+
+        # Geology 200 takes Earth/Physical Sciences instead of Agriculture
+        gly_200 = courses_for("COLERM", "Geology", "200")
+        self.assertIn("GLY 201", gly_200)
+        self.assertTrue(all(not c.startswith("AGR ") for c in gly_200))
+
+        # COLVET covers full DVM schedule across 100-600 without 300/600 gaps
+        for lvl in ("100", "200", "300", "400", "500", "600"):
+            self.assertGreaterEqual(len(courses_for("COLVET", "Veterinary Medicine", lvl)), 6)
+
+        # Biochemistry 200 includes Chemistry & Microbiology crossovers
+        bch_200 = courses_for("COLBIOS", "Biochemistry", "200")
+        self.assertTrue({"BCH 201", "CHM 211", "MCB 201"}.issubset(bch_200))
+
+        # Animal Nutrition does not receive Hospitality courses
+        ann_200 = courses_for("COLANIM", "Animal Nutrition", "200")
+        self.assertNotIn("HLM 201", ann_200)
+
+        # Ensure 100L 11 AM - 2 PM labs never collide inside any department
+        for col_id, _cname, depts in FUNAAB_COLLEGES:
+            for dept in depts:
+                slots_11_2 = defaultdict(list)
+                for r in rows_by_col[col_id]:
+                    if r[0] == dept and r[1] == "100" and r[7] == "11:00 AM - 2:00 PM":
+                        slots_11_2[r[6]].append(r[2])
+                for day, day_courses in slots_11_2.items():
+                    self.assertLessEqual(len(set(day_courses)), 1, f"Lab clash in {col_id}/{dept} on {day}: {day_courses}")

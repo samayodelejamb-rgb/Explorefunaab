@@ -140,7 +140,7 @@ export const FUNAAB_HALL_DIRECTORY = [
     category: "Lecture halls",
     zone: "Biosciences Corridor",
     shuttleStop: "COLBIOS Stop",
-    aliases: ["a 101", "a101", "colbios", "bch", "mcb", "pab lab", "paz lab"],
+    aliases: ["a 101", "a101", "ac 101", "colbios", "bch", "mcb", "pab lab", "paz lab"],
     steps: [
       "Take a shuttle from Camp Gate past Motion Ground to the Biosciences (COLBIOS) wing.",
       "Hall A 101 (300 capacity) is the main COLBIOS Auditorium.",
@@ -196,11 +196,11 @@ export const FUNAAB_HALL_DIRECTORY = [
   },
   {
     id: "colerm-block",
-    name: "COLERM Building (A 105, A110, A201, A215 & GLY LR 1–3)",
+    name: "COLERM Building (A 105, A110, A201, A203, A215 & GLY LR 1–3)",
     category: "Lecture halls",
     zone: "Environmental Resources Wing",
     shuttleStop: "COLERM Stop",
-    aliases: ["colerm", "a 105", "a105", "a 110", "a110", "a 201", "a201", "a 215", "a215", "gly lr", "gly lr 1", "gly lr 2", "gly lr 3"],
+    aliases: ["colerm", "a 105", "a105", "a 110", "a110", "a 201", "a201", "a 203", "a203", "a 215", "a215", "gly lr", "gly lr 1", "gly lr 2", "gly lr 3"],
     steps: [
       "Take a shuttle from Camp Gate along the college loop past Motion Ground and alight at COLERM.",
       "Ground Floor: A 105 (100) & A110 (110); 1st Floor: A201 & A215 (50 each); Phase 2: GLY LR 1–3 (50 each).",
@@ -308,7 +308,7 @@ export const FUNAAB_HALL_DIRECTORY = [
     category: "Lecture halls",
     zone: "Entrepreneurial Studies Wing",
     shuttleStop: "COLENDS / Enterprise Stop",
-    aliases: ["colends", "colends lr 1", "colends lr 2", "bam 400", "ets 400", "bfn 400", "eco 400", "acc 400", "acct 400", "lis lr", "colmas"],
+    aliases: ["colends", "colends lr 1", "colends lr 2", "bam 400", "ets 400", "bfn 400", "eco 400", "acc 400", "acct 400", "lis lr", "colmas", "colmas rm 2"],
     steps: [
       "Board a shuttle from Camp Gate inward along the campus avenue to COLENDS.",
       "Houses COLENDS LR 1 & 2 plus BAM/ETS/BFN/ECO/ACCT 400 Lecture Rooms (100 capacity each).",
@@ -332,7 +332,7 @@ export const FUNAAB_HALL_DIRECTORY = [
     category: "Lecture halls",
     zone: "SUB / CENTS Area",
     shuttleStop: "SUB / CENTS Stop",
-    aliases: ["cents", "cents aud", "cent aud", "icgns"],
+    aliases: ["cents", "cents aud", "cent aud", "icgns", "icgns lr"],
     steps: [
       "Take a shuttle from Camp Gate to the SUB / CENTS stop.",
       "CENTS AUD holds 240 capacity right beside Auditorium III in the SUB axis.",

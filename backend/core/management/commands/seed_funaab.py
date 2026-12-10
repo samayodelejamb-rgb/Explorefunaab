@@ -2,91 +2,11 @@ from django.core.cache import cache
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from apps.academics.models import College, Course, CourseMaterial, Department, TimetablePackage, TimetableSlot
-from apps.academics.timtec import build_college_timetable_rows
+from apps.academics.timtec import FUNAAB_COLLEGES as COLLEGES, build_college_timetable_rows
 from apps.events.models import Announcement, CampusEvent
 from apps.marketplace.models import Business, Product, StudentListing
 from apps.moderation.models import ModerationItem, Report
 from apps.places.models import CampusPlace, PlaceCategory
-
-COLLEGES = [
-    ("COLAMRUD", "College of Agricultural Management and Rural Development", [
-        "Agricultural Administration",
-        "Agricultural Economics and Farm Management",
-        "Agricultural Extension and Rural Development",
-    ]),
-    ("COLANIM", "College of Animal Science and Livestock Production", [
-        "Animal Breeding and Genetics",
-        "Animal Nutrition",
-        "Animal Physiology",
-        "Animal Production and Health",
-        "Pasture and Range Management",
-    ]),
-    ("COLPLANT", "College of Plant Science and Crop Production", [
-        "Crop Protection",
-        "Horticulture",
-        "Plant Breeding and Seed Technology",
-        "Plant Physiology and Crop Production",
-        "Soil Science and Land Management",
-    ]),
-    ("COLERM", "College of Environmental Resources Management", [
-        "Aquaculture and Fisheries Management",
-        "Environmental Management and Toxicology",
-        "Forestry and Wildlife Management",
-        "Water Resources Management and Agrometeorology",
-        "Geology",
-    ]),
-    ("COLFHEC", "College of Food Science and Human Ecology", [
-        "Food Science and Technology",
-        "Home Science and Management (including Clothing and Textile)",
-        "Hospitality and Tourism",
-        "Nutrition and Dietetics",
-    ]),
-    ("COLBIOS", "College of Biosciences", [
-        "Biochemistry",
-        "Microbiology",
-        "Pure and Applied Botany",
-        "Pure and Applied Zoology",
-        "Biotechnology, Public Health, and Medical Laboratory Science Programmes",
-    ]),
-    ("COLPHYS", "College of Physical Sciences", [
-        "Chemistry (and Industrial Chemistry)",
-        "Mathematics",
-        "Physics (and Geophysics)",
-        "Statistics",
-    ]),
-    ("COLCOMPS", "College of Computing Sciences", [
-        "Computer Science",
-        "Information Technology and ICT",
-        "Software Engineering and Information Systems",
-        "Cyber Security and Data Science",
-    ]),
-    ("COLENG", "College of Engineering", [
-        "Agricultural and Bio-Resources Engineering",
-        "Civil Engineering",
-        "Electrical and Electronics Engineering",
-        "Mechanical Engineering",
-        "Mechatronics Engineering",
-    ]),
-    ("COLENDS", "College of Entrepreneurial and Development Studies", [
-        "Accounting",
-        "Banking and Finance",
-        "Business Administration",
-        "Economics",
-        "Entrepreneurial Studies",
-        "Library and Information Science",
-    ]),
-    ("COLVET", "College of Veterinary Medicine", [
-        "Veterinary Anatomy",
-        "Veterinary Medicine",
-        "Veterinary Microbiology",
-        "Veterinary Parasitology and Entomology",
-        "Veterinary Pathology",
-        "Veterinary Pharmacology and Toxicology",
-        "Veterinary Physiology and Biochemistry",
-        "Veterinary Public Health and Preventive Medicine",
-        "Veterinary Surgery and Theriogenology",
-    ]),
-]
 
 PLACE_CATEGORIES = [
     ("lecture-halls", "Lecture halls"),
