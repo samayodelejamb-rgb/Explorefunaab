@@ -1,36 +1,62 @@
-"use client";
+import { HomeClient } from "@/components/home/home-client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@/lib/auth-context";
-import { LandingPage } from "@/components/landing-page";
-import { HomeDashboard } from "@/components/home/home-dashboard";
-import { BrandMark } from "@/components/brand-mark";
+export const metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
-export default function Home() {
-  const { session } = useAuth();
-  const router = useRouter();
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://explorefunaab.vercel.app/#website",
+      name: "Explore FUNAAB",
+      alternateName: ["ExploreFunaab", "Explore FUNAAB App"],
+      url: "https://explorefunaab.vercel.app/",
+      description:
+        "Student campus super-app for Federal University of Agriculture, Abeokuta (FUNAAB) featuring department timetables, lecture hall navigation, campus marketplace, events, and AI assistant.",
+      potentialAction: {
+        "@type": "SearchAction",
+        target: "https://explorefunaab.vercel.app/search?q={search_term_string}",
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://explorefunaab.vercel.app/#organization",
+      name: "Explore FUNAAB",
+      url: "https://explorefunaab.vercel.app/",
+      logo: "https://explorefunaab.vercel.app/icons/icon-512.png",
+      areaServed: {
+        "@type": "Place",
+        name: "Federal University of Agriculture, Abeokuta (FUNAAB), Alabata, Ogun State, Nigeria",
+      },
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Explore FUNAAB",
+      operatingSystem: "Android, iOS, Web",
+      applicationCategory: "EducationalApplication",
+      url: "https://explorefunaab.vercel.app/",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "NGN",
+      },
+    },
+  ],
+};
 
-  const isBusiness = session?.role === "business";
-
-  useEffect(() => {
-    if (isBusiness) {
-      router.replace("/business");
-    }
-  }, [isBusiness, router]);
-
-  // Still checking session or redirecting a business owner to /business
-  if (session === undefined || isBusiness) {
-    return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-bg">
-        <div className="h-10 w-10 animate-pulse">
-          <BrandMark size="md" />
-        </div>
-      </div>
-    );
-  }
-
-  if (session === null) return <LandingPage />;
-
-  return <HomeDashboard />;
+export default function HomePage() {
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+      />
+      <HomeClient />
+    </>
+  );
 }

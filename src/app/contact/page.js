@@ -5,6 +5,9 @@ import { InfoPageShell } from "@/components/info-page-shell";
 export const metadata = {
   title: "Contact & Support",
   description: "Report timetable or map issues, request account support, or apply as a FUNAAB business or College President.",
+  alternates: {
+    canonical: "/contact",
+  },
 };
 
 const SUPPORT_CHANNELS = [

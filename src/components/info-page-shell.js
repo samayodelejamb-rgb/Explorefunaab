@@ -42,10 +42,12 @@ export function InfoPageShell({ eyebrow, title, subtitle, updated, children }) {
         <div className="mx-auto flex max-w-4xl flex-col items-center justify-between gap-3 sm:flex-row">
           <p>Explore FUNAAB · Independent student platform for FUNAAB</p>
           <nav className="flex flex-wrap items-center gap-4 text-ink-soft">
-            <Link href="/privacy" className="transition hover:text-brand-700">Privacy Policy</Link>
-            <Link href="/terms" className="transition hover:text-brand-700">Terms of Use</Link>
-            <Link href="/contact" className="transition hover:text-brand-700">Contact &amp; Support</Link>
-            <Link href="/" className="transition hover:text-brand-700">Home</Link>
+            <Link href="/timetable-guide" className="transition hover:text-brand-700">Timetables</Link>
+            <Link href="/campus-guide" className="transition hover:text-brand-700">Campus Guide</Link>
+            <Link href="/campus-market" className="transition hover:text-brand-700">Vendors</Link>
+            <Link href="/privacy" className="transition hover:text-brand-700">Privacy</Link>
+            <Link href="/terms" className="transition hover:text-brand-700">Terms</Link>
+            <Link href="/contact" className="transition hover:text-brand-700">Support</Link>
           </nav>
         </div>
       </footer>

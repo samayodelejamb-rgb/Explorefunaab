@@ -65,9 +65,12 @@ export const metadata = {
     description:
       "Sorted department timetables, lecture hall navigation, local marketplace, events, and FUNAAB AI.",
   },
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } }
+    : {}),
 };
 
-const THEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){var ms=document.querySelectorAll('meta[name="color-scheme"]');for(var i=0;i<ms.length;i++)ms[i].setAttribute("content",s);}}catch(e){}`;
+const THEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){var ms=document.querySelectorAll('meta[name="color-scheme"]');for(var i=0;i<ms.length;i++)ms[i].setAttribute("content",s);}if(localStorage.getItem("ef_auth_hint_v1")==="in")document.documentElement.dataset.authHint="in";}catch(e){}`;
 
 export default function RootLayout({ children }) {
   return (

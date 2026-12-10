@@ -24,7 +24,7 @@ export function BrandMark({ size = "md", className = "" }) {
         fill
         sizes="(max-width: 768px) 36px, 44px"
         className="object-contain"
-        priority
+        loading="eager"
       />
     </span>
   );

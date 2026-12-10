@@ -3,8 +3,21 @@ export default function robots() {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
-        disallow: ["/admin/", "/api/", "/business/", "/college-president/"],
+        allow: ["/", "/business/apply", "/college-president/apply"],
+        disallow: [
+          "/admin/",
+          "/api/",
+          "/profile",
+          "/tickets",
+          "/business/analytics",
+          "/business/orders",
+          "/business/products",
+          "/business/profile",
+          "/business/promotions",
+          "/business/reviews",
+          "/college-president/materials",
+          "/college-president/timetables",
+        ],
       },
     ],
     sitemap: "https://explorefunaab.vercel.app/sitemap.xml",

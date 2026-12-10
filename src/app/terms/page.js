@@ -4,6 +4,9 @@ import { InfoPageShell } from "@/components/info-page-shell";
 export const metadata = {
   title: "Terms of Use",
   description: "Guidelines for students, College Presidents, and campus businesses using Explore FUNAAB.",
+  alternates: {
+    canonical: "/terms",
+  },
 };
 
 const SECTIONS = [

@@ -4,6 +4,9 @@ import { InfoPageShell } from "@/components/info-page-shell";
 export const metadata = {
   title: "Privacy Policy",
   description: "How Explore FUNAAB handles student account details, campus timetables, backups, and device storage.",
+  alternates: {
+    canonical: "/privacy",
+  },
 };
 
 const SECTIONS = [

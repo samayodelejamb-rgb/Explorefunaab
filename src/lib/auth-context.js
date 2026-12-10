@@ -42,6 +42,7 @@ function writeCachedProfile(profile) {
         JSON.stringify({ profile, savedAt: Date.now() })
       );
       window.localStorage.setItem(AUTH_HINT_KEY, "in");
+      document.documentElement.dataset.authHint = "in";
     } else {
       window.localStorage.removeItem(PROFILE_CACHE_KEY);
     }
@@ -54,6 +55,11 @@ function setAuthHint(value) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(AUTH_HINT_KEY, value);
+    if (value === "in") {
+      document.documentElement.dataset.authHint = "in";
+    } else {
+      delete document.documentElement.dataset.authHint;
+    }
   } catch {
     // Ignore storage errors cleanly.
   }

@@ -146,7 +146,7 @@ export function LandingPage() {
   const upcomingEvents = events.slice(0, 4);
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
+    <div data-landing-shell className="flex min-h-screen flex-col bg-bg">
       {/* Nav */}
       <header className="sticky top-0 z-30 flex items-center gap-6 border-b border-line bg-surface/85 px-4 py-3 backdrop-blur-xl lg:px-8">
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
@@ -706,9 +706,9 @@ export function LandingPage() {
             <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-white/50">Quick Links</p>
             <ul className="flex flex-col gap-2 text-sm text-white/80">
               <li><Link href="/" className="transition hover:text-white">Home</Link></li>
-              <li><Link href="/academics" className="transition hover:text-white">Academics</Link></li>
-              <li><Link href="/explore" className="transition hover:text-white">Explore Campus</Link></li>
-              <li><Link href="/marketplace" className="transition hover:text-white">Marketplace</Link></li>
+              <li><Link href="/timetable-guide" className="transition hover:text-white">Timetable Guide</Link></li>
+              <li><Link href="/campus-guide" className="transition hover:text-white">Campus Halls Guide</Link></li>
+              <li><Link href="/campus-market" className="transition hover:text-white">Campus Vendors</Link></li>
               <li><Link href="/events" className="transition hover:text-white">Events</Link></li>
             </ul>
           </div>
