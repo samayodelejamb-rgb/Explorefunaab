@@ -37,9 +37,27 @@ const TIMETABLE_STOP_WORDS = [
 const HALL_CODE_PATTERN =
   /\b(acad(?:\s*[a-c]\d)?|jao\s*[123]|jja|nlt|eng[-\s]?aud|elt|mp\s*0?[1-4](?:\/04)?|mpl|mpb|rc\s*-?\d+|r\s*-?20[56]|a\s*-?\d{3}|aud\s*(?:i{1,3}|[123])|glr\s*(?:i{1,3}|[123])|(?:abe|mce)\s*lr|ane\s*(?:i{1,2}|[12])|cents(?:\s*aud)?|pisad(?:\s*aud)?|elbog(?:\s*i{1,2})?|mahmood|1000\s*cap(?:\s*lt)?|500\s*comp(?:\s*lab)?|colfhec\s*[123]?|colends(?:\s*lr\s*[12])?|cpl|cad|vet[-\s]?(?:aud|\d{3}|lab))\b/i;
 
+function normalizeCourseCodeText(text) {
+  return String(text || "").replace(/\b([A-Za-z]{2,4})\s*-?\s*(\d{3}(?:\s*\([A-G]\))?)\b/gi, (_, d, rest) => {
+    return `${d.toUpperCase()} ${rest.replace(/\s+/g, "").toUpperCase()}`;
+  });
+}
+
+function compactCourseCode(text) {
+  return String(text || "").replace(/[\s-]+/g, "").toLowerCase();
+}
+
+function formatLevelLabel(level) {
+  const clean = String(level || "").trim();
+  if (!clean) return "";
+  return /l$/i.test(clean) ? clean.toUpperCase() : `${clean}L`;
+}
+
 function extractNormalizedCourseCode(text) {
-  const match = String(text || "").match(/\b([A-Za-z]{2,4})\s*-?\s*(\d{3})\b/);
-  return match ? `${match[1].toUpperCase()} ${match[2]}` : null;
+  const match = String(text || "").match(/\b([A-Za-z]{2,4})\s*-?\s*(\d{3})(\s*\([A-G]\))?\b/i);
+  if (!match) return null;
+  const sec = match[3] ? ` ${match[3].trim().toUpperCase()}` : "";
+  return `${match[1].toUpperCase()} ${match[2]}${sec}`;
 }
 
 function materialMatchesCourse(mat, requestedCode) {
@@ -137,14 +155,16 @@ export function buildFunaabTools({ bearerToken }) {
         const profile = ctx.profile || {};
         const timetable = ctx.timetable || {};
         const targetDay = resolveRequestedDay(day);
-        const codeFilter = String(courseCode || "").trim().toLowerCase();
+        const codeFilter = compactCourseCode(courseCode);
 
         const courses = (timetable.courses || []).filter(
-          (c) => !codeFilter || `${c.code} ${c.title}`.toLowerCase().includes(codeFilter)
+          (c) =>
+            !codeFilter ||
+            compactCourseCode(`${c.code} ${c.title}`).includes(codeFilter)
         );
         const slots = (timetable.timetable || []).filter((s) => {
           if (targetDay && String(s.day || "").toLowerCase() !== targetDay.toLowerCase()) return false;
-          if (codeFilter && !String(s.course || "").toLowerCase().includes(codeFilter)) return false;
+          if (codeFilter && !compactCourseCode(s.course).includes(codeFilter)) return false;
           return true;
         });
 
@@ -182,10 +202,11 @@ export function buildFunaabTools({ bearerToken }) {
           return fetchBackendJson(`/academics/timtec/?${params.toString()}`);
         };
 
-        let data = await runLookup(query || "");
-        if (!(data.slots || []).length && query && !venue) {
-          const compactTerms = extractQueryTerms(query, TIMETABLE_STOP_WORDS).join(" ");
-          if (compactTerms && compactTerms.toLowerCase() !== String(query).trim().toLowerCase()) {
+        const normalizedQuery = normalizeCourseCodeText(query || "").trim();
+        let data = await runLookup(normalizedQuery);
+        if (!(data.slots || []).length && normalizedQuery && !venue) {
+          const compactTerms = extractQueryTerms(normalizedQuery, TIMETABLE_STOP_WORDS).join(" ");
+          if (compactTerms && compactTerms.toLowerCase() !== normalizedQuery.toLowerCase()) {
             data = await runLookup(compactTerms);
           }
         }
@@ -540,7 +561,7 @@ function detectIntent(text, recentMessages = []) {
   const wantsWednesdaySports =
     /\bsports?\b/i.test(lower) || /\bwednesday\b.*\b2\s*(?:pm|:00)?\b/i.test(lower);
 
-  const asksExplicitSchedule = /\b(timetable|schedule|timtec|when\s+(?:is|does)|today|tomorrow|monday|tuesday|wednesday|thursday|friday|lecturer|units?|registered\s+courses?|what\s+class|class(?:es)?\s+(?:today|tomorrow|on|in|hold)|sports?)\b/.test(
+  const asksExplicitSchedule = /\b(timetable|schedule|timtec|when\s+(?:next|is|does|are)|am\s+i\s+having|today|tomorrow|monday|tuesday|wednesday|thursday|friday|lecturer|units?|registered\s+courses?|what\s+class|class(?:es)?\s+(?:today|tomorrow|on|in|hold)|sports?)\b/.test(
     combinedLower
   );
   const asksSchedulePhrase = /\bmy\s+(?:courses?|classes?|lectures?)\b/.test(combinedLower);
@@ -548,8 +569,7 @@ function detectIntent(text, recentMessages = []) {
     /\b(my\s+(?:timetable|schedule|courses?|classes?|lectures?|next\s+class|day)|today'?s?\s+classes?|tomorrow'?s?\s+classes?|registered\s+courses?|lecturer|units?)\b/i.test(
       combinedLower
     );
-  const courseMatch = combinedForContext.match(/\b([A-Za-z]{2,4}\s*\d{3}(?:\s*\([A-G]\))?)\b/i);
-  const courseCode = courseMatch ? courseMatch[1].toUpperCase().replace(/\s+/g, " ") : undefined;
+  const courseCode = extractNormalizedCourseCode(combinedForContext) || undefined;
   const levelMatch = combinedForContext.match(/\b([1-6]00)\s*l(?:evel)?\b/i);
   const levelFilter = levelMatch ? `${levelMatch[1]}L` : undefined;
 
@@ -786,7 +806,7 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
 
   for (const { kind, out } of settled) {
     if (kind === "timetable") {
-      const deptScope = [out.profile?.level && `${out.profile.level}L`, out.profile?.department]
+      const deptScope = [formatLevelLabel(out.profile?.level), out.profile?.department]
         .filter(Boolean)
         .join(" · ");
       if (out.slots?.length === 1) {

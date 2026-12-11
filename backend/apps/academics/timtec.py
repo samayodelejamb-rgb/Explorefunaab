@@ -1138,7 +1138,7 @@ def search_master_timetable(
     data = get_timtec_data()
     slots = data.get("slots", [])
 
-    q_clean = (query or "").strip().lower()
+    q_clean = re.sub(r"\b([a-z]{2,4})-?(\d{3})\b", r"\1 \2", (query or "").strip().lower())
     q_tokens = [t for t in re.findall(r"[a-z0-9]+", q_clean) if len(t) >= 2]
     day_clean = (day or "").strip().lower()
     level_clean = canonicalize_level(level)

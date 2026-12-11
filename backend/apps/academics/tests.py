@@ -228,6 +228,11 @@ class AcademicsAssistantTests(TestCase):
         self.assertEqual(r205_res.data["slots"][0]["venue_meta"]["building"], "COLPLANT")
         self.assertEqual(r205_res.data["slots"][0]["venue_meta"]["floor"], "1st Floor")
 
+        unspaced_res = self.client.get("/api/v1/academics/timtec/", {"q": "Gns111"})
+        self.assertEqual(unspaced_res.status_code, 200)
+        self.assertGreaterEqual(len(unspaced_res.data["slots"]), 1)
+        self.assertEqual(unspaced_res.data["slots"][0]["course"], "GNS 111")
+
     def test_department_curriculum_sorting_across_colleges(self):
         from collections import defaultdict
         from apps.academics.timtec import (
