@@ -409,9 +409,6 @@ class AssistantContextView(APIView):
                     | Q(department__icontains=term)
                 )
             qs = qs.filter(term_filter)
-        elif query:
-            # Query contained only filler/study words without course codes or specific topics.
-            qs = qs.none()
         elif user.college_id:
             scoped = qs.filter(college_id=user.college_id)
             if user.department:
