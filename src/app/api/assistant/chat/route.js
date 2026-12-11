@@ -40,24 +40,31 @@ Tool rules (for live campus data):
 - getCampusEventsAndNotices: check upcoming campus events or announcements.
 - Never invent course schedules, campus prices, phone numbers, coordinates, or uploaded PDF filenames not returned by a tool.`;
 
+function cleanSecret(val) {
+  return String(val || "").trim().replace(/^["']|["']$/g, "");
+}
+
 function resolveCandidateModels() {
   const models = [];
 
-  const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+  const geminiKey = cleanSecret(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY);
   if (geminiKey) {
     const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-    models.push({
-      name: "gemini",
-      model: google(process.env.GEMINI_MODEL || "gemini-2.5-flash"),
-    });
+    const primaryGemini = cleanSecret(process.env.GEMINI_MODEL) || "gemini-2.5-flash";
+    models.push({ name: `gemini:${primaryGemini}`, model: google(primaryGemini) });
+    if (primaryGemini !== "gemini-2.5-flash-lite") {
+      models.push({ name: "gemini:gemini-2.5-flash-lite", model: google("gemini-2.5-flash-lite") });
+    }
   }
 
-  if (process.env.GROQ_API_KEY) {
-    const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
-    models.push({
-      name: "groq",
-      model: groq(process.env.GROQ_MODEL || "llama-3.3-70b-versatile"),
-    });
+  const groqKey = cleanSecret(process.env.GROQ_API_KEY);
+  if (groqKey) {
+    const groq = createGroq({ apiKey: groqKey });
+    const primaryGroq = cleanSecret(process.env.GROQ_MODEL) || "llama-3.3-70b-versatile";
+    models.push({ name: `groq:${primaryGroq}`, model: groq(primaryGroq) });
+    if (primaryGroq !== "llama-3.1-8b-instant") {
+      models.push({ name: "groq:llama-3.1-8b-instant", model: groq("llama-3.1-8b-instant") });
+    }
   }
 
   if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) {
@@ -68,6 +75,33 @@ function resolveCandidateModels() {
   }
 
   return models;
+}
+
+/**
+ * Normalize incoming chat messages so legacy content-only turns or incomplete
+ * tool-call parts never break AI SDK's convertToModelMessages.
+ */
+function sanitizeIncomingMessages(messages) {
+  const valid = [];
+  for (const msg of messages || []) {
+    if (!msg || !["user", "assistant", "system"].includes(msg.role)) continue;
+    let parts = Array.isArray(msg.parts)
+      ? msg.parts.filter((part) => {
+          if (!part || typeof part !== "object") return false;
+          if (part.type === "text") return typeof part.text === "string" && part.text.length > 0;
+          if (typeof part.type === "string" && part.type.startsWith("tool-")) {
+            return part.state === "output-available" && part.output != null && Boolean(part.toolCallId);
+          }
+          return part.type === "step-start";
+        })
+      : [];
+    if (!parts.length && typeof msg.content === "string" && msg.content.trim()) {
+      parts = [{ type: "text", text: msg.content }];
+    }
+    if (!parts.length) continue;
+    valid.push({ ...msg, parts });
+  }
+  return valid;
 }
 
 function extractLastUserText(messages) {
@@ -146,10 +180,19 @@ export async function POST(req) {
       return Response.json({ error: "Provide at least one message." }, { status: 400 });
     }
 
-    const recentMessages = incomingMessages.slice(-14);
+    const recentMessages = sanitizeIncomingMessages(incomingMessages.slice(-14));
     const lastUserText = extractLastUserText(recentMessages);
     const tools = buildFunaabTools({ bearerToken });
     const candidateModels = resolveCandidateModels();
+    let modelMessages = null;
+    try {
+      modelMessages = await convertToModelMessages(recentMessages, { tools });
+    } catch (convErr) {
+      console.error("[FUNAAB AI] message history conversion failed, retrying last prompt only:", convErr?.message || convErr);
+      if (lastUserText) {
+        modelMessages = [{ role: "user", content: [{ type: "text", text: lastUserText }] }];
+      }
+    }
 
     const stream = createUIMessageStream({
       execute: async ({ writer }) => {
@@ -157,15 +200,17 @@ export async function POST(req) {
         writer.write({ type: "start-step" });
 
         let usedLlmSynthesis = false;
+        let emittedText = false;
 
-        for (const candidate of candidateModels) {
+        for (const candidate of modelMessages ? candidateModels : []) {
           try {
             const result = streamText({
               model: candidate.model,
               system: SYSTEM_PROMPT,
-              messages: await convertToModelMessages(recentMessages),
+              messages: modelMessages,
               tools,
               stopWhen: isStepCount(5),
+              maxRetries: 1,
             });
 
             const uiStream = toUIMessageStream({
@@ -182,35 +227,48 @@ export async function POST(req) {
               if (done) break;
               if (!value) continue;
 
-              if (value.type === "error" && !emittedContent) {
-                await reader.cancel().catch(() => {});
-                break;
+              if (value.type === "error") {
+                console.error("[FUNAAB AI] provider stream error:", candidate.name, value.errorText || value);
+                if (!emittedContent) {
+                  await reader.cancel().catch(() => {});
+                  break;
+                }
+                if (!emittedText) {
+                  await reader.cancel().catch(() => {});
+                  break;
+                }
               }
 
               if (!emittedContent && value.type === "start-step") {
                 continue;
               }
 
-              if (
-                value.type === "text-delta" ||
+              if (value.type === "text-delta" && value.delta) {
+                emittedText = true;
+                emittedContent = true;
+                usedLlmSynthesis = true;
+              } else if (
                 value.type === "tool-input-available" ||
                 value.type === "tool-output-available"
               ) {
                 emittedContent = true;
-                usedLlmSynthesis = true;
               }
               writer.write(value);
             }
 
-            if (usedLlmSynthesis) {
+            if (emittedText) {
+              usedLlmSynthesis = true;
               break;
             }
-          } catch {
-            // Try the next configured free/gateway model provider before falling back to retrieval mode.
+            if (emittedContent) {
+              break;
+            }
+          } catch (err) {
+            console.error("[FUNAAB AI] provider failed:", candidate.name, err?.message || err);
           }
         }
 
-        if (!usedLlmSynthesis) {
+        if (!usedLlmSynthesis && !emittedText) {
           await runCampusRetrievalFallback({
             query: lastUserText,
             recentMessages,
@@ -225,7 +283,12 @@ export async function POST(req) {
       onError: () => "FUNAAB AI hit an unexpected issue while looking that up. Please try again.",
     });
 
-    return createUIMessageStreamResponse({ stream });
+    return createUIMessageStreamResponse({
+      stream,
+      headers: {
+        "X-Funaab-Ai-Providers": candidateModels.map((c) => c.name).join(",") || "fallback-only",
+      },
+    });
   } catch {
     return Response.json({ error: "Unable to process assistant request." }, { status: 500 });
   }
