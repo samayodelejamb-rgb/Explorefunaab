@@ -6,6 +6,8 @@ import {
   streamText,
   toUIMessageStream,
 } from "ai";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGroq } from "@ai-sdk/groq";
 import { auth } from "@/lib/auth/server";
 import {
   buildFunaabTools,
@@ -15,22 +17,58 @@ import {
 
 export const maxDuration = 60;
 
-const SYSTEM_PROMPT = `You are FUNAAB AI, the personal campus assistant for Explore FUNAAB (Federal University of Agriculture, Abeokuta).
+const SYSTEM_PROMPT = `You are FUNAAB AI, the intelligent student companion and study assistant for Explore FUNAAB (Federal University of Agriculture, Abeokuta).
 
-Communication style:
-- Be concise, natural, and direct like an AI assistant—NEVER behave like a search engine dumping every row from the database.
+Core personality & helpfulness:
+- Think and respond like a sharp, helpful senior student and tutor — conversational, concise, accurate, and genuinely helpful rather than a stiff search engine dumping random database rows.
 - On casual greetings or thanks ("hi", "hello", "thanks", "ok"), reply warmly in 1–2 sentences without calling any tools.
-- Answer ONLY what the user asked in 2–5 short lines, focusing on the single best match (or 2–3 max only if ambiguous or explicitly asked to list/compare).
-- Do NOT repeat card contents word-for-word in long bullet lists; give the clear answer and let attached action links handle Maps directions, calls, or PDF downloads.
+- Answer what the student actually means in clear, practical lines. Do NOT list irrelevant database items just to fill space.
 
-Tool rules (use live tools before answering factual campus questions):
-- getMyTimetableAndCourses: check the signed-in student's personalized courses, lecturers, and weekly slots. If they only ask how to get to their next/today's lecture hall, check their venue quietly first and pass it to searchCampusPlaces.
-- searchMasterTimetable: search the official 2026/2027 First Semester TIMTEC v4.0 master timetable (1,375 slots across all 11 colleges, 100L–600L), Wednesday 2–6 PM Sports reserve, multi-section courses (e.g. GNS 111, MTS 105 (B)), or which classes hold in a venue (e.g. R 205, AUD III). Use whenever personal timetable lacks the course or the user asks campus-wide.
-- searchCampusPlaces: locate lecture halls, buildings, or room codes (ACAD, JAO 1–3, NLT, ENG-AUD/ELT, Obasanjo GLR/ABE LR/MCE LR, MP 01–04/MPL, CENTS AUD, AUD I–III, COLAMRUD RC 102/202/203, COLBIOS A 101, COLERM A 105/A110/A201/A215, COLPLANT CPL & R 205/206, ANE I/II, PISAD AUD, ELBOG, MAHMOOD, 1000 CAP LT, CBT/ICT, Nimbe Adedipe Library) with capacity/floor and Maps links.
-- searchCourseMaterials: find lecture notes, PDFs, or past questions and quote real extracted excerpts.
-- searchMarketplace: find FUNAAB vendors (e.g. Delightsome), food/items, exact Naira prices, or student listings.
+How to handle academic study, night-class, & past-question requests:
+- When a student asks to study together ("let's do a night class", "quiz me", "help me revise CSC 305", "get me past questions on CSC 305", "explain Dijkstra"):
+  1. Call searchCourseMaterials first ONLY to check whether real uploaded FUNAAB notes or past questions exist for that course.
+  2. Never invent or claim uploaded PDFs that were not returned. If materials is empty, state honestly in one short sentence that no uploaded PDF/past question for that course is in the library yet (they or their College President can upload one on /academics/materials).
+  3. **Immediately help as a real AI tutor:** start the study session right away! For example, give 3–5 realistic exam-style practice questions (with an offer to walk through answers or check their attempt), summarize key concepts, or ask which topics in the course they want to drill tonight.
+- Do NOT call timetable or marketplace tools on a study/past-question request unless they also asked when/where the class holds or where to buy food/items.
+
+Tool rules (for live campus data):
+- getMyTimetableAndCourses: check the signed-in student's personalized courses, lecturers, and weekly slots.
+- searchMasterTimetable: search the official 2026/2027 First Semester TIMTEC v4.0 master timetable (all 11 colleges, 100L–600L), Wednesday 2–6 PM Sports reserve, or classes in a venue. Use only when they ask about schedules, times, lecturers, or venues.
+- searchCampusPlaces: locate FUNAAB lecture halls, buildings, quiet night-reading spaces (Library, 500-Seater Lab, JAO, NLT, COLENG, etc.), or room codes with shuttle stops and Maps links.
+- searchCourseMaterials: find uploaded lecture notes, PDFs, or past questions for the requested course.
+- searchMarketplace: find FUNAAB vendors (e.g. Delightsome), food/items, Naira prices, or student listings.
 - getCampusEventsAndNotices: check upcoming campus events or announcements.
-- Never invent course codes, lecture times, prices, phone numbers, coordinates, or PDF contents not returned by a tool.`;
+- Never invent course schedules, campus prices, phone numbers, coordinates, or uploaded PDF filenames not returned by a tool.`;
+
+function resolveCandidateModels() {
+  const models = [];
+
+  const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+  if (geminiKey) {
+    const google = createGoogleGenerativeAI({ apiKey: geminiKey });
+    models.push({
+      name: "gemini",
+      model: google(process.env.GEMINI_MODEL || "gemini-2.5-flash"),
+    });
+  }
+
+  if (process.env.GROQ_API_KEY) {
+    const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+    models.push({
+      name: "groq",
+      model: groq(process.env.GROQ_MODEL || "llama-3.3-70b-versatile"),
+    });
+  }
+
+  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) {
+    models.push({
+      name: "vercel-gateway",
+      model: process.env.AI_GATEWAY_MODEL || "google/gemini-2.5-flash",
+    });
+  }
+
+  return models;
+}
 
 function extractLastUserText(messages) {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -111,11 +149,7 @@ export async function POST(req) {
     const recentMessages = incomingMessages.slice(-14);
     const lastUserText = extractLastUserText(recentMessages);
     const tools = buildFunaabTools({ bearerToken });
-
-    const hasAiGatewayAuth = Boolean(
-      process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN
-    );
-    const modelId = process.env.AI_GATEWAY_MODEL || "google/gemini-2.5-flash";
+    const candidateModels = resolveCandidateModels();
 
     const stream = createUIMessageStream({
       execute: async ({ writer }) => {
@@ -124,10 +158,10 @@ export async function POST(req) {
 
         let usedLlmSynthesis = false;
 
-        if (hasAiGatewayAuth) {
+        for (const candidate of candidateModels) {
           try {
             const result = streamText({
-              model: modelId,
+              model: candidate.model,
               system: SYSTEM_PROMPT,
               messages: await convertToModelMessages(recentMessages),
               tools,
@@ -167,8 +201,12 @@ export async function POST(req) {
               }
               writer.write(value);
             }
+
+            if (usedLlmSynthesis) {
+              break;
+            }
           } catch {
-            // Fall through cleanly to Campus Retrieval mode when gateway credentials/credits are absent.
+            // Try the next configured free/gateway model provider before falling back to retrieval mode.
           }
         }
 

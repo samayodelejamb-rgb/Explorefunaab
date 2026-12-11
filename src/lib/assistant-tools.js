@@ -14,8 +14,11 @@ const MARKET_STOP_WORDS = [
 ];
 const MATERIAL_STOP_WORDS = [
   "course", "courses", "matching", "relevant", "note", "notes", "slide", "slides",
-  "material", "materials", "past", "question", "questions", "pq", "pdf", "handout",
-  "study", "exam", "summarize", "summary", "explain", "assignment",
+  "material", "materials", "past", "pastquestion", "pastquestions", "question",
+  "questions", "pq", "pqs", "pdf", "handout", "study", "exam", "exams", "test",
+  "quiz", "quizzes", "revise", "revision", "cram", "prep", "tutor", "teach",
+  "topic", "topics", "night", "class", "classes", "together", "lets", "let",
+  "kets", "example", "summarize", "summary", "explain", "assignment", "reading",
 ];
 const EVENT_STOP_WORDS = [
   "event", "events", "announcement", "announcements", "notice", "notices",
@@ -33,6 +36,20 @@ const TIMETABLE_STOP_WORDS = [
 
 const HALL_CODE_PATTERN =
   /\b(acad(?:\s*[a-c]\d)?|jao\s*[123]|jja|nlt|eng[-\s]?aud|elt|mp\s*0?[1-4](?:\/04)?|mpl|mpb|rc\s*-?\d+|r\s*-?20[56]|a\s*-?\d{3}|aud\s*(?:i{1,3}|[123])|glr\s*(?:i{1,3}|[123])|(?:abe|mce)\s*lr|ane\s*(?:i{1,2}|[12])|cents(?:\s*aud)?|pisad(?:\s*aud)?|elbog(?:\s*i{1,2})?|mahmood|1000\s*cap(?:\s*lt)?|500\s*comp(?:\s*lab)?|colfhec\s*[123]?|colends(?:\s*lr\s*[12])?|cpl|cad|vet[-\s]?(?:aud|\d{3}|lab))\b/i;
+
+function extractNormalizedCourseCode(text) {
+  const match = String(text || "").match(/\b([A-Za-z]{2,4})\s*-?\s*(\d{3})\b/);
+  return match ? `${match[1].toUpperCase()} ${match[2]}` : null;
+}
+
+function materialMatchesCourse(mat, requestedCode) {
+  if (!requestedCode) return true;
+  const compactRequested = requestedCode.replace(/\s+/g, "").toUpperCase();
+  const haystack = `${mat.course_code || ""} ${mat.course_title || ""} ${mat.title || ""}`
+    .replace(/[\s-]+/g, "")
+    .toUpperCase();
+  return haystack.includes(compactRequested);
+}
 
 function unwrapList(data) {
   if (Array.isArray(data)) return data;
@@ -219,52 +236,62 @@ export function buildFunaabTools({ bearerToken }) {
           };
         }
 
+        const requestedCourse = extractNormalizedCourseCode(query);
         const terms = extractQueryTerms(query, MATERIAL_STOP_WORDS);
 
         if (bearerToken) {
           const ctx = await fetchBackendJson(
-            `/academics/assistant-context/?q=${encodeURIComponent(query || "")}`,
+            `/academics/assistant-context/?q=${encodeURIComponent(requestedCourse || query || "")}`,
             { bearerToken }
           );
-          const rawMaterials = ctx.materials || [];
+          const rawMaterials = (ctx.materials || []).filter((m) =>
+            materialMatchesCourse(m, requestedCourse)
+          );
           const ranked = rankByTerms(
             rawMaterials,
-            terms,
+            requestedCourse ? [requestedCourse.replace(/\s+/g, ""), ...terms] : terms,
             (m) => [m.course_code, m.course_title, m.title, m.kind, m.department, m.excerpt],
-            2
+            3
           );
           return {
             query,
-            materials: ranked.length ? ranked : rawMaterials.slice(0, 2),
+            requestedCourse,
+            materials: requestedCourse ? rawMaterials.slice(0, 3) : ranked,
           };
         }
 
+        const searchStr = requestedCourse || terms.join(" ") || query || "";
         const listRes = await fetchBackendJson(
-          `/academics/materials/?search=${encodeURIComponent(terms.join(" ") || query || "")}&page_size=6`
+          `/academics/materials/?search=${encodeURIComponent(searchStr)}&page_size=6`
         );
-        const mapped = unwrapList(listRes).map((m) => ({
-          id: m.id,
-          course_code: m.course_code,
-          course_title: m.course_title,
-          title: m.title,
-          kind: m.kind,
-          session: m.session,
-          department: m.department,
-          level: m.level,
-          format: m.format,
-          uploaded_by: m.uploaded_by,
-          has_download: Boolean(m.file_key),
-          source: "summary",
-          excerpt: `${m.course_code} — ${m.course_title}: ${m.title} (${m.kind}, ${m.session}).`,
-        }));
+        const mapped = unwrapList(listRes)
+          .filter((m) => materialMatchesCourse(m, requestedCourse))
+          .map((m) => ({
+            id: m.id,
+            course_code: m.course_code,
+            course_title: m.course_title,
+            title: m.title,
+            kind: m.kind,
+            session: m.session,
+            department: m.department,
+            level: m.level,
+            format: m.format,
+            uploaded_by: m.uploaded_by,
+            has_download: Boolean(m.file_key),
+            source: "summary",
+            excerpt: `${m.course_code} — ${m.course_title}: ${m.title} (${m.kind}, ${m.session}).`,
+          }));
         return {
           query,
-          materials: rankByTerms(
-            mapped,
-            terms,
-            (m) => [m.course_code, m.course_title, m.title, m.kind, m.department],
-            2
-          ),
+          requestedCourse,
+          materials: requestedCourse
+            ? mapped.slice(0, 3)
+            : rankByTerms(
+                mapped,
+                terms,
+                (m) => [m.course_code, m.course_title, m.title, m.kind, m.department],
+                3
+              ),
         };
       },
     }),
@@ -487,7 +514,7 @@ function detectIntent(text, recentMessages = []) {
   const wantsMarket = /\b(food|eat|rice|shawarma|suya|beans|bread|amala|noodles|buy|shop|vendor|store|market|marketplace|price|cheap|affordable|under|below|budget|delightsome|drink|drinks|phone|laptop|calculator|listing|listings|used|secondhand)\b/.test(
     lower
   );
-  const wantsMaterials = /\b(material|materials|note|notes|slide|slides|past\s+question|past\s+questions|pq|pdf|handout|assignment|study|exam|summarize|summary|explain)\b/.test(
+  const wantsMaterials = /\b(material|materials|note|notes|slide|slides|past\s*-?\s*questions?|pastquestions?|pqs?|pdf|handout|assignment|study|revise|revision|exam|quiz|quizzes|cram|prep|tutor|night\s*class|summarize|summary|explain)\b/.test(
     lower
   );
   const wantsEvents = /\b(event|events|announcement|announcements|notice|notices|news|happening|upcoming|summit|hackathon|orientation)\b/.test(
@@ -646,7 +673,9 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
   const personalHasSlots = Boolean(timetableResult?.slots?.length);
   const needsMasterLookup =
     intent.asksMasterSchedule ||
-    (!personalHasSlots && (intent.courseCode || (intent.wantsTimetable && !intent.asksPersonalTimetable) || intent.wantsClassVenueNav));
+    (!personalHasSlots &&
+      ((intent.wantsTimetable && (intent.courseCode || !intent.asksPersonalTimetable)) ||
+        intent.wantsClassVenueNav));
 
   let masterResult = null;
   if (needsMasterLookup) {
@@ -706,8 +735,12 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
     calls.push(
       tools.searchCourseMaterials
         .execute({ query })
-        .then((out) => emitToolResult(writer, "searchCourseMaterials", { query }, out))
-        .then((out) => ({ kind: "materials", out }))
+        .then(async (out) => {
+          if (out?.materials?.length) {
+            await emitToolResult(writer, "searchCourseMaterials", { query }, out);
+          }
+          return { kind: "materials", out };
+        })
     );
   }
   if (intent.wantsPlaces) {
@@ -849,7 +882,11 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
           .join("\n");
         sections.push(lines);
       } else {
-        sections.push("No uploaded course materials or past questions matched that yet.");
+        sections.push(
+          out.requestedCourse
+            ? `No uploaded lecture notes or past questions for **${out.requestedCourse}** are in the repository yet (check **Course Materials** or ask your College Rep to upload one).`
+            : "No uploaded course materials or past questions matched that yet."
+        );
       }
     }
 

@@ -376,17 +376,29 @@ class AssistantContextView(APIView):
 
         qs = CourseMaterial.objects.exclude(scan_status=CourseMaterial.ScanStatus.REJECTED)
         stop_words = {
-            "a", "about", "an", "and", "any", "are", "can", "course", "courses",
-            "explain", "file", "files", "find", "for", "from", "get", "give",
-            "handout", "help", "how", "i", "in", "is", "lecture", "matching",
-            "material", "materials", "me", "my", "note", "notes", "of", "on",
-            "past", "pdf", "please", "pq", "question", "questions", "relevant",
-            "show", "slide", "slides", "study", "summarize", "summary", "the",
-            "to", "what", "with",
+            "a", "about", "an", "and", "any", "are", "can", "class", "classes",
+            "course", "courses", "cram", "do", "exam", "exams", "example", "explain",
+            "file", "files", "find", "for", "from", "get", "give", "handout", "help",
+            "how", "i", "in", "is", "kets", "lecture", "let", "lets", "matching",
+            "material", "materials", "me", "my", "night", "nightclass", "note", "notes",
+            "of", "on", "past", "pastquestion", "pastquestions", "pdf", "please", "pq",
+            "pqs", "prep", "prepare", "question", "questions", "quiz", "quizzes", "read",
+            "reading", "relevant", "revise", "revision", "semester", "show", "slide",
+            "slides", "study", "summarize", "summary", "teach", "test", "tests", "the",
+            "to", "together", "topic", "topics", "tutor", "what", "with",
         }
-        raw_terms = [t for t in re.findall(r"[A-Za-z0-9]+", query) if len(t) >= 2]
+        explicit_codes = re.findall(r"\b([A-Za-z]{2,4})\s*-?\s*(\d{3})\b", query)
+        raw_terms = [t for t in re.findall(r"[A-Za-z0-9]+", query) if len(t) >= 3]
         terms = [t for t in raw_terms if t.lower() not in stop_words]
-        if terms:
+
+        if explicit_codes:
+            code_filter = Q()
+            for dept, num in explicit_codes[:3]:
+                code_filter |= (Q(course_code__icontains=dept) & Q(course_code__icontains=num)) | (
+                    Q(title__icontains=dept) & Q(title__icontains=num)
+                )
+            qs = qs.filter(code_filter)
+        elif terms:
             term_filter = Q()
             for term in terms[:5]:
                 term_filter |= (
@@ -397,6 +409,9 @@ class AssistantContextView(APIView):
                     | Q(department__icontains=term)
                 )
             qs = qs.filter(term_filter)
+        elif query:
+            # Query contained only filler/study words without course codes or specific topics.
+            qs = qs.none()
         elif user.college_id:
             scoped = qs.filter(college_id=user.college_id)
             if user.department:
