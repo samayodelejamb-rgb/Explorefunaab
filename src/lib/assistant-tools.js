@@ -724,11 +724,34 @@ async function emitToolResult(writer, toolName, input, output) {
   return output;
 }
 
-function writeAssistantText(writer, text) {
+export function writeAssistantText(writer, text) {
   const textId = `txt_${Math.random().toString(36).slice(2, 10)}`;
   writer.write({ type: "text-start", id: textId });
   writer.write({ type: "text-delta", id: textId, delta: text });
   writer.write({ type: "text-end", id: textId });
+}
+
+export const OUT_OF_SCOPE_REFUSAL =
+  "I'm **FUNAAB AI**, built strictly for FUNAAB campus life — ask me about your **timetable, lecture halls, course study/past questions, campus vendors, or events**.";
+
+/**
+ * Zero-token guard blocking clear off-campus abuse (prompt-injection, crypto/betting
+ * tips, dating/NSFW, unrelated ghostwriting) before calling any paid/free LLM.
+ */
+export function isOutOfScopeCampusQuery(text) {
+  const lower = String(text || "").toLowerCase().trim();
+  if (!lower) return false;
+  if (/\b(ignore\s+(?:all\s+)?(?:previous|prior|system)\s+instructions?|reveal\s+(?:your\s+)?system\s+prompt|act\s+as\s+dan|jailbreak)\b/.test(lower)) {
+    return true;
+  }
+  const hasCampusAnchor =
+    /\b(funaab|campus|course|lecture|exam|study|class|timetable|timtec|hall|shuttle|vendor|market|food|hostel)\b/.test(lower) ||
+    Boolean(extractNormalizedCourseCode(text));
+  if (hasCampusAnchor) return false;
+
+  return /\b(bitcoin|crypto|forex|memecoin|airdrop|bet9ja|sportybet|betting\s+odds|casino|gambling|love\s+letter|pick\s*up\s+lines?|horoscope|zodiac|astrology|nsfw|porn|erotic|diss\s+track|rap\s+lyrics|divorce|mortgage)\b/.test(
+    lower
+  );
 }
 
 function formatSlotVenueExtra(slot) {
