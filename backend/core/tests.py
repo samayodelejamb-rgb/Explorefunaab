@@ -183,6 +183,7 @@ class BackupAndRestoreTests(TestCase):
             category=self.place_cat,
             note="Main student cafeteria",
         )
+        CampusEvent.objects.all().delete()
         self.event = CampusEvent.objects.create(
             title="SUG Tech Summit",
             category="Tech",

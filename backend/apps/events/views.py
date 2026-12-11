@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework import generics, serializers
 from rest_framework.permissions import AllowAny
@@ -45,7 +45,9 @@ class EventListView(PublicCacheMixin, generics.ListAPIView):
         cached = hot_get(cache_key, hot_ttl=30)
         if cached is not None:
             return Response(cached)
-        qs = CampusEvent.objects.filter(Q(event_date__isnull=True) | Q(event_date__gte=today))
+        qs = CampusEvent.objects.filter(Q(event_date__isnull=True) | Q(event_date__gte=today)).order_by(
+            F("event_date").asc(nulls_last=True), "-created_at"
+        )
         if category and category != "All":
             qs = qs.filter(category__iexact=category)
         data = CampusEventSerializer(qs, many=True).data

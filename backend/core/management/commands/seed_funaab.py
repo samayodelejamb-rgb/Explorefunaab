@@ -4,6 +4,7 @@ from django.db import transaction
 from apps.academics.models import College, Course, CourseMaterial, Department, TimetablePackage, TimetableSlot
 from apps.academics.timtec import FUNAAB_COLLEGES as COLLEGES, build_college_timetable_rows
 from apps.events.models import Announcement, CampusEvent
+from apps.events.seed_data import UPCOMING_EVENTS
 from apps.marketplace.models import Business, Product, StudentListing
 from apps.moderation.models import ModerationItem, Report
 from apps.places.models import CampusPlace, PlaceCategory
@@ -735,8 +736,6 @@ PAST_SEEDED_EVENT_TITLES = [
     "Agric Economics Dept Dinner",
 ]
 
-EVENTS = []
-
 MATERIALS = [
     ("COLAMRUD", "Agricultural Economics and Farm Management", "300L", "AEC 301", "Farm Management & Production Economics", "Farm Management: lecture notes, weeks 1 to 6", CourseMaterial.Kind.LECTURE_NOTES, "2025/2026", "PDF", "2.4 MB", "Prof. K. Sowunmi", "Lecturer"),
     ("COLAMRUD", "Agricultural Economics and Farm Management", "300L", "AEC 301", "Farm Management & Production Economics", "Farm Management past questions", CourseMaterial.Kind.PAST_QUESTIONS, "2023/2024", "PDF", "1.1 MB", "300L class rep", "Class rep"),
@@ -975,18 +974,10 @@ class Command(BaseCommand):
                 )
 
             CampusEvent.objects.filter(title__in=PAST_SEEDED_EVENT_TITLES).delete()
-            for title, cat, date_lbl, venue, price_lbl, interested, desc, img in EVENTS:
-                CampusEvent.objects.get_or_create(
-                    title=title,
-                    defaults={
-                        "category": cat,
-                        "date_label": date_lbl,
-                        "venue": venue,
-                        "price_label": price_lbl,
-                        "interested_count": interested,
-                        "description": desc,
-                        "image_key": img,
-                    },
+            for item in UPCOMING_EVENTS:
+                CampusEvent.objects.update_or_create(
+                    title=item["title"],
+                    defaults={k: v for k, v in item.items() if k != "title"},
                 )
 
             if not Announcement.objects.exists():
