@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { MapPin, Users, Check, Ticket, CalendarDays, Clock } from "lucide-react";
+import { MapPin, Users, Check, Ticket, CalendarDays, Clock, MessageCircle } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageHeader } from "@/components/page-header";
 import { FilterChip } from "@/components/filter-chip";
@@ -13,7 +13,7 @@ import { CardSkeletonGrid } from "@/components/card-skeleton-grid";
 import { useTickets } from "@/lib/tickets-context";
 import { eventCategories } from "@/lib/mock-data";
 import { fetchWithSWR, unwrapList } from "@/lib/api";
-import { mapApiEvent } from "@/lib/media-utils";
+import { buildEventTicketWhatsAppUrl, mapApiEvent } from "@/lib/media-utils";
 import { FEATURES } from "@/lib/features";
 
 const TONES = ["brand", "amber", "violet", "rose"];
@@ -41,6 +41,22 @@ function DateBadge({ e }) {
 
 function TicketButton({ e, large = false }) {
   const { getTicket, hasTicket } = useTickets();
+  const whatsappUrl = buildEventTicketWhatsAppUrl(e);
+  if (whatsappUrl) {
+    return (
+      <a
+        href={whatsappUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`inline-flex items-center gap-1.5 rounded-full bg-brand-600 font-semibold text-white transition hover:bg-brand-700 ${
+          large ? "px-6 py-2.5 text-sm" : "px-4 py-2 text-xs"
+        }`}
+      >
+        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+        {String(e.price || "").trim().toLowerCase() === "free" ? "RSVP on WhatsApp" : "Get Ticket"}
+      </a>
+    );
+  }
   if (!FEATURES.ticketing) return null;
   const owned = hasTicket(e.id);
   return (

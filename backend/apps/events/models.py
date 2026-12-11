@@ -10,6 +10,7 @@ class CampusEvent(models.Model):
     event_date = models.DateField(null=True, blank=True, db_index=True)
     venue = models.CharField(max_length=150)
     price_label = models.CharField(max_length=40, default="Free")
+    contact_phone = models.CharField(max_length=30, blank=True, default="")
     interested_count = models.PositiveIntegerField(default=0)
     description = models.TextField(blank=True, default="")
     image_key = models.CharField(max_length=500, blank=True, default="")

@@ -1,10 +1,11 @@
 "use client";
 
-import { Flame, MapPin, Users, Check, CalendarDays } from "lucide-react";
+import { Flame, MapPin, Users, Check, CalendarDays, MessageCircle } from "lucide-react";
 import { SectionHeader } from "@/components/home/section-header";
 import { Photo } from "@/components/photo";
 import { useTickets } from "@/lib/tickets-context";
 import { FEATURES } from "@/lib/features";
+import { buildEventTicketWhatsAppUrl } from "@/lib/media-utils";
 
 const TONES = ["brand", "amber", "violet", "rose"];
 
@@ -37,6 +38,7 @@ export function PopularEventsCarousel({ events, loading = false }) {
         <div className="scroll-row -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-3 pt-1">
         {events.map((e, i) => {
           const owned = hasTicket(e.id);
+          const whatsappUrl = buildEventTicketWhatsAppUrl(e);
           return (
             <article key={e.id} className="card card-lift group flex w-72 shrink-0 snap-start flex-col overflow-hidden">
               <div className="relative">
@@ -73,7 +75,17 @@ export function PopularEventsCarousel({ events, loading = false }) {
                   <Users className="h-3.5 w-3.5 shrink-0" /> {e.interested} interested
                 </p>
 
-                {FEATURES.ticketing && (
+                {whatsappUrl ? (
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-auto flex items-center justify-center gap-1.5 rounded-full bg-brand-600 py-2 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    {String(e.price || "").trim().toLowerCase() === "free" ? "RSVP on WhatsApp" : "Get Ticket"}
+                  </a>
+                ) : FEATURES.ticketing && (
                   <button
                     onClick={() => !owned && getTicket(e)}
                     disabled={owned}

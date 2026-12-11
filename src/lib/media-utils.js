@@ -129,11 +129,21 @@ export function mapApiEvent(e) {
     month: monthMatch ? monthMatch[1].toUpperCase() : "SOON",
     date: dateLabel || e.event_date || "TBA",
     venue: e.venue,
+    contactPhone: e.contact_phone || "",
     interested,
     price: String(e.price_label || "Free").replace(/^NGN\s+/i, "₦"),
     description: e.description || "",
     image: resolveMediaImage(e.image_url, e.image_key, "events", e.title),
   };
+}
+
+export function buildEventTicketWhatsAppUrl(event) {
+  if (!event?.contactPhone) return "";
+  const isFree = String(event.price || "").trim().toLowerCase() === "free";
+  const msg = isFree
+    ? `Hello, I'd like to RSVP for "${event.title}" (${event.date} at ${event.venue}) via Explore FUNAAB.`
+    : `Hello, I'd like to get a ticket for "${event.title}" (${event.date} at ${event.venue}, ${event.price}) via Explore FUNAAB.`;
+  return buildWhatsAppUrl(event.contactPhone, msg);
 }
 
 export function mapApiPlace(p) {

@@ -18,6 +18,7 @@ class CampusEventSerializer(serializers.ModelSerializer):
             "event_date",
             "venue",
             "price_label",
+            "contact_phone",
             "interested_count",
             "description",
             "image_key",
