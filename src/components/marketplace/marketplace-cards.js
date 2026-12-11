@@ -1,10 +1,11 @@
 "use client";
 
-import { ShoppingBag, Star, Clock, BadgeCheck, Store, MapPin, Phone } from "lucide-react";
+import { ShoppingBag, Star, Clock, BadgeCheck, Store, MapPin, MessageCircle } from "lucide-react";
 import { Photo } from "@/components/photo";
 import { ReportButton } from "@/components/report-button";
 import { FEATURES } from "@/lib/features";
 import { getInitials } from "@/lib/format";
+import { buildWhatsAppUrl } from "@/lib/media-utils";
 
 const TONES = ["brand", "amber", "violet", "rose"];
 
@@ -237,9 +238,17 @@ export function StudentListingCard({ item, index, contactOpen, onToggleContact }
             )}
             {item.phone ? (
               <p className="flex items-center gap-1.5">
-                <Phone className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
-                <a href={`tel:${item.phone.replace(/\s+/g, "")}`} className="font-semibold text-brand-700 hover:underline">
-                  {item.phone}
+                <MessageCircle className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+                <a
+                  href={buildWhatsAppUrl(
+                    item.phone,
+                    `Hello ${item.seller || "there"}, I'm interested in "${item.title}" on Explore FUNAAB.`
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-brand-700 hover:underline"
+                >
+                  WhatsApp · {item.phone}
                 </a>
               </p>
             ) : (

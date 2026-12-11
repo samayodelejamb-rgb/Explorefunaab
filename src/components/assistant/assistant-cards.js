@@ -9,10 +9,11 @@ import {
   FileText,
   GraduationCap,
   MapPin,
-  Phone,
+  MessageCircle,
   ShoppingBag,
   Store,
 } from "lucide-react";
+import { buildWhatsAppUrl } from "@/lib/media-utils";
 
 function renderInlineFormatting(line) {
   const segments = String(line || "").split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -212,10 +213,15 @@ function MarketplaceCard({ data }) {
           <span className="text-ink-soft">· {p.businessName}</span>
           {p.businessPhone && (
             <a
-              href={`tel:${p.businessPhone}`}
+              href={buildWhatsAppUrl(
+                p.businessPhone,
+                `Hello ${p.businessName}, I saw ${p.name} (${p.price}) on Explore FUNAAB.`
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline"
             >
-              <Phone className="h-3 w-3" aria-hidden="true" /> Call
+              <MessageCircle className="h-3 w-3" aria-hidden="true" /> WhatsApp
             </a>
           )}
         </div>

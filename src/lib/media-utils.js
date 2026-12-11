@@ -1,5 +1,20 @@
 import { formatNaira } from "@/lib/business-portal-context";
 
+export function buildWhatsAppUrl(phone, message = "") {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  const normalized =
+    digits.startsWith("0") && digits.length === 11
+      ? `234${digits.slice(1)}`
+      : digits.startsWith("234")
+        ? digits
+        : digits.length === 10
+          ? `234${digits}`
+          : digits;
+  const textParam = message ? `?text=${encodeURIComponent(message)}` : "";
+  return `https://wa.me/${normalized}${textParam}`;
+}
+
 export function resolveMediaImage(imageUrl, imageKey, folder, title) {
   if (imageUrl) return imageUrl;
   if (imageKey) {

@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Store, X, MapPin, Clock, Phone, Globe, Package, Plus, Minus, Copy, Check } from "lucide-react";
+import { Store, X, MapPin, Clock, MessageCircle, Globe, Package, Plus, Minus, Copy, Check } from "lucide-react";
 import { FilterChip } from "@/components/filter-chip";
 import { Photo } from "@/components/photo";
 import { formatNaira } from "@/lib/business-portal-context";
-import { resolveMediaImage } from "@/lib/media-utils";
+import { buildWhatsAppUrl, resolveMediaImage } from "@/lib/media-utils";
 
 function toProductSummary(p) {
   return {
@@ -97,21 +97,32 @@ export function StorefrontModalContent({
     });
   }
 
-  async function handleCopyOrder() {
-    if (bagEntries.length === 0) return;
-    const lines = [
-      `Order inquiry for ${shownName}:`,
+  function buildOrderText() {
+    if (bagEntries.length === 0) return "";
+    return [
+      `Hello ${shownName}, I'd like to order from Explore FUNAAB:`,
       ...bagEntries.map((e) => `- ${e.qty}x ${e.product.name} (${formatNaira(e.lineTotalKobo)})`),
       `Estimated total: ${formatNaira(bagTotalKobo)}`,
-    ];
+    ].join("\n");
+  }
+
+  async function handleCopyOrder() {
+    const orderText = buildOrderText();
+    if (!orderText) return;
     try {
-      await navigator.clipboard.writeText(lines.join("\n"));
+      await navigator.clipboard.writeText(orderText);
       setCopiedOrder(true);
       setTimeout(() => setCopiedOrder(false), 2500);
     } catch {
       setCopiedOrder(false);
     }
   }
+
+  const vendorWhatsAppInfoUrl = buildWhatsAppUrl(
+    shownPhone,
+    `Hello ${shownName}, I found your business on Explore FUNAAB.`
+  );
+  const vendorWhatsAppOrderUrl = buildWhatsAppUrl(shownPhone, buildOrderText());
 
   return (
     <div className="flex max-h-[86dvh] flex-col">
@@ -165,9 +176,14 @@ export function StorefrontModalContent({
           )}
           {shownPhone && (
             <p className="flex items-center gap-2">
-              <Phone className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
-              <a href={`tel:${shownPhone.replace(/\s+/g, "")}`} className="font-medium text-brand-700 hover:underline">
-                {shownPhone}
+              <MessageCircle className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+              <a
+                href={vendorWhatsAppInfoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-brand-700 hover:underline"
+              >
+                WhatsApp · {shownPhone}
               </a>
             </p>
           )}
@@ -297,12 +313,14 @@ export function StorefrontModalContent({
                 </>
               )}
             </button>
-            {shownPhone && (
+            {vendorWhatsAppOrderUrl && (
               <a
-                href={`tel:${shownPhone.replace(/\s+/g, "")}`}
+                href={vendorWhatsAppOrderUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-brand-700"
               >
-                <Phone className="h-3.5 w-3.5" aria-hidden="true" /> Call vendor
+                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" /> WhatsApp vendor
               </a>
             )}
           </div>
