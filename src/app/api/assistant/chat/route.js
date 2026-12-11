@@ -44,41 +44,138 @@ Tool rules (for live campus data):
 - getCampusEventsAndNotices: check upcoming campus events or announcements.
 - Never invent course schedules, campus prices, phone numbers, coordinates, or uploaded PDF filenames not returned by a tool.`;
 
+const DISCOVERY_CACHE_TTL_MS = 60 * 60 * 1000;
+let discoveryCache = { at: 0, models: [] };
+
 function cleanSecret(val) {
   return String(val || "").trim().replace(/^["']|["']$/g, "");
 }
 
+function getProviderClients() {
+  const geminiKey = cleanSecret(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY);
+  const groqKey = cleanSecret(process.env.GROQ_API_KEY);
+  return {
+    geminiKey,
+    groqKey,
+    google: geminiKey ? createGoogleGenerativeAI({ apiKey: geminiKey }) : null,
+    groq: groqKey ? createGroq({ apiKey: groqKey }) : null,
+  };
+}
+
+function pushUniqueModels(list, prefix, client, ids) {
+  const seen = new Set(list.map((m) => m.name));
+  for (const id of ids) {
+    if (!id) continue;
+    const name = `${prefix}:${id}`;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    list.push({ name, model: client(id) });
+  }
+}
+
 function resolveCandidateModels() {
   const models = [];
+  const { google, groq } = getProviderClients();
 
-  const geminiKey = cleanSecret(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY);
-  if (geminiKey) {
-    const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-    const primaryGemini = cleanSecret(process.env.GEMINI_MODEL) || "gemini-2.5-flash";
-    models.push({ name: `gemini:${primaryGemini}`, model: google(primaryGemini) });
-    if (primaryGemini !== "gemini-2.5-flash-lite") {
-      models.push({ name: "gemini:gemini-2.5-flash-lite", model: google("gemini-2.5-flash-lite") });
-    }
+  if (google) {
+    const customGemini = cleanSecret(process.env.GEMINI_MODEL);
+    pushUniqueModels(models, "gemini", google, [
+      customGemini,
+      "gemini-3.5-flash-lite",
+      "gemini-3.5-flash",
+      "gemini-flash-latest",
+    ]);
   }
 
-  const groqKey = cleanSecret(process.env.GROQ_API_KEY);
-  if (groqKey) {
-    const groq = createGroq({ apiKey: groqKey });
-    const primaryGroq = cleanSecret(process.env.GROQ_MODEL) || "llama-3.3-70b-versatile";
-    models.push({ name: `groq:${primaryGroq}`, model: groq(primaryGroq) });
-    if (primaryGroq !== "llama-3.1-8b-instant") {
-      models.push({ name: "groq:llama-3.1-8b-instant", model: groq("llama-3.1-8b-instant") });
-    }
+  if (groq) {
+    const customGroq = cleanSecret(process.env.GROQ_MODEL);
+    pushUniqueModels(models, "groq", groq, [
+      customGroq,
+      "openai/gpt-oss-120b",
+      "meta-llama/llama-4-maverick-17b-128e-instruct",
+      "openai/gpt-oss-20b",
+    ]);
   }
 
   if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) {
     models.push({
       name: "vercel-gateway",
-      model: process.env.AI_GATEWAY_MODEL || "google/gemini-2.5-flash",
+      model: process.env.AI_GATEWAY_MODEL || "google/gemini-3.5-flash-lite",
     });
   }
 
   return models;
+}
+
+/**
+ * Self-healing fallback when hardcoded model IDs return 404: queries each provider's
+ * live /models catalog (cached for 1h) to pick an active chat/tool-capable model.
+ */
+async function discoverLiveProviderModels(triedNames) {
+  const now = Date.now();
+  if (discoveryCache.models.length && now - discoveryCache.at < DISCOVERY_CACHE_TTL_MS) {
+    return discoveryCache.models.filter((m) => !triedNames.has(m.name));
+  }
+
+  const { geminiKey, groqKey, google, groq } = getProviderClients();
+  const discovered = [];
+
+  if (google && geminiKey) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}`,
+        { signal: AbortSignal.timeout(4000), cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const active = (data.models || [])
+          .filter(
+            (m) =>
+              Array.isArray(m.supportedGenerationMethods) &&
+              m.supportedGenerationMethods.includes("generateContent") &&
+              !/embedding|tts|image|audio|computer-use|robotics|2\.0|2\.5/i.test(m.name || "")
+          )
+          .map((m) => String(m.name || "").replace(/^models\//, ""))
+          .sort((a, b) => Number(/flash/i.test(b)) - Number(/flash/i.test(a)));
+        pushUniqueModels(discovered, "gemini", google, active.slice(0, 3));
+      }
+    } catch {
+      // Ignore discovery errors; fallback retrieval handles the response.
+    }
+  }
+
+  if (groq && groqKey) {
+    try {
+      const res = await fetch("https://api.groq.com/openai/v1/models", {
+        headers: { Authorization: `Bearer ${groqKey}` },
+        signal: AbortSignal.timeout(4000),
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const active = (data.data || [])
+          .map((m) => String(m.id || ""))
+          .filter(
+            (id) =>
+              id &&
+              !/whisper|guard|tts|playai|orpheus|safeguard|embed|compound-mini/i.test(id)
+          )
+          .sort(
+            (a, b) =>
+              Number(/gpt-oss|llama-4|qwen|llama/i.test(b)) -
+              Number(/gpt-oss|llama-4|qwen|llama/i.test(a))
+          );
+        pushUniqueModels(discovered, "groq", groq, active.slice(0, 3));
+      }
+    } catch {
+      // Ignore discovery errors; fallback retrieval handles the response.
+    }
+  }
+
+  if (discovered.length) {
+    discoveryCache = { at: now, models: discovered };
+  }
+  return discovered.filter((m) => !triedNames.has(m.name));
 }
 
 /**
@@ -234,8 +331,10 @@ export async function POST(req) {
         let usedLlmSynthesis = false;
         let emittedText = false;
         const providerErrors = [];
+        const triedNames = new Set();
 
-        for (const candidate of modelMessages ? candidateModels : []) {
+        const runCandidate = async (candidate) => {
+          triedNames.add(candidate.name);
           try {
             const result = streamText({
               model: candidate.model,
@@ -290,15 +389,27 @@ export async function POST(req) {
 
             if (emittedText) {
               usedLlmSynthesis = true;
-              break;
+              return true;
             }
             if (emittedContent) {
-              break;
+              return true;
             }
           } catch (err) {
             const errMsg = formatProviderError(err);
             providerErrors.push(`${candidate.name}: ${errMsg}`);
             console.error("[FUNAAB AI] provider failed:", candidate.name, errMsg);
+          }
+          return false;
+        };
+
+        for (const candidate of modelMessages ? candidateModels : []) {
+          if (await runCandidate(candidate)) break;
+        }
+
+        if (!usedLlmSynthesis && !emittedText && modelMessages && providerErrors.some((e) => e.includes("[404]"))) {
+          const liveModels = await discoverLiveProviderModels(triedNames);
+          for (const candidate of liveModels) {
+            if (await runCandidate(candidate)) break;
           }
         }
 
@@ -315,7 +426,7 @@ export async function POST(req) {
           type: "data-ai-diagnostics",
           data: {
             mode: usedLlmSynthesis ? "llm" : "fallback",
-            providers: candidateModels.map((c) => c.name),
+            providers: triedNames.size ? [...triedNames] : candidateModels.map((c) => c.name),
             errors: providerErrors,
           },
         });
