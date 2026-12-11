@@ -4,14 +4,37 @@ import { extractQueryTerms, resolveCampusNavigation } from "./funaab-navigation.
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1").replace(/\/+$/, "");
 
-const MARKET_CATEGORY_WORDS = ["food", "eat", "drink", "drinks"];
+const MARKET_FOOD_WORDS = [
+  "food", "eat", "meal", "meals", "lunch", "breakfast", "dinner",
+  "snack", "snacks", "hungry", "canteen", "buka", "restaurant",
+  "eatery", "kitchen",
+];
+const MARKET_CATEGORY_WORDS = [...MARKET_FOOD_WORDS, "drink", "drinks"];
 const MARKET_STOP_WORDS = [
   "buy", "sell", "selling", "shop", "store", "vendor", "vendors", "market",
-  "marketplace", "price", "prices", "budget", "cheap", "affordable", "under",
+  "marketplace", "price", "prices", "budget", "cheap", "cheapest", "cheaper",
+  "lowest", "affordable", "most", "best", "good", "nice", "find", "under",
   "below", "less", "than", "naira", "gate", "spot", "spots", "place", "places",
   "item", "items", "used", "secondhand", "listing", "listings",
   ...MARKET_CATEGORY_WORDS,
 ];
+
+function isFoodOrDrinkMarketMatch(wantsFood, wantsDrinks, ...fields) {
+  const hay = fields.filter(Boolean).join(" ").toLowerCase();
+  if (wantsFood && !wantsDrinks) {
+    return /\b(food|snack|snacks|meal|meals|restaurant|catering|eatery|bakery|pastry|pastries|kitchen|rice|shawarma|suya|chicken|noodles|beans|bread|drink|drinks)\b/.test(hay);
+  }
+  if (wantsDrinks && !wantsFood) {
+    return /\b(drinks?|juice|smoothie|zobo|parfait|water|soda|beverage)\b/.test(hay);
+  }
+  return /\b(food|snack|snacks|meal|meals|restaurant|catering|eatery|bakery|pastry|pastries|kitchen|drinks?|juice|smoothie|zobo|parfait|beverage)\b/.test(hay);
+}
+
+function compareMarketPriceAsc(a, b) {
+  const pa = Number(a?.price_kobo ?? a?.min_price_kobo);
+  const pb = Number(b?.price_kobo ?? b?.min_price_kobo);
+  return (pa > 0 ? pa : Number.MAX_SAFE_INTEGER) - (pb > 0 ? pb : Number.MAX_SAFE_INTEGER);
+}
 const MATERIAL_STOP_WORDS = [
   "course", "courses", "matching", "relevant", "note", "notes", "slide", "slides",
   "material", "materials", "past", "pastquestion", "pastquestions", "question",
@@ -363,11 +386,20 @@ export function buildFunaabTools({ bearerToken }) {
           fetchBackendJson("/marketplace/listings/?page_size=50", { bearerToken }),
         ]);
 
-        const specificTerms = extractQueryTerms(query, MARKET_STOP_WORDS);
-        const categoryStop = MARKET_STOP_WORDS.filter((w) => !MARKET_CATEGORY_WORDS.includes(w));
-        const terms = specificTerms.length ? specificTerms : extractQueryTerms(query, categoryStop);
-        const maxKobo = typeof maxPriceNaira === "number" && maxPriceNaira > 0 ? maxPriceNaira * 100 : null;
         const lowerQuery = String(query || "").toLowerCase();
+        const specificTerms = extractQueryTerms(query, MARKET_STOP_WORDS).filter(
+          (t) => !/^\d+k?$/.test(t)
+        );
+        const wantsFood = MARKET_FOOD_WORDS.some((w) => new RegExp(`\\b${w}\\b`).test(lowerQuery));
+        const wantsDrinks = /\bdrinks?\b/.test(lowerQuery);
+        const inlinePriceMatch = lowerQuery.match(/(?:under|below|less\s+than|max|budget)\s*₦?\s*(\d{2,6})\b/);
+        const resolvedMaxNaira =
+          typeof maxPriceNaira === "number" && maxPriceNaira > 0
+            ? maxPriceNaira
+            : inlinePriceMatch
+              ? Number(inlinePriceMatch[1])
+              : null;
+        const maxKobo = resolvedMaxNaira ? resolvedMaxNaira * 100 : null;
         const asksUsedListings = /\b(used|secondhand|student\s+listing|listings?|declutter)\b/.test(lowerQuery);
         const rawBusinesses = unwrapList(bizRes);
         const asksVendorDirectly = rawBusinesses.some((b) => {
@@ -380,12 +412,24 @@ export function buildFunaabTools({ bearerToken }) {
         const eligibleProducts = unwrapList(prodRes).filter(
           (p) => p.is_available && (maxKobo === null || Number(p.price_kobo) <= maxKobo)
         );
+
+        // If no specific item/vendor keyword remains (e.g. "cheapest food on campus"),
+        // scope by category intent and let the price-ascending tieBreaker rank items.
+        const categoryIntent = !specificTerms.length && (wantsFood || wantsDrinks);
+        const scopedProducts = categoryIntent
+          ? eligibleProducts.filter((p) =>
+              isFoodOrDrinkMarketMatch(wantsFood, wantsDrinks, p.category, p.business_category, p.name, p.description)
+            )
+          : eligibleProducts;
+        const productPool = categoryIntent && scopedProducts.length ? scopedProducts : eligibleProducts;
+        const searchTerms = specificTerms;
+
         const products = rankByTerms(
-          eligibleProducts,
-          terms,
+          productPool,
+          searchTerms,
           (p) => [p.name, p.name, p.business_name, p.category, p.business_category, p.description],
           3,
-          (a, b) => Number(a.price_kobo) - Number(b.price_kobo)
+          compareMarketPriceAsc
         ).map((p) => ({
           id: p.id,
           name: p.name,
@@ -398,13 +442,27 @@ export function buildFunaabTools({ bearerToken }) {
           isOpen: Boolean(p.business_is_open),
         }));
 
+        const scopedBusinesses = categoryIntent
+          ? rawBusinesses.filter((b) =>
+              isFoodOrDrinkMarketMatch(
+                wantsFood,
+                wantsDrinks,
+                b.category,
+                b.description,
+                ...(b.preview_products || []).map((p) => p.name)
+              )
+            )
+          : rawBusinesses;
+        const businessPool = categoryIntent && scopedBusinesses.length ? scopedBusinesses : rawBusinesses;
+
         const businesses =
           asksVendorDirectly || products.length === 0
             ? rankByTerms(
-                rawBusinesses,
-                terms,
+                businessPool,
+                searchTerms,
                 (b) => [b.name, b.name, b.category, b.description, ...(b.preview_products || []).map((p) => p.name)],
-                2
+                2,
+                compareMarketPriceAsc
               ).map((b) => ({
                 id: b.id,
                 name: b.name,
@@ -426,13 +484,18 @@ export function buildFunaabTools({ bearerToken }) {
         const eligibleListings = unwrapList(listingRes).filter(
           (l) => maxKobo === null || Number(l.price_kobo) <= maxKobo
         );
+        const scopedListings = categoryIntent
+          ? eligibleListings.filter((l) => isFoodOrDrinkMarketMatch(wantsFood, wantsDrinks, l.category, l.title))
+          : eligibleListings;
+        const listingPool = categoryIntent && scopedListings.length ? scopedListings : eligibleListings;
         const listings =
           asksUsedListings || (products.length === 0 && businesses.length === 0)
             ? rankByTerms(
-                eligibleListings,
-                terms,
+                listingPool,
+                searchTerms,
                 (l) => [l.title, l.category, l.condition, l.seller_name],
-                2
+                2,
+                compareMarketPriceAsc
               ).map((l) => ({
                 id: l.id,
                 title: l.title,
@@ -532,7 +595,7 @@ function detectIntent(text, recentMessages = []) {
   const combinedForContext = isFollowUp ? `${raw} ${extractRecentContextText(recentMessages)}` : raw;
   const combinedLower = combinedForContext.toLowerCase();
 
-  const wantsMarket = /\b(food|eat|rice|shawarma|suya|beans|bread|amala|noodles|buy|shop|vendor|store|market|marketplace|price|cheap|affordable|under|below|budget|delightsome|drink|drinks|phone|laptop|calculator|listing|listings|used|secondhand)\b/.test(
+  const wantsMarket = /\b(food|eat|meal|meals|lunch|breakfast|dinner|snack|snacks|hungry|canteen|buka|restaurant|eatery|kitchen|rice|shawarma|suya|beans|bread|amala|noodles|buy|shop|vendor|store|market|marketplace|price|cheap|cheapest|cheaper|lowest|affordable|under|below|budget|delightsome|drink|drinks|phone|laptop|calculator|listing|listings|used|secondhand)\b/.test(
     lower
   );
   const wantsMaterials = /\b(material|materials|note|notes|slide|slides|past\s*-?\s*questions?|pastquestions?|pqs?|pdf|handout|assignment|study|revise|revision|exam|quiz|quizzes|cram|prep|tutor|night\s*class|summarize|summary|explain)\b/.test(
