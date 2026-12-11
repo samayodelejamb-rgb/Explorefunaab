@@ -77,11 +77,21 @@ function readAuthHint() {
 function extractAuthError(err, fallback) {
   if (!err) return null;
   const code = err.code ?? err.body?.code ?? err.error?.code ?? null;
-  const message =
+  let message =
     (typeof err.message === "string" && err.message) ||
     (typeof err.body?.message === "string" && err.body.message) ||
     (typeof err.error?.message === "string" && err.error.message) ||
     fallback;
+
+  if (
+    (code === "INVALID_ORIGIN" || /invalid origin/i.test(message)) &&
+    typeof window !== "undefined" &&
+    window.location.origin !== "https://explorefunaab.vercel.app"
+  ) {
+    message =
+      "Sign-in isn't enabled on this temporary deployment preview URL. Open https://explorefunaab.vercel.app/login to sign in.";
+  }
+
   return { code, message };
 }
 

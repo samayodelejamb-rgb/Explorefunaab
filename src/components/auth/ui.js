@@ -88,8 +88,25 @@ function MobileBrandHeader() {
 const WARMUP_KEY = "ef_api_warmed_at";
 const WARMUP_INTERVAL_MS = 10 * 60 * 1000;
 
+const ALLOWED_VERCEL_HOSTS = new Set([
+  "explorefunaab.vercel.app",
+  "explorefunaab-samayodelejamb-7710s-projects.vercel.app",
+  "explorefunaab-git-main-samayodelejamb-7710s-projects.vercel.app",
+]);
+
 export function AuthShell({ title, subtitle, cta, ctaHref, children }) {
+  const [previewRedirectHref, setPreviewRedirectHref] = useState(null);
+
   useEffect(() => {
+    try {
+      const { hostname, pathname, search } = window.location;
+      if (hostname.endsWith(".vercel.app") && !ALLOWED_VERCEL_HOSTS.has(hostname)) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setPreviewRedirectHref(`https://explorefunaab.vercel.app${pathname}${search}`);
+      }
+    } catch {
+      // Ignore location read errors cleanly.
+    }
     try {
       const last = Number(sessionStorage.getItem(WARMUP_KEY) || "0");
       if (Date.now() - last < WARMUP_INTERVAL_MS) return;
@@ -129,7 +146,17 @@ export function AuthShell({ title, subtitle, cta, ctaHref, children }) {
             <p className="mt-1.5 text-sm text-ink-soft">{subtitle}</p>
           </div>
 
-          <div className="mt-6">{children}</div>
+          <div className="mt-6">
+            {previewRedirectHref && (
+              <div className="mb-4 rounded-xl border border-amber-500/35 bg-tagyellow-bg p-3 text-xs leading-relaxed text-tagyellow-text">
+                You&apos;re viewing a temporary Vercel deployment URL where login isn&apos;t allowlisted.{" "}
+                <a href={previewRedirectHref} className="font-semibold underline">
+                  Open explorefunaab.vercel.app to sign in →
+                </a>
+              </div>
+            )}
+            {children}
+          </div>
         </div>
       </div>
     </main>
