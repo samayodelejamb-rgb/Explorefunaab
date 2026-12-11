@@ -1,3 +1,5 @@
+from django.db.models import Q
+from django.utils import timezone
 from rest_framework import generics, serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -13,6 +15,7 @@ class CampusEventSerializer(serializers.ModelSerializer):
             "title",
             "category",
             "date_label",
+            "event_date",
             "venue",
             "price_label",
             "interested_count",
@@ -36,11 +39,12 @@ class EventListView(PublicCacheMixin, generics.ListAPIView):
 
     def list(self, request, *args, **kwargs):
         category = (request.query_params.get("category") or "").strip()
-        cache_key = f"events:list:{category or 'all'}"
+        today = timezone.localdate()
+        cache_key = f"events:list:{today.isoformat()}:{category or 'all'}"
         cached = hot_get(cache_key, hot_ttl=30)
         if cached is not None:
             return Response(cached)
-        qs = CampusEvent.objects.all()
+        qs = CampusEvent.objects.filter(Q(event_date__isnull=True) | Q(event_date__gte=today))
         if category and category != "All":
             qs = qs.filter(category__iexact=category)
         data = CampusEventSerializer(qs, many=True).data

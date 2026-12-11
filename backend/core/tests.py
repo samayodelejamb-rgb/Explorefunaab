@@ -578,3 +578,28 @@ class EdgeCacheAndHeadersTests(TestCase):
             self.assertIn("public", cc, url)
             self.assertIn("s-maxage=", cc, url)
             self.assertIn("stale-while-revalidate=", cc, url)
+
+    def test_events_endpoint_excludes_past_event_date(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        today = timezone.localdate()
+        CampusEvent.objects.create(
+            title="Old Past Event",
+            category="Academic",
+            date_label="Past",
+            event_date=today - timedelta(days=2),
+            venue="ACAD",
+        )
+        CampusEvent.objects.create(
+            title="Upcoming Campus Event",
+            category="Academic",
+            date_label="Next Week",
+            event_date=today + timedelta(days=5),
+            venue="Main Auditorium",
+        )
+        res = self.client.get("/api/v1/events/")
+        self.assertEqual(res.status_code, 200)
+        titles = [item["title"] for item in res.json()]
+        self.assertNotIn("Old Past Event", titles)
+        self.assertIn("Upcoming Campus Event", titles)

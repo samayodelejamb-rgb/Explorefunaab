@@ -90,8 +90,18 @@ export function mapApiListing(l) {
 
 export function mapApiEvent(e) {
   const dateLabel = e.date_label || "";
-  const dayMatch = dateLabel.match(/\b(\d{1,2})\b/);
-  const monthMatch = dateLabel.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/i);
+  let dayMatch = dateLabel.match(/\b(\d{1,2})\b/);
+  let monthMatch = dateLabel.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/i);
+  if ((!dayMatch || !monthMatch) && e.event_date) {
+    const parsed = new Date(`${e.event_date}T00:00:00Z`);
+    if (!Number.isNaN(parsed.getTime())) {
+      dayMatch = dayMatch || [null, String(parsed.getUTCDate())];
+      monthMatch = monthMatch || [
+        null,
+        parsed.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }),
+      ];
+    }
+  }
   const count = Number(e.interested_count || 0);
   const interested =
     count >= 1000 ? `${(count / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(count);
@@ -100,9 +110,9 @@ export function mapApiEvent(e) {
     id: e.id,
     title: e.title,
     category: e.category,
-    day: dayMatch ? dayMatch[1].padStart(2, "0") : "01",
-    month: monthMatch ? monthMatch[1].toUpperCase() : "NOV",
-    date: dateLabel,
+    day: dayMatch ? dayMatch[1].padStart(2, "0") : "--",
+    month: monthMatch ? monthMatch[1].toUpperCase() : "SOON",
+    date: dateLabel || e.event_date || "TBA",
     venue: e.venue,
     interested,
     price: String(e.price_label || "Free").replace(/^NGN\s+/i, "₦"),

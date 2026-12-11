@@ -726,14 +726,16 @@ LISTINGS = [
     ("Mini fridge, works perfectly", 2500000, "Emeka U.", "listings/mini-fridge-works-perfectly.jpg"),
 ]
 
-EVENTS = [
-    ("TechFest 2026", "Entertainment", "Fri, 6 Nov", "Main Auditorium", "NGN 1,500", 2400, "A full day of tech talks, product demos, and live coding battles.", "events/techfest-2026.jpg"),
-    ("Food Festival", "Food Festival", "Sun, 8 Nov", "Student Centre", "NGN 500", 1800, "Campus vendors and local food businesses set up stalls across the Student Centre grounds.", "events/food-festival.jpg"),
-    ("Inter-College Football", "Sports", "Tue, 10 Nov", "Sports Complex", "Free", 1200, "Group-stage matches in this semester's Inter-College football tournament.", "events/inter-college-football.jpg"),
-    ("Career Fair 2026", "Career", "Fri, 13 Nov", "ICT Centre", "Free", 986, "Meet recruiters from agribusiness, tech, and finance employers.", "events/career-fair-2026.jpg"),
-    ("Hall Week: Amosun Hall", "Entertainment", "Sun, 15 Nov", "Amosun Hall Grounds", "NGN 1,000", 631, "A week of games, music, and inter-room competitions.", "events/hall-week-amosun-hall.jpg"),
-    ("Agric Economics Dept Dinner", "Academic", "Mon, 16 Nov", "Conference Hotel, Abeokuta", "NGN 3,500", 158, "End-of-session dinner and awards night.", "events/agric-economics-dept-dinner.jpg"),
+PAST_SEEDED_EVENT_TITLES = [
+    "TechFest 2026",
+    "Food Festival",
+    "Inter-College Football",
+    "Career Fair 2026",
+    "Hall Week: Amosun Hall",
+    "Agric Economics Dept Dinner",
 ]
+
+EVENTS = []
 
 MATERIALS = [
     ("COLAMRUD", "Agricultural Economics and Farm Management", "300L", "AEC 301", "Farm Management & Production Economics", "Farm Management: lecture notes, weeks 1 to 6", CourseMaterial.Kind.LECTURE_NOTES, "2025/2026", "PDF", "2.4 MB", "Prof. K. Sowunmi", "Lecturer"),
@@ -972,6 +974,7 @@ class Command(BaseCommand):
                     },
                 )
 
+            CampusEvent.objects.filter(title__in=PAST_SEEDED_EVENT_TITLES).delete()
             for title, cat, date_lbl, venue, price_lbl, interested, desc, img in EVENTS:
                 CampusEvent.objects.get_or_create(
                     title=title,

@@ -219,7 +219,9 @@ export default function EventsPage() {
             </div>
 
             {visible.length === 0 && (
-              <p className="py-12 text-center text-sm text-ink-faint">No {category} events right now.</p>
+              <p className="py-12 text-center text-sm text-ink-faint">
+                {category === "All" ? "No upcoming events right now." : `No ${category} events right now.`}
+              </p>
             )}
           </>
         )}
