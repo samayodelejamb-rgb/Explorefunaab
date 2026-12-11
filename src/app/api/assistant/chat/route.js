@@ -17,6 +17,65 @@ import {
 
 export const maxDuration = 60;
 
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1").replace(/\/+$/, "");
+const LOCAL_BURST_LIMIT = 8;
+const LOCAL_BURST_WINDOW_MS = 60_000;
+const MAX_PROMPT_CHARS = 1200;
+const MAX_OUTPUT_TOKENS = 900;
+const localBurstStore = new Map();
+
+function checkLocalBurstLimit(userKey) {
+  const now = Date.now();
+  const timestamps = (localBurstStore.get(userKey) || []).filter((t) => now - t < LOCAL_BURST_WINDOW_MS);
+  if (timestamps.length >= LOCAL_BURST_LIMIT) {
+    localBurstStore.set(userKey, timestamps);
+    return { allowed: false, retryAfter: Math.max(5, Math.ceil((timestamps[0] + LOCAL_BURST_WINDOW_MS - now) / 1000)) };
+  }
+  timestamps.push(now);
+  localBurstStore.set(userKey, timestamps);
+  if (localBurstStore.size > 500) {
+    for (const [key, list] of localBurstStore.entries()) {
+      if (!list.length || now - list[list.length - 1] >= LOCAL_BURST_WINDOW_MS) {
+        localBurstStore.delete(key);
+      }
+    }
+  }
+  return { allowed: true };
+}
+
+async function checkPersistentQuota(bearerToken) {
+  if (!bearerToken) return { allowed: true, llmAllowed: true, remaining: null, limit: 40 };
+  try {
+    const res = await fetch(`${API_BASE}/academics/assistant-quota/`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      signal: AbortSignal.timeout(2500),
+      cache: "no-store",
+    });
+    const data = await res.json().catch(() => null);
+    if (res.status === 429) {
+      return {
+        allowed: false,
+        retryAfter: Number(data?.retry_after || 60),
+        error: data?.detail || "You've hit the FUNAAB AI rate limit. Please wait a moment and try again.",
+        remaining: 0,
+        limit: Number(data?.daily_limit || 40),
+      };
+    }
+    if (res.ok && data) {
+      return {
+        allowed: true,
+        llmAllowed: data.llm_allowed !== false,
+        remaining: typeof data.user_remaining === "number" ? data.user_remaining : null,
+        limit: Number(data.daily_limit || 40),
+      };
+    }
+  } catch {
+    // Fail open to local burst protection if backend cache is cold/unreachable.
+  }
+  return { allowed: true, llmAllowed: true, remaining: null, limit: 40 };
+}
+
 const SYSTEM_PROMPT = `You are FUNAAB AI, the intelligent student companion and study assistant for Explore FUNAAB (Federal University of Agriculture, Abeokuta).
 
 Core personality & helpfulness:
@@ -311,6 +370,37 @@ export async function POST(req) {
 
     const recentMessages = sanitizeIncomingMessages(incomingMessages.slice(-8));
     const lastUserText = extractLastUserText(recentMessages);
+    if (lastUserText.length > MAX_PROMPT_CHARS) {
+      return Response.json(
+        { error: `Please keep each question under ${MAX_PROMPT_CHARS} characters.` },
+        { status: 400 }
+      );
+    }
+
+    const rateKey = String(sessionData?.user?.id || sessionData?.user?.email || bearerToken?.slice(-24) || "anon");
+    const burst = checkLocalBurstLimit(rateKey);
+    if (!burst.allowed) {
+      return Response.json(
+        { error: "You're sending messages too fast — please wait a few seconds before asking again." },
+        { status: 429, headers: { "Retry-After": String(burst.retryAfter) } }
+      );
+    }
+
+    const quota = await checkPersistentQuota(bearerToken);
+    if (!quota.allowed) {
+      return Response.json(
+        { error: quota.error },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(quota.retryAfter || 60),
+            "X-RateLimit-Limit": String(quota.limit || 40),
+            "X-RateLimit-Remaining": "0",
+          },
+        }
+      );
+    }
+
     const tools = buildFunaabTools({ bearerToken });
     const candidateModels = resolveCandidateModels();
     let modelMessages = null;
@@ -342,6 +432,7 @@ export async function POST(req) {
               messages: modelMessages,
               tools,
               stopWhen: isStepCount(5),
+              maxOutputTokens: MAX_OUTPUT_TOKENS,
               maxRetries: 1,
             });
 
@@ -402,11 +493,11 @@ export async function POST(req) {
           return false;
         };
 
-        for (const candidate of modelMessages ? candidateModels : []) {
+        for (const candidate of modelMessages && quota.llmAllowed ? candidateModels : []) {
           if (await runCandidate(candidate)) break;
         }
 
-        if (!usedLlmSynthesis && !emittedText && modelMessages && providerErrors.some((e) => e.includes("[404]"))) {
+        if (!usedLlmSynthesis && !emittedText && modelMessages && quota.llmAllowed && providerErrors.some((e) => e.includes("[404]"))) {
           const liveModels = await discoverLiveProviderModels(triedNames);
           for (const candidate of liveModels) {
             if (await runCandidate(candidate)) break;
@@ -440,6 +531,8 @@ export async function POST(req) {
       stream,
       headers: {
         "X-Funaab-Ai-Providers": candidateModels.map((c) => c.name).join(",") || "fallback-only",
+        "X-RateLimit-Limit": String(quota.limit || 40),
+        ...(quota.remaining !== null ? { "X-RateLimit-Remaining": String(quota.remaining) } : {}),
       },
     });
   } catch {

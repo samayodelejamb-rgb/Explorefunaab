@@ -494,7 +494,18 @@ export default function AssistantPage() {
           <StatusBanner
             tone="error"
             className="mb-3"
-            message={error.message || "Could not reach FUNAAB AI right now. Please try again."}
+            message={(() => {
+              const raw = String(error.message || "").trim();
+              if (raw.startsWith("{")) {
+                try {
+                  const parsed = JSON.parse(raw);
+                  if (parsed?.error) return parsed.error;
+                } catch {
+                  // Use raw message below.
+                }
+              }
+              return raw || "Could not reach FUNAAB AI right now. Please try again.";
+            })()}
             action={
               <button
                 type="button"

@@ -603,3 +603,29 @@ class EdgeCacheAndHeadersTests(TestCase):
         titles = [item["title"] for item in res.json()]
         self.assertNotIn("Old Past Event", titles)
         self.assertIn("Upcoming Campus Event", titles)
+
+    def test_assistant_quota_enforces_burst_and_daily_limits(self):
+        from unittest.mock import patch
+        from rest_framework.test import APIClient
+
+        user = UserProfile.objects.create(
+            auth_user_id=uuid.uuid4(),
+            email="quota@funaab.edu.ng",
+            full_name="Quota Tester",
+            role=UserProfile.Role.STUDENT,
+            status=UserProfile.Status.ACTIVE,
+        )
+        api = APIClient()
+        api.force_authenticate(user=user)
+        with patch.dict("os.environ", {"AI_BURST_PER_MIN": "2", "AI_DAILY_USER_LIMIT": "5", "AI_DAILY_GLOBAL_LIMIT": "10"}):
+            r1 = api.post("/api/v1/academics/assistant-quota/")
+            self.assertEqual(r1.status_code, 200)
+            self.assertTrue(r1.json()["allowed"])
+            self.assertEqual(r1.json()["user_remaining"], 4)
+
+            r2 = api.post("/api/v1/academics/assistant-quota/")
+            self.assertEqual(r2.status_code, 200)
+
+            r3 = api.post("/api/v1/academics/assistant-quota/")
+            self.assertEqual(r3.status_code, 429)
+            self.assertEqual(r3.json()["reason"], "burst")

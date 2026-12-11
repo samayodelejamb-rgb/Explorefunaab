@@ -1,8 +1,11 @@
+import os
 import re
+from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import F, Q
+from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -554,3 +557,71 @@ class AssistantThreadDetailView(APIView):
         thread = generics.get_object_or_404(AssistantThread, id=pk, user=request.user)
         thread.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _bump_counter(key: str, ttl_seconds: int) -> int:
+    if cache.add(key, 1, timeout=ttl_seconds):
+        return 1
+    try:
+        return cache.incr(key)
+    except ValueError:
+        current = int(cache.get(key) or 0) + 1
+        cache.set(key, current, timeout=ttl_seconds)
+        return current
+
+
+class AssistantQuotaView(APIView):
+    """Enforce per-student burst/daily limits and a global daily LLM cap in shared cache."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        burst_limit = max(1, int(os.environ.get("AI_BURST_PER_MIN", 8)))
+        daily_user_limit = max(1, int(os.environ.get("AI_DAILY_USER_LIMIT", 40)))
+        daily_global_limit = max(1, int(os.environ.get("AI_DAILY_GLOBAL_LIMIT", 1200)))
+
+        today_lagos = timezone.now().astimezone(ZoneInfo("Africa/Lagos")).date().isoformat()
+        uid = str(request.user.id)
+
+        burst_count = _bump_counter(f"ai_quota:burst:{uid}", 60)
+        if burst_count > burst_limit:
+            return Response(
+                {
+                    "allowed": False,
+                    "reason": "burst",
+                    "retry_after": 30,
+                    "user_remaining": 0,
+                    "daily_limit": daily_user_limit,
+                    "detail": "You're sending messages too fast — wait a few seconds before asking again.",
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        user_key = f"ai_quota:day:{today_lagos}:{uid}"
+        user_count = _bump_counter(user_key, 86400)
+        if user_count > daily_user_limit:
+            return Response(
+                {
+                    "allowed": False,
+                    "reason": "daily_user",
+                    "retry_after": 3600,
+                    "user_remaining": 0,
+                    "daily_limit": daily_user_limit,
+                    "detail": (
+                        f"You've reached today's {daily_user_limit}-message FUNAAB AI limit. "
+                        "It resets tomorrow — you can still browse My Schedule, Halls, and Marketplace."
+                    ),
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        global_count = _bump_counter(f"ai_quota:global:{today_lagos}", 86400)
+        return Response(
+            {
+                "allowed": True,
+                "user_remaining": max(0, daily_user_limit - user_count),
+                "daily_limit": daily_user_limit,
+                "llm_allowed": global_count <= daily_global_limit,
+            },
+            status=status.HTTP_200_OK,
+        )
