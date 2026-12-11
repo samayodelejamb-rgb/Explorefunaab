@@ -5,11 +5,14 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
   ArrowDown,
+  Check,
   History,
   Plus,
   SendHorizontal,
   Sparkles,
   Square,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   X,
 } from "lucide-react";
@@ -35,6 +38,14 @@ import {
 } from "@/lib/assistant-storage";
 import { useAuth } from "@/lib/auth-context";
 import { FEATURES } from "@/lib/features";
+import { useReports } from "@/lib/reports-context";
+
+const AI_FEEDBACK_REASONS = [
+  "Wrong class / venue",
+  "Wrong price or vendor",
+  "Missing info / unhelpful",
+  "Inaccurate answer",
+];
 
 const STARTER_PROMPTS = [
   {
@@ -65,7 +76,10 @@ function extractPlainUserText(message) {
 
 export default function AssistantPage() {
   const { session } = useAuth();
+  const { fileReport } = useReports();
   const userId = session?.id || session?.authUserId || null;
+  const [feedbackByMsg, setFeedbackByMsg] = useState({});
+  const [openReportMsgId, setOpenReportMsgId] = useState(null);
 
   const [input, setInput] = useState("");
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
@@ -533,7 +547,7 @@ export default function AssistantPage() {
               </div>
             </div>
           ) : (
-            messages.map((message) => {
+            messages.map((message, msgIndex) => {
               const isUser = message.role === "user";
               if (isUser) {
                 return (
@@ -554,6 +568,40 @@ export default function AssistantPage() {
               const toolParts = hasPlacesOutput
                 ? rawToolParts.filter((p) => p.type !== "tool-getMyTimetableAndCourses")
                 : rawToolParts;
+              const isLastMessage = msgIndex === messages.length - 1;
+              const canRate = !(isStreaming && isLastMessage) && (textParts.length > 0 || toolParts.length > 0);
+              const prevUserMsg = messages
+                .slice(0, msgIndex)
+                .reverse()
+                .find((m) => m.role === "user");
+              const userPromptText = extractPlainUserText(prevUserMsg);
+              const replyText = textParts.map((p) => p.text).join(" ").trim();
+              const rated = feedbackByMsg[message.id];
+
+              const submitFeedback = async (rating, reason = "") => {
+                setFeedbackByMsg((prev) => ({ ...prev, [message.id]: rating }));
+                setOpenReportMsgId(null);
+                const token = await getAuthToken();
+                fetch("/api/assistant/feedback", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                  },
+                  body: JSON.stringify({
+                    messageId: message.id,
+                    rating,
+                    reason,
+                    prompt: userPromptText,
+                    reply: replyText,
+                  }),
+                }).catch(() => {});
+                if (rating === "down") {
+                  const targetPrompt = (userPromptText || "Answer").slice(0, 70);
+                  const detail = `${reason || "Inaccurate answer"} | Reply: ${(replyText || "[card only]").slice(0, 140)}`;
+                  fileReport({ target: `FUNAAB AI: ${targetPrompt}`, reason: detail }).catch(() => {});
+                }
+              };
 
               return (
                 <div key={message.id} className="flex items-start gap-3">
@@ -570,6 +618,64 @@ export default function AssistantPage() {
                     {toolParts.map((part, idx) => (
                       <AssistantToolPart key={`${message.id}-tool-${idx}`} part={part} />
                     ))}
+                    {canRate && (
+                      <div className="pt-0.5">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-faint">
+                          {rated === "up" ? (
+                            <span className="inline-flex items-center gap-1 font-medium text-brand-700">
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              Marked helpful
+                            </span>
+                          ) : rated === "down" ? (
+                            <span className="inline-flex items-center gap-1 font-medium text-ink-soft">
+                              <Check className="h-3.5 w-3.5 text-brand-700" aria-hidden="true" />
+                              Flagged — thanks for helping improve FUNAAB AI
+                            </span>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => submitFeedback("up")}
+                                aria-label="Mark answer helpful"
+                                className="inline-flex min-h-7 items-center gap-1 rounded-full border border-line bg-bg/60 px-2.5 py-0.5 transition hover:border-brand-300 hover:text-brand-700"
+                              >
+                                <ThumbsUp className="h-3 w-3" aria-hidden="true" />
+                                Helpful
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOpenReportMsgId((cur) => (cur === message.id ? null : message.id))
+                                }
+                                aria-label="Report wrong answer"
+                                aria-expanded={openReportMsgId === message.id}
+                                className="inline-flex min-h-7 items-center gap-1 rounded-full border border-line bg-bg/60 px-2.5 py-0.5 transition hover:border-red-300 hover:text-red-600"
+                              >
+                                <ThumbsDown className="h-3 w-3" aria-hidden="true" />
+                                Wrong answer?
+                              </button>
+                            </>
+                          )}
+                        </div>
+                        {openReportMsgId === message.id && !rated && (
+                          <div className="mt-2 flex flex-wrap gap-1.5 rounded-2xl border border-line bg-bg/70 p-2.5">
+                            <span className="w-full text-[11px] font-medium text-ink-soft">
+                              What was wrong with this answer?
+                            </span>
+                            {AI_FEEDBACK_REASONS.map((reason) => (
+                              <button
+                                key={reason}
+                                type="button"
+                                onClick={() => submitFeedback("down", reason)}
+                                className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink transition hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+                              >
+                                {reason}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );

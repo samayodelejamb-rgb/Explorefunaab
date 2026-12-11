@@ -5,19 +5,35 @@ import { extractQueryTerms, resolveCampusNavigation } from "./funaab-navigation.
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1").replace(/\/+$/, "");
 
 const MARKET_FOOD_WORDS = [
-  "food", "eat", "meal", "meals", "lunch", "breakfast", "dinner",
-  "snack", "snacks", "hungry", "canteen", "buka", "restaurant",
-  "eatery", "kitchen",
+  "food", "eat", "chop", "choppin", "meal", "meals", "lunch", "breakfast",
+  "dinner", "snack", "snacks", "hungry", "belly", "canteen", "buka",
+  "restaurant", "eatery", "kitchen",
 ];
+const FOOD_DISH_SYNONYMS_RE = /\b(food|eat|chop|rice|beans|spag|spaghetti|indomie|noodles|bread|egg|meat|fish|chicken|yam|suya|amala|garri|eba|semo|pizza|burger|puff|pie|meatpie|cake|pastry|pastries|zobo|parfait|snack|snacks|meal|canteen|buka)\b/;
 const MARKET_CATEGORY_WORDS = [...MARKET_FOOD_WORDS, "drink", "drinks"];
 const MARKET_STOP_WORDS = [
   "buy", "sell", "selling", "shop", "store", "vendor", "vendors", "market",
   "marketplace", "price", "prices", "budget", "cheap", "cheapest", "cheaper",
-  "lowest", "affordable", "most", "best", "good", "nice", "find", "under",
-  "below", "less", "than", "naira", "gate", "spot", "spots", "place", "places",
-  "item", "items", "used", "secondhand", "listing", "listings",
+  "lowest", "affordable", "most", "best", "good", "nice", "find", "abeg", "fit",
+  "dey", "hot", "warm", "cold", "fresh", "spicy", "sweet", "tasty", "under",
+  "below", "less", "than", "naira", "gate", "spot", "spots",
+  "place", "places", "item", "items", "used", "secondhand", "listing", "listings",
   ...MARKET_CATEGORY_WORDS,
 ];
+
+function mapProductOutput(p) {
+  return {
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    price: formatNaira(p.price_kobo),
+    businessId: p.business_id,
+    businessName: p.business_name,
+    businessLocation: p.business_location,
+    businessPhone: p.business_phone,
+    isOpen: Boolean(p.business_is_open),
+  };
+}
 
 function isFoodOrDrinkMarketMatch(wantsFood, wantsDrinks, ...fields) {
   const hay = fields.filter(Boolean).join(" ").toLowerCase();
@@ -416,50 +432,57 @@ export function buildFunaabTools({ bearerToken }) {
         // If no specific item/vendor keyword remains (e.g. "cheapest food on campus"),
         // scope by category intent and let the price-ascending tieBreaker rank items.
         const categoryIntent = !specificTerms.length && (wantsFood || wantsDrinks);
+        const foodFilteredProducts = eligibleProducts.filter((p) =>
+          isFoodOrDrinkMarketMatch(wantsFood || true, wantsDrinks, p.category, p.business_category, p.name, p.description)
+        );
         const scopedProducts = categoryIntent
           ? eligibleProducts.filter((p) =>
               isFoodOrDrinkMarketMatch(wantsFood, wantsDrinks, p.category, p.business_category, p.name, p.description)
             )
           : eligibleProducts;
         const productPool = categoryIntent && scopedProducts.length ? scopedProducts : eligibleProducts;
-        const searchTerms = specificTerms;
 
-        const products = rankByTerms(
+        let products = rankByTerms(
           productPool,
-          searchTerms,
+          specificTerms,
           (p) => [p.name, p.name, p.business_name, p.category, p.business_category, p.description],
           3,
           compareMarketPriceAsc
-        ).map((p) => ({
-          id: p.id,
-          name: p.name,
-          category: p.category,
-          price: formatNaira(p.price_kobo),
-          businessId: p.business_id,
-          businessName: p.business_name,
-          businessLocation: p.business_location,
-          businessPhone: p.business_phone,
-          isOpen: Boolean(p.business_is_open),
-        }));
+        ).map(mapProductOutput);
 
-        const scopedBusinesses = categoryIntent
-          ? rawBusinesses.filter((b) =>
-              isFoodOrDrinkMarketMatch(
-                wantsFood,
-                wantsDrinks,
-                b.category,
-                b.description,
-                ...(b.preview_products || []).map((p) => p.name)
+        const isFoodDishQuery = FOOD_DISH_SYNONYMS_RE.test(lowerQuery);
+        let broadenedToFood = false;
+        if (!products.length && isFoodDishQuery && foodFilteredProducts.length) {
+          broadenedToFood = true;
+          products = rankByTerms(
+            foodFilteredProducts,
+            [],
+            (p) => [p.name],
+            3,
+            compareMarketPriceAsc
+          ).map(mapProductOutput);
+        }
+
+        const scopedBusinesses =
+          categoryIntent || broadenedToFood
+            ? rawBusinesses.filter((b) =>
+                isFoodOrDrinkMarketMatch(
+                  wantsFood || isFoodDishQuery,
+                  wantsDrinks,
+                  b.category,
+                  b.description,
+                  ...(b.preview_products || []).map((p) => p.name)
+                )
               )
-            )
-          : rawBusinesses;
-        const businessPool = categoryIntent && scopedBusinesses.length ? scopedBusinesses : rawBusinesses;
+            : rawBusinesses;
+        const businessPool =
+          (categoryIntent || broadenedToFood) && scopedBusinesses.length ? scopedBusinesses : rawBusinesses;
 
         const businesses =
           asksVendorDirectly || products.length === 0
             ? rankByTerms(
                 businessPool,
-                searchTerms,
+                broadenedToFood ? [] : specificTerms,
                 (b) => [b.name, b.name, b.category, b.description, ...(b.preview_products || []).map((p) => p.name)],
                 2,
                 compareMarketPriceAsc
@@ -492,7 +515,7 @@ export function buildFunaabTools({ bearerToken }) {
           asksUsedListings || (products.length === 0 && businesses.length === 0)
             ? rankByTerms(
                 listingPool,
-                searchTerms,
+                specificTerms,
                 (l) => [l.title, l.category, l.condition, l.seller_name],
                 2,
                 compareMarketPriceAsc
@@ -507,7 +530,7 @@ export function buildFunaabTools({ bearerToken }) {
               }))
             : [];
 
-        return { query, businesses, products, listings };
+        return { query, broadenedToFood, businesses, products, listings };
       },
     }),
 
@@ -595,13 +618,16 @@ function detectIntent(text, recentMessages = []) {
   const combinedForContext = isFollowUp ? `${raw} ${extractRecentContextText(recentMessages)}` : raw;
   const combinedLower = combinedForContext.toLowerCase();
 
-  const wantsMarket = /\b(food|eat|meal|meals|lunch|breakfast|dinner|snack|snacks|hungry|canteen|buka|restaurant|eatery|kitchen|rice|shawarma|suya|beans|bread|amala|noodles|buy|shop|vendor|store|market|marketplace|price|cheap|cheapest|cheaper|lowest|affordable|under|below|budget|delightsome|drink|drinks|phone|laptop|calculator|listing|listings|used|secondhand)\b/.test(
+  const wantsMarket = /\b(food|eat|chop|choppin|meal|meals|lunch|breakfast|dinner|snack|snacks|hungry|belly|canteen|buka|restaurant|eatery|kitchen|rice|shawarma|suya|beans|spag|spaghetti|indomie|bread|egg|garri|eba|semo|meat|fish|chicken|amala|noodles|pie|meatpie|parfait|zobo|cake|pastry|pastries|buy|shop|vendor|store|market|marketplace|price|cheap|cheapest|cheaper|lowest|affordable|under|below|budget|delightsome|drink|drinks|phone|laptop|calculator|listing|listings|used|secondhand)\b/.test(
     lower
   );
-  const wantsMaterials = /\b(material|materials|note|notes|slide|slides|past\s*-?\s*questions?|pastquestions?|pqs?|pdf|handout|assignment|study|revise|revision|exam|quiz|quizzes|cram|prep|tutor|night\s*class|summarize|summary|explain)\b/.test(
+  const wantsMaterials = /\b(material|materials|note|notes|slide|slides|past\s*-?\s*questions?|pastquestions?|pqs?|pdf|handout|assignment|study|revise|revision|exam|quiz|quizzes|cram|prep|tutor|teach|jack|tdb|night\s*class|summarize|summary|explain)\b/.test(
     lower
   );
   const wantsEvents = /\b(event|events|announcement|announcements|notice|notices|news|happening|upcoming|summit|hackathon|orientation)\b/.test(
+    lower
+  );
+  const wantsOfficialUnknown = /\b(school\s+fees?|acceptance\s+fee|hostel\s+(?:fee|ballot|allocation)|matriculation\s+date|resumption\s+date|portal\s+password|clearance|admission\s+list)\b/.test(
     lower
   );
 
@@ -636,15 +662,22 @@ function detectIntent(text, recentMessages = []) {
   const levelMatch = combinedForContext.match(/\b([1-6]00)\s*l(?:evel)?\b/i);
   const levelFilter = levelMatch ? `${levelMatch[1]}L` : undefined;
 
+  const officialPortalOnly =
+    wantsOfficialUnknown &&
+    !courseCode &&
+    !/\b(class|classes|lecture|lectures|timetable|timtec|course|courses)\b/.test(lower);
+
   const wantsPlaces =
-    wantsExplicitNav
+    !officialPortalOnly &&
+    (wantsExplicitNav
       ? !(wantsMarket || wantsMaterials) || hasPlaceEntity
-      : hasPlaceEntity && !wantsMarket && !wantsMaterials && !asksMasterSchedule;
+      : hasPlaceEntity && !wantsMarket && !wantsMaterials && !asksMasterSchedule);
 
   const wantsTimetable =
-    asksExplicitSchedule ||
-    asksMasterSchedule ||
-    (!wantsMaterials && !wantsPlaces && !wantsMarket && (asksSchedulePhrase || Boolean(courseCode)));
+    !officialPortalOnly &&
+    (asksExplicitSchedule ||
+      asksMasterSchedule ||
+      (!wantsMaterials && !wantsPlaces && !wantsMarket && (asksSchedulePhrase || Boolean(courseCode))));
   const wantsScheduleCard =
     wantsTimetable &&
     (!wantsPlaces || /\b(timetable|timtec|schedule|courses?|all\s+classes|which\s+courses?|what\s+classes)\b/.test(lower));
@@ -674,6 +707,7 @@ function detectIntent(text, recentMessages = []) {
     wantsClassVenueNav,
     wantsMarket,
     wantsEvents,
+    wantsOfficialUnknown,
     wantsTodayOverview,
     maxPriceNaira,
     day,
@@ -740,7 +774,9 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
   if (!matchedAny) {
     writeAssistantText(
       writer,
-      "Ask me something specific like **\"Where is R 205?\"**, **\"When is CSC 209?\"**, **\"Find CSC 301 past questions\"**, or **\"Where can I buy rice?\"**."
+      intent.wantsOfficialUnknown
+        ? "I don't have live official portal data on FUNAAB school fees, hostel balloting, or clearance dates yet — check the official FUNAAB student portal or Student Affairs desk directly so you get accurate dates."
+        : "Ask me something specific like **\"Where is R 205?\"**, **\"When is CSC 209?\"**, **\"Find CSC 301 past questions\"**, or **\"Where can I get the cheapest food on campus?\"**."
     );
     return;
   }
@@ -754,22 +790,30 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
   }
 
   const personalHasSlots = Boolean(timetableResult?.slots?.length);
+  const profileCollege = String(timetableResult?.profile?.college || "").trim() || undefined;
+  const profileLevel = formatLevelLabel(timetableResult?.profile?.level) || undefined;
   const needsMasterLookup =
     intent.asksMasterSchedule ||
     (!personalHasSlots &&
-      ((intent.wantsTimetable && (intent.courseCode || !intent.asksPersonalTimetable)) ||
-        intent.wantsClassVenueNav));
+      (intent.wantsTimetable || intent.wantsClassVenueNav) &&
+      (Boolean(intent.courseCode) ||
+        Boolean(intent.levelFilter) ||
+        Boolean(intent.venueCode) ||
+        !intent.asksPersonalTimetable ||
+        Boolean(profileCollege || profileLevel)));
 
   let masterResult = null;
   if (needsMasterLookup) {
+    const qTerms = extractQueryTerms(query, TIMETABLE_STOP_WORDS).join(" ");
     const masterInput = intent.courseCode
       ? { query: intent.courseCode, day: intent.day, level: intent.levelFilter }
       : intent.venueCode && intent.asksMasterSchedule
         ? { venue: intent.venueCode, day: intent.day, level: intent.levelFilter }
         : {
-            query: extractQueryTerms(query, TIMETABLE_STOP_WORDS).join(" "),
+            query: qTerms || undefined,
             day: intent.wantsWednesdaySports && !intent.day ? "Wednesday" : intent.day,
-            level: intent.levelFilter,
+            level: intent.levelFilter || (!qTerms ? profileLevel : undefined),
+            college: !qTerms ? profileCollege : undefined,
           };
     masterResult = await tools.searchMasterTimetable.execute(masterInput);
   }
@@ -858,7 +902,9 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
     );
   }
 
-  const settled = await Promise.all(calls);
+  const settled = (await Promise.allSettled(calls))
+    .filter((r) => r.status === "fulfilled")
+    .map((r) => r.value);
   if (shouldEmitMasterCard) {
     settled.unshift({ kind: "masterTimetable", out: masterResult });
   } else if (shouldEmitPersonalCard) {
@@ -990,7 +1036,7 @@ export async function runCampusRetrievalFallback({ query, recentMessages = [], t
       const combined = [...prodLines, ...bizLines, ...listLines];
       sections.push(
         combined.length
-          ? combined.join("\n")
+          ? `${out.broadenedToFood ? "No exact match for that dish — closest verified campus **Food** options:\n" : ""}${combined.join("\n")}`
           : "No matching products or vendors came up for that search."
       );
     }
