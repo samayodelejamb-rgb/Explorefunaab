@@ -120,7 +120,20 @@ function sanitizeErrorNote(raw) {
     .replace(/AIza[0-9A-Za-z_-]+|gsk_[0-9A-Za-z_-]+/g, "***")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 180);
+    .slice(0, 200);
+}
+
+function formatProviderError(err) {
+  if (!err || typeof err === "string") return sanitizeErrorNote(err || "unknown error");
+  const status = err.statusCode ? `[${err.statusCode}] ` : "";
+  const detail =
+    err?.data?.error?.message ||
+    (typeof err?.responseBody === "string" ? err.responseBody.slice(0, 160) : "") ||
+    err?.message ||
+    err?.cause?.message ||
+    err?.name ||
+    "unknown error";
+  return sanitizeErrorNote(`${status}${detail}`);
 }
 
 function extractLastUserText(messages) {
@@ -238,6 +251,7 @@ export async function POST(req) {
               tools,
               sendStart: false,
               sendFinish: false,
+              onError: formatProviderError,
             });
             const reader = uiStream.getReader();
             let emittedContent = false;
@@ -282,7 +296,7 @@ export async function POST(req) {
               break;
             }
           } catch (err) {
-            const errMsg = sanitizeErrorNote(err?.message || err);
+            const errMsg = formatProviderError(err);
             providerErrors.push(`${candidate.name}: ${errMsg}`);
             console.error("[FUNAAB AI] provider failed:", candidate.name, errMsg);
           }
