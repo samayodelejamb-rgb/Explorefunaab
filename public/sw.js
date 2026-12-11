@@ -1,4 +1,4 @@
-const CACHE_VERSION = "explore-funaab-sw-v3";
+const CACHE_VERSION = "explore-funaab-sw-v4";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const IMAGES_CACHE = `${CACHE_VERSION}-images`;
 const API_CACHE = `${CACHE_VERSION}-api`;
@@ -7,6 +7,9 @@ const MAX_IMAGE_ENTRIES = 90;
 
 const PRECACHE_ASSETS = [
   "/offline",
+  "/",
+  "/campus-guide",
+  "/timetable-guide",
   "/funaab-seal.png",
   "/icon.png",
   "/apple-icon.png",
@@ -81,7 +84,7 @@ async function staleWhileRevalidateImage(request, cacheName) {
   return fresh || Response.error();
 }
 
-async function networkFirst(request, cacheName, timeoutMs = 8000, fallbackPath = null) {
+async function networkFirst(request, cacheName, timeoutMs = 5000, fallbackPath = null) {
   const cache = await caches.open(cacheName);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -91,15 +94,19 @@ async function networkFirst(request, cacheName, timeoutMs = 8000, fallbackPath =
     clearTimeout(timer);
     if (fresh && fresh.ok) {
       cache.put(request, fresh.clone());
+      return fresh;
     }
-    return fresh;
+    if (fresh && fresh.status < 500) {
+      return fresh;
+    }
+    throw new Error(`Upstream ${fresh?.status || "error"}`);
   } catch {
     clearTimeout(timer);
     const cached = await cache.match(request);
     if (cached) return cached;
     if (fallbackPath) {
       const staticCache = await caches.open(STATIC_CACHE);
-      const offlinePage = await staticCache.match(fallbackPath);
+      const offlinePage = await staticCache.match(fallbackPath, { ignoreSearch: true });
       if (offlinePage) return offlinePage;
     }
     return Response.error();
@@ -154,8 +161,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // App navigation routes (network-first so deployed UI updates reach installed users right away)
+  // Next.js App Router client RSC payloads & full page navigations (fast 4.5s timeout on mobile bars)
+  const isRscRequest = url.searchParams.has("_rsc") || request.headers.get("rsc") === "1";
+  if (isRscRequest) {
+    event.respondWith(networkFirst(request, PAGES_CACHE, 4500));
+    return;
+  }
+
   if (request.mode === "navigate") {
-    event.respondWith(networkFirst(request, PAGES_CACHE, 8000, "/offline"));
+    event.respondWith(networkFirst(request, PAGES_CACHE, 4500, "/offline"));
   }
 });

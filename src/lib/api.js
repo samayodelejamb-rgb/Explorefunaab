@@ -107,6 +107,29 @@ export function readCachedApi(path, { maxStaleMs = 24 * 60 * 60 * 1000 } = {}) {
   }
 }
 
+export function readLatestCachedApiMatch(pathPrefix, { maxStaleMs = 7 * 24 * 60 * 60 * 1000 } = {}) {
+  if (typeof window === "undefined") return null;
+  const cleanPrefix = normalizePath(pathPrefix);
+  const now = Date.now();
+  let newest = null;
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const storageKey = window.localStorage.key(i);
+      if (!storageKey || !storageKey.startsWith(CACHE_PREFIX)) continue;
+      const apiPath = storageKey.slice(CACHE_PREFIX.length);
+      if (!apiPath.startsWith(cleanPrefix)) continue;
+      const parsed = JSON.parse(window.localStorage.getItem(storageKey) || "null");
+      if (!parsed || typeof parsed.savedAt !== "number" || now - parsed.savedAt > maxStaleMs) continue;
+      if (!newest || parsed.savedAt > newest.savedAt) {
+        newest = { data: parsed.data, savedAt: parsed.savedAt, path: apiPath };
+      }
+    }
+  } catch {
+    return null;
+  }
+  return newest;
+}
+
 export function writeCachedApi(path, data) {
   const key = normalizePath(path);
   const entry = { data, savedAt: Date.now() };

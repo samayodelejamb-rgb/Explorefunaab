@@ -1,22 +1,42 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { RefreshCw, X } from "lucide-react";
+import { RefreshCw, WifiOff, X } from "lucide-react";
 import { InstallAppBanner } from "@/components/install-app";
 
 const UPDATE_CHECK_INTERVAL_MS = 10 * 60 * 1000;
 
 export function PwaRegister() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
+  const [dismissOfflineBar, setDismissOfflineBar] = useState(false);
   const hadControllerRef = useRef(false);
 
   useEffect(() => {
-    if (
-      process.env.NODE_ENV !== "production" ||
-      typeof window === "undefined" ||
-      !("serviceWorker" in navigator)
-    ) {
-      return;
+    if (typeof window === "undefined") return undefined;
+
+    function handleOnline() {
+      setIsOffline(false);
+      setDismissOfflineBar(false);
+    }
+    function handleOffline() {
+      setIsOffline(true);
+      setDismissOfflineBar(false);
+    }
+    const initTimer = setTimeout(() => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setIsOffline(true);
+      }
+    }, 0);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) {
+      return () => {
+        clearTimeout(initTimer);
+        window.removeEventListener("online", handleOnline);
+        window.removeEventListener("offline", handleOffline);
+      };
     }
 
     hadControllerRef.current = Boolean(navigator.serviceWorker.controller);
@@ -51,6 +71,9 @@ export function PwaRegister() {
       });
 
     return () => {
+      clearTimeout(initTimer);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
       navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
       document.removeEventListener("visibilitychange", checkForUpdate);
     };
@@ -59,6 +82,34 @@ export function PwaRegister() {
   return (
     <>
       <InstallAppBanner />
+      {isOffline && !dismissOfflineBar && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-amber-950 px-3.5 py-2.5 text-xs text-white shadow-[var(--shadow-lift)]"
+        >
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+            Offline — cached data active
+          </span>
+          <div className="flex items-center gap-1.5">
+            <a
+              href="/offline"
+              className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-950 transition hover:bg-amber-50"
+            >
+              Hall Finder
+            </a>
+            <button
+              type="button"
+              aria-label="Dismiss offline notice"
+              onClick={() => setDismissOfflineBar(true)}
+              className="rounded-full p-1 text-white/75 transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
       {updateAvailable && (
         <div
           role="status"
