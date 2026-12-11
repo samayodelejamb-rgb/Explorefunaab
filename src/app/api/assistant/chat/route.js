@@ -82,30 +82,45 @@ function resolveCandidateModels() {
 }
 
 /**
- * Normalize incoming chat messages so legacy content-only turns or incomplete
- * tool-call parts never break AI SDK's convertToModelMessages.
+ * Normalize incoming chat messages so legacy content-only turns, bloated past tool
+ * payloads, or incomplete tool-call parts never break AI SDK or overflow free TPM limits.
  */
 function sanitizeIncomingMessages(messages) {
   const valid = [];
   for (const msg of messages || []) {
     if (!msg || !["user", "assistant", "system"].includes(msg.role)) continue;
-    let parts = Array.isArray(msg.parts)
-      ? msg.parts.filter((part) => {
-          if (!part || typeof part !== "object") return false;
-          if (part.type === "text") return typeof part.text === "string" && part.text.length > 0;
-          if (typeof part.type === "string" && part.type.startsWith("tool-")) {
-            return part.state === "output-available" && part.output != null && Boolean(part.toolCallId);
-          }
-          return part.type === "step-start";
-        })
-      : [];
+    const rawParts = Array.isArray(msg.parts) ? msg.parts : [];
+    const textParts = rawParts.filter(
+      (part) => part && part.type === "text" && typeof part.text === "string" && part.text.trim()
+    );
+    let parts = textParts;
+    if (!parts.length && msg.role === "assistant") {
+      parts = rawParts.filter(
+        (part) =>
+          part &&
+          typeof part.type === "string" &&
+          part.type.startsWith("tool-") &&
+          part.state === "output-available" &&
+          part.output != null &&
+          Boolean(part.toolCallId)
+      );
+    }
     if (!parts.length && typeof msg.content === "string" && msg.content.trim()) {
       parts = [{ type: "text", text: msg.content }];
     }
     if (!parts.length) continue;
-    valid.push({ ...msg, parts });
+    valid.push({ id: msg.id, role: msg.role, parts });
   }
   return valid;
+}
+
+function sanitizeErrorNote(raw) {
+  return String(raw || "unknown error")
+    .replace(/key=[^&\s]+/gi, "key=***")
+    .replace(/AIza[0-9A-Za-z_-]+|gsk_[0-9A-Za-z_-]+/g, "***")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 180);
 }
 
 function extractLastUserText(messages) {
@@ -184,7 +199,7 @@ export async function POST(req) {
       return Response.json({ error: "Provide at least one message." }, { status: 400 });
     }
 
-    const recentMessages = sanitizeIncomingMessages(incomingMessages.slice(-14));
+    const recentMessages = sanitizeIncomingMessages(incomingMessages.slice(-8));
     const lastUserText = extractLastUserText(recentMessages);
     const tools = buildFunaabTools({ bearerToken });
     const candidateModels = resolveCandidateModels();
@@ -205,6 +220,7 @@ export async function POST(req) {
 
         let usedLlmSynthesis = false;
         let emittedText = false;
+        const providerErrors = [];
 
         for (const candidate of modelMessages ? candidateModels : []) {
           try {
@@ -232,12 +248,10 @@ export async function POST(req) {
               if (!value) continue;
 
               if (value.type === "error") {
-                console.error("[FUNAAB AI] provider stream error:", candidate.name, value.errorText || value);
-                if (!emittedContent) {
-                  await reader.cancel().catch(() => {});
-                  break;
-                }
-                if (!emittedText) {
+                const errMsg = sanitizeErrorNote(value.errorText || value.error || "stream error");
+                providerErrors.push(`${candidate.name}: ${errMsg}`);
+                console.error("[FUNAAB AI] provider stream error:", candidate.name, errMsg);
+                if (!emittedContent || !emittedText) {
                   await reader.cancel().catch(() => {});
                   break;
                 }
@@ -268,7 +282,9 @@ export async function POST(req) {
               break;
             }
           } catch (err) {
-            console.error("[FUNAAB AI] provider failed:", candidate.name, err?.message || err);
+            const errMsg = sanitizeErrorNote(err?.message || err);
+            providerErrors.push(`${candidate.name}: ${errMsg}`);
+            console.error("[FUNAAB AI] provider failed:", candidate.name, errMsg);
           }
         }
 
@@ -281,6 +297,14 @@ export async function POST(req) {
           });
         }
 
+        writer.write({
+          type: "data-ai-diagnostics",
+          data: {
+            mode: usedLlmSynthesis ? "llm" : "fallback",
+            providers: candidateModels.map((c) => c.name),
+            errors: providerErrors,
+          },
+        });
         writer.write({ type: "finish-step" });
         writer.write({ type: "finish", finishReason: "stop" });
       },
