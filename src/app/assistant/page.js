@@ -5,10 +5,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
   ArrowDown,
-  BookOpen,
   Check,
-  Compass,
-  GraduationCap,
   History,
   MessageSquarePlus,
   Plus,
@@ -18,7 +15,6 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
-  UtensilsCrossed,
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -50,29 +46,6 @@ const AI_FEEDBACK_REASONS = [
   "Wrong price or vendor",
   "Missing info / unhelpful",
   "Inaccurate answer",
-];
-
-const STARTER_PROMPTS = [
-  {
-    icon: GraduationCap,
-    title: "My Timetable & Next Class",
-    prompt: "When is my next class and which hall is it holding in?",
-  },
-  {
-    icon: Compass,
-    title: "Hall & Shuttle Directions",
-    prompt: "How do I get from Camp Gate to JAO 2, ACAD, or R 205?",
-  },
-  {
-    icon: BookOpen,
-    title: "Night Class & Past Questions",
-    prompt: "Let's do a night class on CSC 305 — check notes or quiz me.",
-  },
-  {
-    icon: UtensilsCrossed,
-    title: "Cheapest Food & Vendors",
-    prompt: "Where do I get the cheapest food on campus right now?",
-  },
 ];
 
 function extractPlainUserText(message) {
@@ -405,8 +378,12 @@ export default function AssistantPage() {
   return (
     <AppShell>
       <PageHeader
-        title="FUNAAB AI Assistant"
-        subtitle="Ask about your timetable, uploaded PDF notes & past questions, campus places, and vendors"
+        title="FUNAAB AI"
+        subtitle={
+          loadingThreadId
+            ? "Syncing conversation..."
+            : scopeBadge || "Classes, lecture halls, study help, and campus vendors"
+        }
       >
         <div className="flex flex-wrap items-center gap-2">
           {threads.length > 0 && (
@@ -433,18 +410,7 @@ export default function AssistantPage() {
         </div>
       </PageHeader>
 
-      <div className="mx-auto flex h-[calc(100dvh-13.5rem)] min-h-[28rem] max-w-4xl flex-col px-4 py-4 lg:h-[calc(100dvh-10rem)] lg:px-6">
-        {scopeBadge && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-brand-50/70 px-3.5 py-2 text-xs text-brand-700">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Personalizing answers for <strong>{scopeBadge}</strong>
-            </span>
-            <span className="text-[11px] text-ink-soft">
-              {loadingThreadId ? "Syncing thread..." : "Synced across your devices"}
-            </span>
-          </div>
-        )}
+      <div className="mx-auto flex h-[calc(100dvh-13rem)] min-h-[28rem] max-w-3xl flex-col px-4 py-4 lg:h-[calc(100dvh-9.5rem)] lg:px-6">
 
         {showHistory && threads.length > 0 && (
           <div
@@ -547,69 +513,34 @@ export default function AssistantPage() {
           className="relative flex-1 space-y-4 overflow-y-auto scroll-pb-20 rounded-3xl border border-line bg-surface p-4 shadow-[var(--shadow-card)] sm:p-6"
         >
           {messages.length === 0 ? (
-            <div className="flex h-full flex-col justify-center gap-6 py-3">
-              <div className="mx-auto max-w-xl text-center">
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-200">
-                  <Sparkles className="h-6 w-6" aria-hidden="true" />
-                </span>
-                <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-brand-700">
-                  FUNAAB Campus Assistant
-                </p>
-                <h2 className="font-display mt-1 text-xl font-semibold text-ink sm:text-2xl">
+            <div className="flex h-full flex-col items-center justify-center gap-5 px-2 py-8 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-200/80">
+                <Sparkles className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="max-w-md space-y-1.5">
+                <h2 className="font-display text-xl font-semibold text-ink sm:text-2xl">
                   {session?.fullName
-                    ? `Hey ${session.fullName.split(" ")[0]}, what are we tackling today?`
-                    : "What can I help you find on campus?"}
+                    ? `Hey ${session.fullName.split(" ")[0]}, how can I help?`
+                    : "How can I help on campus?"}
                 </h2>
-                <p className="mt-1.5 text-sm text-ink-soft">
-                  Ask about your department timetable, lecture hall shuttle directions, course PDFs
-                  &amp; night-class quizzes, or campus vendors.
+                <p className="text-sm text-ink-soft">
+                  Ask about classes, lecture halls, course study, or campus food.
                 </p>
-              </div>
-
-              <div className="mx-auto grid w-full max-w-2xl gap-2.5 sm:grid-cols-2">
-                {STARTER_PROMPTS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.title}
-                      type="button"
-                      onClick={() => submitPrompt(item.prompt)}
-                      className="group flex min-h-11 items-start gap-3 rounded-2xl border border-line bg-bg/60 p-3.5 text-left transition hover:border-brand-300 hover:bg-brand-50/50"
-                    >
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-200/70">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0">
-                        <span className="block text-xs font-semibold text-ink group-hover:text-brand-700">
-                          {item.title}
-                        </span>
-                        <span className="mt-0.5 block text-xs leading-snug text-ink-soft">
-                          {item.prompt}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
               </div>
 
               {threads.length > 0 && (
-                <div className="mx-auto w-full max-w-2xl border-t border-line/70 pt-3">
-                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
-                    Continue a recent chat
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {threads.slice(0, 3).map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => handleSelectThread(t)}
-                        className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-bg/70 px-3 py-1.5 text-xs font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
-                      >
-                        <History className="h-3 w-3 shrink-0 text-ink-faint" aria-hidden="true" />
-                        <span className="truncate max-w-[14rem]">{t.title || "Saved chat"}</span>
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  {threads.slice(0, 3).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => handleSelectThread(t)}
+                      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-bg/70 px-3 py-1.5 text-xs font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+                    >
+                      <History className="h-3 w-3 shrink-0 text-ink-faint" aria-hidden="true" />
+                      <span className="max-w-[13rem] truncate">{t.title || "Saved chat"}</span>
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
