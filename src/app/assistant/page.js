@@ -407,32 +407,31 @@ export default function AssistantPage() {
       <PageHeader
         title="FUNAAB AI Assistant"
         subtitle="Ask about your timetable, uploaded PDF notes & past questions, campus places, and vendors"
-        action={
-          <div className="flex items-center gap-2">
-            {threads.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowHistory((prev) => !prev)}
-                aria-expanded={showHistory}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
-              >
-                <History className="h-3.5 w-3.5" aria-hidden="true" />
-                History ({threads.length})
-              </button>
-            )}
-            {messages.length > 0 && (
-              <button
-                type="button"
-                onClick={handleNewChat}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-700"
-              >
-                <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                New chat
-              </button>
-            )}
-          </div>
-        }
-      />
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {threads.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowHistory((prev) => !prev)}
+              aria-expanded={showHistory}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+            >
+              <History className="h-3.5 w-3.5" aria-hidden="true" />
+              History ({threads.length})
+            </button>
+          )}
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={handleNewChat}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-700"
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+              New chat
+            </button>
+          )}
+        </div>
+      </PageHeader>
 
       <div className="mx-auto flex h-[calc(100dvh-13.5rem)] min-h-[28rem] max-w-4xl flex-col px-4 py-4 lg:h-[calc(100dvh-10rem)] lg:px-6">
         {scopeBadge && (
