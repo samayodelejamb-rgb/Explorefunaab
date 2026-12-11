@@ -5,8 +5,12 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
   ArrowDown,
+  BookOpen,
   Check,
+  Compass,
+  GraduationCap,
   History,
+  MessageSquarePlus,
   Plus,
   SendHorizontal,
   Sparkles,
@@ -14,6 +18,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -49,20 +54,24 @@ const AI_FEEDBACK_REASONS = [
 
 const STARTER_PROMPTS = [
   {
-    title: "Navigate to my next lecture hall",
-    prompt: "How do I navigate to my lecture hall from my timetable today?",
+    icon: GraduationCap,
+    title: "My Timetable & Next Class",
+    prompt: "When is my next class and which hall is it holding in?",
   },
   {
-    title: "Hall directions from Camp Gate",
-    prompt: "How do I get from Camp Gate to JAO 2, ACAD, or COLENG (ELT)?",
+    icon: Compass,
+    title: "Hall & Shuttle Directions",
+    prompt: "How do I get from Camp Gate to JAO 2, ACAD, or R 205?",
   },
   {
-    title: "Study & past questions",
-    prompt: "Find lecture notes and past questions matching my courses.",
+    icon: BookOpen,
+    title: "Night Class & Past Questions",
+    prompt: "Let's do a night class on CSC 305 — check notes or quiz me.",
   },
   {
-    title: "Food & vendors",
-    prompt: "Where can I buy affordable food or rice near FUNAAB gate right now?",
+    icon: UtensilsCrossed,
+    title: "Cheapest Food & Vendors",
+    prompt: "Where do I get the cheapest food on campus right now?",
   },
 ];
 
@@ -310,6 +319,8 @@ export default function AssistantPage() {
     activeThreadIdRef.current = nextId;
     setActiveThreadId(nextId);
     setMessages([]);
+    setInput("");
+    setOpenReportMsgId(null);
     setShowHistory(false);
 
     if (userId) {
@@ -413,9 +424,9 @@ export default function AssistantPage() {
               <button
                 type="button"
                 onClick={handleNewChat}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-700"
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
                 New chat
               </button>
             )}
@@ -444,14 +455,24 @@ export default function AssistantPage() {
           >
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-xs font-semibold text-ink">Saved conversations</span>
-              <button
-                type="button"
-                onClick={() => setShowHistory(false)}
-                aria-label="Close chat history"
-                className="rounded-lg p-1 text-ink-faint transition hover:bg-bg hover:text-ink"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleNewChat}
+                  className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 transition hover:bg-brand-100"
+                >
+                  <Plus className="h-3 w-3" aria-hidden="true" />
+                  New chat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowHistory(false)}
+                  aria-label="Close chat history"
+                  className="rounded-lg p-1 text-ink-faint transition hover:bg-bg hover:text-ink"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
             <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
               {threads.map((t) => {
@@ -527,35 +548,71 @@ export default function AssistantPage() {
           className="relative flex-1 space-y-4 overflow-y-auto scroll-pb-20 rounded-3xl border border-line bg-surface p-4 shadow-[var(--shadow-card)] sm:p-6"
         >
           {messages.length === 0 ? (
-            <div className="flex h-full flex-col justify-between gap-6 py-2">
+            <div className="flex h-full flex-col justify-center gap-6 py-3">
               <div className="mx-auto max-w-xl text-center">
                 <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-200">
                   <Sparkles className="h-6 w-6" aria-hidden="true" />
                 </span>
-                <h2 className="font-display mt-3 text-xl font-semibold text-ink sm:text-2xl">
-                  What can I help you find on campus?
+                <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-brand-700">
+                  FUNAAB Campus Assistant
+                </p>
+                <h2 className="font-display mt-1 text-xl font-semibold text-ink sm:text-2xl">
+                  {session?.fullName
+                    ? `Hey ${session.fullName.split(" ")[0]}, what are we tackling today?`
+                    : "What can I help you find on campus?"}
                 </h2>
                 <p className="mt-1.5 text-sm text-ink-soft">
-                  Search your department&apos;s timetable, extract answers from course PDFs, check
-                  Delightsome & campus vendors, or locate lecture venues.
+                  Ask about your department timetable, lecture hall shuttle directions, course PDFs
+                  &amp; night-class quizzes, or campus vendors.
                 </p>
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {STARTER_PROMPTS.map((item) => (
-                  <button
-                    key={item.title}
-                    type="button"
-                    onClick={() => submitPrompt(item.prompt)}
-                    className="group flex min-h-11 flex-col items-start rounded-2xl border border-line bg-bg/60 p-3.5 text-left transition hover:border-brand-300 hover:bg-brand-50/50"
-                  >
-                    <span className="text-xs font-semibold text-brand-700">{item.title}</span>
-                    <span className="mt-1 text-xs leading-snug text-ink-soft group-hover:text-ink">
-                      {item.prompt}
-                    </span>
-                  </button>
-                ))}
+              <div className="mx-auto grid w-full max-w-2xl gap-2.5 sm:grid-cols-2">
+                {STARTER_PROMPTS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.title}
+                      type="button"
+                      onClick={() => submitPrompt(item.prompt)}
+                      className="group flex min-h-11 items-start gap-3 rounded-2xl border border-line bg-bg/60 p-3.5 text-left transition hover:border-brand-300 hover:bg-brand-50/50"
+                    >
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-200/70">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="block text-xs font-semibold text-ink group-hover:text-brand-700">
+                          {item.title}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-snug text-ink-soft">
+                          {item.prompt}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
+
+              {threads.length > 0 && (
+                <div className="mx-auto w-full max-w-2xl border-t border-line/70 pt-3">
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                    Continue a recent chat
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {threads.slice(0, 3).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => handleSelectThread(t)}
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-bg/70 px-3 py-1.5 text-xs font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+                      >
+                        <History className="h-3 w-3 shrink-0 text-ink-faint" aria-hidden="true" />
+                        <span className="truncate max-w-[14rem]">{t.title || "Saved chat"}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             messages.map((message, msgIndex) => {
