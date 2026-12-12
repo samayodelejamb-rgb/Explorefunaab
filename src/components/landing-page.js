@@ -27,7 +27,7 @@ import { Photo } from "@/components/photo";
 import { BrandMark } from "@/components/brand-mark";
 import { LandingInstallAction } from "@/components/install-app";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { fetchWithSWR, unwrapList } from "@/lib/api";
+import { fetchWithSWR, unwrapList, writeCachedApi } from "@/lib/api";
 import { mapApiBusiness, mapApiEvent } from "@/lib/media-utils";
 import { routeEnabled, FEATURES } from "@/lib/features";
 
@@ -103,39 +103,68 @@ function PreviewSkeletonGrid({ count = 4, cols = "lg:grid-cols-4" }) {
   );
 }
 
-export function LandingPage() {
+export function LandingPage({ initialBusinesses = null, initialEvents = null }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [businesses, setBusinesses] = useState([]);
-  const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [businesses, setBusinesses] = useState(() =>
+    Array.isArray(initialBusinesses) ? unwrapList(initialBusinesses).map(mapApiBusiness) : []
+  );
+  const [events, setEvents] = useState(() =>
+    Array.isArray(initialEvents) ? unwrapList(initialEvents).map(mapApiEvent) : []
+  );
+  const [loading, setLoading] = useState(
+    () => !(Array.isArray(initialBusinesses) && Array.isArray(initialEvents))
+  );
 
   useEffect(() => {
     let active = true;
+    const hasInitialBiz = Array.isArray(initialBusinesses) && initialBusinesses.length > 0;
+    const hasInitialEvents = Array.isArray(initialEvents) && initialEvents.length > 0;
+
+    if (hasInitialBiz) {
+      writeCachedApi("/marketplace/businesses/?page_size=10", initialBusinesses);
+    }
+    if (hasInitialEvents) {
+      writeCachedApi("/events/?page_size=8", initialEvents);
+    }
+
+    // Returning signed-in users immediately transition to HomeDashboard once auth restores.
+    if (document.documentElement.dataset.authHint === "in") {
+      return undefined;
+    }
+
+    if (hasInitialBiz && hasInitialEvents) {
+      return undefined;
+    }
+
     Promise.all([
-      fetchWithSWR("/marketplace/businesses/?page_size=10", {
-        ttlMs: 180_000,
-        onData: (data) => {
-          if (!active) return;
-          setBusinesses(unwrapList(data).map(mapApiBusiness));
-          setLoading(false);
-        },
-      }),
-      fetchWithSWR("/events/?page_size=8", {
-        ttlMs: 180_000,
-        onData: (data) => {
-          if (!active) return;
-          setEvents(unwrapList(data).map(mapApiEvent));
-          setLoading(false);
-        },
-      }),
+      hasInitialBiz
+        ? Promise.resolve(null)
+        : fetchWithSWR("/marketplace/businesses/?page_size=10", {
+            ttlMs: 180_000,
+            onData: (data) => {
+              if (!active) return;
+              setBusinesses(unwrapList(data).map(mapApiBusiness));
+              setLoading(false);
+            },
+          }),
+      hasInitialEvents
+        ? Promise.resolve(null)
+        : fetchWithSWR("/events/?page_size=8", {
+            ttlMs: 180_000,
+            onData: (data) => {
+              if (!active) return;
+              setEvents(unwrapList(data).map(mapApiEvent));
+              setLoading(false);
+            },
+          }),
     ]).then(() => {
       if (active) setLoading(false);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialBusinesses, initialEvents]);
 
   function handleSearch(e) {
     e.preventDefault();

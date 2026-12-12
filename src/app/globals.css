@@ -399,6 +399,12 @@ input[type="search"]::-webkit-search-cancel-button {
   }
 }
 
+/* Skip off-screen card layout/paint below the fold on mobile */
+.cv-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
 /* Hide public landing shell during the first 16ms hydration frame for returning signed-in accounts */
 html[data-auth-hint="in"] [data-landing-shell] {
   visibility: hidden;

@@ -195,7 +195,7 @@ export default function EventsPage() {
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {rest.map((e, i) => (
-                <article key={e.id} className={`rise rise-${Math.min(i + 1, 4)} card card-lift group flex flex-col overflow-hidden`}>
+                <article key={e.id} className={`rise rise-${Math.min(i + 1, 4)} card card-lift group flex flex-col overflow-hidden ${i >= 6 ? "cv-card" : ""}`}>
                   <div className="relative">
                     <Photo
                       src={e.image}

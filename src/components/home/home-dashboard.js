@@ -23,10 +23,14 @@ import {
 } from "@/lib/media-utils";
 import { weather, quickActions, marketplaceCategories } from "@/lib/mock-data";
 
-export function HomeDashboard() {
+export function HomeDashboard({ initialBusinesses = null, initialEvents = null }) {
   const { weeklyTimetable, loadingAcademics } = useMyAcademics();
-  const [events, setEvents] = useState([]);
-  const [businesses, setBusinesses] = useState([]);
+  const [events, setEvents] = useState(() =>
+    Array.isArray(initialEvents) ? unwrapList(initialEvents).map(mapApiEvent) : []
+  );
+  const [businesses, setBusinesses] = useState(() =>
+    Array.isArray(initialBusinesses) ? unwrapList(initialBusinesses).map(mapApiBusiness) : []
+  );
   const [listings, setListings] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [places, setPlaces] = useState([]);

@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { LandingPage } from "@/components/landing-page";
-import { HomeDashboard } from "@/components/home/home-dashboard";
 import { BrandMark } from "@/components/brand-mark";
 
-export function HomeClient() {
+const HomeDashboard = dynamic(
+  () => import("@/components/home/home-dashboard").then((mod) => mod.HomeDashboard),
+  { ssr: false }
+);
+
+export function HomeClient({ initialBusinesses = null, initialEvents = null }) {
   const { session } = useAuth();
   const router = useRouter();
 
@@ -32,8 +37,8 @@ export function HomeClient() {
   // Render public LandingPage on initial static/SSR pass (session === undefined) so
   // search crawlers and new visitors receive full HTML immediately without a blank spinner.
   if (session === undefined || session === null) {
-    return <LandingPage />;
+    return <LandingPage initialBusinesses={initialBusinesses} initialEvents={initialEvents} />;
   }
 
-  return <HomeDashboard />;
+  return <HomeDashboard initialBusinesses={initialBusinesses} initialEvents={initialEvents} />;
 }

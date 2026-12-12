@@ -110,7 +110,7 @@ export default function ExplorePage() {
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
             {visible.map((place, i) => (
-              <article key={place.id} className={`rise rise-${Math.min((i % 6) + 1, 4)} card card-lift group flex flex-col overflow-hidden`}>
+              <article key={place.id} className={`rise rise-${Math.min((i % 6) + 1, 4)} card card-lift group flex flex-col overflow-hidden ${i >= 6 ? "cv-card" : ""}`}>
                 <div className="relative">
                   <Photo
                     src={place.image}

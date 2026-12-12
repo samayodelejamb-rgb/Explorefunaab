@@ -16,7 +16,7 @@ export function BusinessCard({ item, index, onOpenStore }) {
   );
 
   return (
-    <article className={`rise rise-${Math.min(index + 1, 4)} card card-lift group flex flex-col overflow-hidden`}>
+    <article className={`rise rise-${Math.min(index + 1, 4)} card card-lift group flex flex-col overflow-hidden ${index >= 6 ? "cv-card" : ""}`}>
       <div className="relative">
         <Photo
           src={item.image}
@@ -119,7 +119,7 @@ export function BusinessCard({ item, index, onOpenStore }) {
 
 export function ProductCatalogCard({ product, index, onOrderFromStore }) {
   return (
-    <article className={`rise rise-${Math.min(index + 1, 4)} card card-lift group flex flex-col overflow-hidden`}>
+    <article className={`rise rise-${Math.min(index + 1, 4)} card card-lift group flex flex-col overflow-hidden ${index >= 6 ? "cv-card" : ""}`}>
       <div className="relative">
         <Photo
           src={product.imageUrl || product.businessImage}
@@ -193,7 +193,7 @@ export function ProductCatalogCard({ product, index, onOrderFromStore }) {
 
 export function StudentListingCard({ item, index, contactOpen, onToggleContact }) {
   return (
-    <article className={`rise rise-${Math.min(index + 1, 4)} card card-lift group flex flex-col overflow-hidden`}>
+    <article className={`rise rise-${Math.min(index + 1, 4)} card card-lift group flex flex-col overflow-hidden ${index >= 6 ? "cv-card" : ""}`}>
       <div className="relative">
         <Photo
           src={item.image}

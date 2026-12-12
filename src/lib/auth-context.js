@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { authClient } from "@/lib/auth/client";
 import {
   apiRequest,
   clearAllApiCaches,
@@ -9,6 +8,14 @@ import {
   getAuthToken,
   invalidateCachedApi,
 } from "@/lib/api";
+
+let authClientPromise = null;
+async function getAuthClient() {
+  if (!authClientPromise) {
+    authClientPromise = import("@/lib/auth/client").then((mod) => mod.authClient);
+  }
+  return await authClientPromise;
+}
 
 const AuthContext = createContext(null);
 
@@ -97,7 +104,8 @@ function extractAuthError(err, fallback) {
 
 async function runAuthCall(fn, fallbackMessage) {
   try {
-    const result = await fn();
+    const client = await getAuthClient();
+    const result = await fn(client);
     if (result?.error) {
       return { data: null, error: extractAuthError(result.error, fallbackMessage) };
     }
@@ -172,6 +180,7 @@ export function AuthProvider({ children }) {
 
   const loadProfile = useCallback(async ({ allowOfflineFallback = true, useCachedPreview = false } = {}) => {
     const cached = useCachedPreview ? readCachedProfile() : null;
+    const hadSignedInState = Boolean(cached || readAuthHint() === "in");
     if (useCachedPreview) {
       if (cached) {
         setSession(cached);
@@ -180,19 +189,34 @@ export function AuthProvider({ children }) {
       }
     }
 
+    if (allowOfflineFallback && cached && typeof navigator !== "undefined" && !navigator.onLine) {
+      setSession(cached);
+      return cached;
+    }
+
     try {
-      clearAuthTokenCache();
-      const [sessionResult, token] = await Promise.all([
-        authClient.getSession().catch(() => ({ data: null })),
-        getAuthToken(),
-      ]);
-      const authSession = sessionResult?.data;
-      if (!authSession?.user && !token) {
-        writeCachedProfile(null);
-        setAuthHint("out");
-        clearAllApiCaches();
-        setSession(null);
-        return null;
+      const token = await getAuthToken({ forceRefresh: !useCachedPreview });
+      if (!token) {
+        let hasSessionUser = null;
+        if (hadSignedInState) {
+          const sessionRes = await fetch("/api/auth/get-session", {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store",
+          }).catch(() => null);
+          const sessionJson = sessionRes?.ok ? await sessionRes.json().catch(() => null) : null;
+          hasSessionUser = sessionJson?.user || sessionJson?.data?.user || null;
+        }
+
+        if (!hasSessionUser) {
+          writeCachedProfile(null);
+          setAuthHint("out");
+          if (hadSignedInState) {
+            clearAllApiCaches();
+          }
+          setSession(null);
+          return null;
+        }
       }
 
       const res = await apiRequest("/me/");
@@ -210,23 +234,13 @@ export function AuthProvider({ children }) {
           setSession(cached);
           return cached;
         }
-        if (authSession?.user) {
-          const fallback = {
-            id: authSession.user.id,
-            authUserId: authSession.user.id,
-            name: authSession.user.name || authSession.user.email?.split("@")[0] || "FUNAAB User",
-            email: authSession.user.email,
-            role: "student",
-            status: "active",
-          };
-          setSession(fallback);
-          return fallback;
-        }
       }
 
       writeCachedProfile(null);
       setAuthHint("out");
-      clearAllApiCaches();
+      if (hadSignedInState) {
+        clearAllApiCaches();
+      }
       setSession(null);
       return null;
     } catch {
@@ -252,15 +266,15 @@ export function AuthProvider({ children }) {
 
     clearAuthTokenCache();
     const { error } = await runAuthCall(
-      () => authClient.signIn.email({ email: cleanEmail, password }),
+      (client) => client.signIn.email({ email: cleanEmail, password }),
       "Incorrect email or password."
     );
 
     if (error) {
       if (error.code === "EMAIL_NOT_VERIFIED" || /not verified|verify your email/i.test(error.message)) {
         const { error: otpError } = await runAuthCall(
-          () =>
-            authClient.emailOtp.sendVerificationOtp({
+          (client) =>
+            client.emailOtp.sendVerificationOtp({
               email: cleanEmail,
               type: "email-verification",
             }),
@@ -313,8 +327,8 @@ export function AuthProvider({ children }) {
 
     clearAuthTokenCache();
     const { error: signUpError } = await runAuthCall(
-      () =>
-        authClient.signUp.email({
+      (client) =>
+        client.signUp.email({
           email: cleanEmail,
           password,
           name: cleanName,
@@ -368,8 +382,8 @@ export function AuthProvider({ children }) {
 
     clearAuthTokenCache();
     const { error } = await runAuthCall(
-      () =>
-        authClient.emailOtp.verifyEmail({
+      (client) =>
+        client.emailOtp.verifyEmail({
           email: cleanEmail,
           otp: cleanOtp,
         }),
@@ -396,8 +410,8 @@ export function AuthProvider({ children }) {
     const cleanEmail = String(email ?? "").trim().toLowerCase();
     if (!cleanEmail) return { success: false, error: "Email address is missing." };
     const { error } = await runAuthCall(
-      () =>
-        authClient.emailOtp.sendVerificationOtp({
+      (client) =>
+        client.emailOtp.sendVerificationOtp({
           email: cleanEmail,
           type: "email-verification",
         }),
@@ -415,8 +429,8 @@ export function AuthProvider({ children }) {
       return { success: false, error: "Please enter your email address." };
     }
     const { error } = await runAuthCall(
-      () =>
-        authClient.requestPasswordReset({
+      (client) =>
+        client.requestPasswordReset({
           email: cleanEmail,
           redirectTo: `${window.location.origin}/reset-password`,
         }),
@@ -439,8 +453,8 @@ export function AuthProvider({ children }) {
       return { success: false, error: "Password must be at least 6 characters." };
     }
     const { error } = await runAuthCall(
-      () =>
-        authClient.resetPassword({
+      (client) =>
+        client.resetPassword({
           token,
           newPassword,
         }),
@@ -459,7 +473,8 @@ export function AuthProvider({ children }) {
     setAuthHint("out");
     clearAllApiCaches();
     try {
-      await authClient.signOut();
+      const client = await getAuthClient();
+      await client.signOut();
     } finally {
       clearAuthTokenCache();
       setSession(null);
@@ -482,9 +497,12 @@ export function AuthProvider({ children }) {
     writeCachedProfile(normalized);
     invalidateCachedApi("/academics/timetable");
     setSession(normalized);
-    if (updates?.full_name && typeof authClient.updateUser === "function") {
+    if (updates?.full_name) {
       try {
-        await authClient.updateUser({ name: normalized.name });
+        const client = await getAuthClient();
+        if (typeof client.updateUser === "function") {
+          await client.updateUser({ name: normalized.name });
+        }
       } catch {
         // Explore FUNAAB UserProfile is authoritative; ignore secondary name sync errors.
       }

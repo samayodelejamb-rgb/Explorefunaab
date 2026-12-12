@@ -81,6 +81,8 @@ export async function GET(request, context) {
       headers: {
         "Content-Type": contentType,
         "Cache-Control": `public, max-age=${policy.maxAge}, s-maxage=${policy.sMaxage}, stale-while-revalidate=${policy.swr}`,
+        "CDN-Cache-Control": `public, s-maxage=${policy.sMaxage}, stale-while-revalidate=${policy.swr}`,
+        "Vercel-CDN-Cache-Control": `public, s-maxage=${policy.sMaxage}, stale-while-revalidate=${policy.swr}`,
       },
     });
   } catch {

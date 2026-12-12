@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Store, Users, X, Package, Plus, Search } from "lucide-react";
@@ -10,8 +11,15 @@ import { FilterChip } from "@/components/filter-chip";
 import { StatusBanner } from "@/components/status-banner";
 import { CardSkeletonGrid } from "@/components/card-skeleton-grid";
 import { BusinessCard, ProductCatalogCard, StudentListingCard } from "@/components/marketplace/marketplace-cards";
-import { StorefrontModalContent } from "@/components/marketplace/storefront-dialog";
-import { PostStudentListingForm } from "@/components/marketplace/post-student-listing-form";
+
+const StorefrontModalContent = dynamic(
+  () => import("@/components/marketplace/storefront-dialog").then((mod) => mod.StorefrontModalContent),
+  { ssr: false }
+);
+const PostStudentListingForm = dynamic(
+  () => import("@/components/marketplace/post-student-listing-form").then((mod) => mod.PostStudentListingForm),
+  { ssr: false }
+);
 import { marketplaceCategories } from "@/lib/mock-data";
 import { apiRequest, fetchWithSWR, invalidateCachedApi, unwrapList } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -506,7 +514,7 @@ function MarketplaceContent() {
                   Sign in to post
                 </Link>
               </div>
-            ) : (
+            ) : postDialogKey > 0 ? (
               <PostStudentListingForm
                 key={postDialogKey}
                 idPrefix="modal-listing"
@@ -519,7 +527,7 @@ function MarketplaceContent() {
                   postDialogRef.current?.close();
                 }}
               />
-            )}
+            ) : null}
           </div>
         </div>
       </dialog>

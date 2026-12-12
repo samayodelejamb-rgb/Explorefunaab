@@ -1,4 +1,7 @@
 import { HomeClient } from "@/components/home/home-client";
+import { fetchPublicJson } from "@/lib/public-server";
+
+export const revalidate = 180;
 
 export const metadata = {
   alternates: {
@@ -49,14 +52,22 @@ const STRUCTURED_DATA = {
   ],
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [initialBusinesses, initialEvents] = await Promise.all([
+    fetchPublicJson("/marketplace/businesses/?page_size=10", { revalidate: 180 }),
+    fetchPublicJson("/events/?page_size=8", { revalidate: 180 }),
+  ]);
+
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
       />
-      <HomeClient />
+      <HomeClient
+        initialBusinesses={Array.isArray(initialBusinesses) ? initialBusinesses : null}
+        initialEvents={Array.isArray(initialEvents) ? initialEvents : null}
+      />
     </>
   );
 }

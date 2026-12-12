@@ -79,9 +79,11 @@ export function useInstallApp() {
     };
     promptListeners.add(listener);
 
-    loadApkRelease().then((release) => {
-      if (active) setApkRelease(release);
-    });
+    if (isAndroid && !isInstalled) {
+      loadApkRelease().then((release) => {
+        if (active) setApkRelease(release);
+      });
+    }
 
     return () => {
       active = false;
