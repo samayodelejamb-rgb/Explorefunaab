@@ -130,6 +130,12 @@ async function completeOnboarding({
       body: { full_name: name, college_id: college, position },
     });
   }
+  if (role === "course_rep") {
+    return await apiRequest("/course-reps/apply/", {
+      method: "POST",
+      body: { full_name: name, college_id: college, department, level },
+    });
+  }
   if (role === "business") {
     return await apiRequest("/marketplace/businesses/apply/", {
       method: "POST",

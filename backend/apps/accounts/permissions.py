@@ -55,3 +55,64 @@ class IsApprovedBusinessOwner(BasePermission):
             UserProfile.Status.ACTIVE,
             UserProfile.Status.APPROVED,
         }
+
+
+def _norm_level(val: str) -> str:
+    s = (val or "").strip().upper()
+    if s.isdigit():
+        return f"{s}L"
+    return s
+
+
+class IsApprovedCourseRep(BasePermission):
+    """
+    Allows approved Course Reps strictly scoped to their own
+    (college_id, department, level) cohort.
+    """
+
+    def has_permission(self, request, view):
+        user = request.user
+        return (
+            is_profile_user(user)
+            and user.role == UserProfile.Role.COURSE_REP
+            and user.status == UserProfile.Status.APPROVED
+            and bool((user.college_id or "").strip())
+            and bool((user.department or "").strip())
+            and bool((user.level or "").strip())
+        )
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        obj_college = (getattr(obj, "college_id", "") or "").strip().upper()
+        obj_dept = (getattr(obj, "department", "") or "").strip().lower()
+        obj_level = _norm_level(getattr(obj, "level", ""))
+        return (
+            obj_college == (user.college_id or "").strip().upper()
+            and obj_dept == (user.department or "").strip().lower()
+            and obj_level == _norm_level(user.level)
+        )
+
+
+class IsApprovedCourseRepOrCollegeModerator(BasePermission):
+    """
+    Allows an approved Course Rep (for their own cohort) or an approved
+    College President (for their college) / Platform Admin (anywhere).
+    """
+
+    def has_permission(self, request, view):
+        return (
+            IsApprovedCourseRep().has_permission(request, view)
+            or IsApprovedCollegePresidentOrAdmin().has_permission(request, view)
+        )
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        if not is_profile_user(user):
+            return False
+        if user.role == UserProfile.Role.ADMIN and user.status == UserProfile.Status.ACTIVE:
+            return True
+        if user.role == UserProfile.Role.COLLEGE_PRESIDENT and user.status == UserProfile.Status.APPROVED:
+            return IsApprovedCollegePresidentOrAdmin().has_object_permission(request, view, obj)
+        if user.role == UserProfile.Role.COURSE_REP and user.status == UserProfile.Status.APPROVED:
+            return IsApprovedCourseRep().has_object_permission(request, view, obj)
+        return False

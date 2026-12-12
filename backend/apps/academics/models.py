@@ -146,3 +146,50 @@ class AssistantThread(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.user_id})"
+
+
+class ClassUpdate(models.Model):
+    """Momentary Course Rep update (venue swap, cancellation, reschedule) scoped to one (College, Dept, Level)."""
+
+    class StatusType(models.TextChoices):
+        CANCELLED = "cancelled", "Cancelled"
+        MOVED = "moved", "Moved Venue"
+        RESCHEDULED = "rescheduled", "Rescheduled"
+        NOTICE = "notice", "Class Notice"
+
+    class ExpiryScope(models.TextChoices):
+        TODAY = "today", "Today only"
+        TOMORROW = "tomorrow", "Through tomorrow"
+        THIS_WEEK = "this_week", "This week"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    college = models.ForeignKey(College, on_delete=models.CASCADE, related_name="class_updates")
+    department = models.CharField(max_length=150, db_index=True)
+    level = models.CharField(max_length=10, db_index=True)
+    course_code = models.CharField(max_length=30, blank=True, default="", db_index=True)
+    status_type = models.CharField(max_length=20, choices=StatusType.choices, default=StatusType.NOTICE)
+    expiry_scope = models.CharField(max_length=20, choices=ExpiryScope.choices, default=ExpiryScope.TODAY)
+    new_time = models.CharField(max_length=80, blank=True, default="")
+    new_venue = models.CharField(max_length=150, blank=True, default="")
+    note = models.TextField(blank=True, default="")
+    raw_text = models.TextField(blank=True, default="")
+    expires_at = models.DateTimeField(db_index=True)
+    posted_by = models.ForeignKey(
+        UserProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="posted_class_updates",
+    )
+    posted_by_name = models.CharField(max_length=150, blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["college", "department", "level", "is_active", "expires_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.course_code or 'Class'} ({self.status_type}) — {self.level} {self.department}"

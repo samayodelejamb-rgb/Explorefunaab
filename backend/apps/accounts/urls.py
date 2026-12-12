@@ -4,13 +4,25 @@ from apps.accounts.views import (
     AdminCollegePresidentListView,
     AdminUserListView,
     AdminUserStatusView,
+    CohortRepStatusView,
     CollegePresidentApplyView,
+    CollegePresidentCourseRepDecisionView,
+    CollegePresidentCourseRepListView,
+    CourseRepApplyView,
     MeView,
 )
 
 urlpatterns = [
     path("me/", MeView.as_view(), name="me"),
     path("college-presidents/apply/", CollegePresidentApplyView.as_view(), name="cp-apply"),
+    path("course-reps/apply/", CourseRepApplyView.as_view(), name="course-rep-apply"),
+    path("academics/cohort-rep/", CohortRepStatusView.as_view(), name="cohort-rep-status"),
+    path("college-president/course-reps/", CollegePresidentCourseRepListView.as_view(), name="cp-course-reps"),
+    path(
+        "college-president/course-reps/<uuid:pk>/",
+        CollegePresidentCourseRepDecisionView.as_view(),
+        name="cp-course-rep-decision",
+    ),
     path("admin/college-presidents/", AdminCollegePresidentListView.as_view(), name="admin-cp-list"),
     path("admin/college-presidents/<uuid:pk>/", AdminCollegePresidentDecisionView.as_view(), name="admin-cp-decision"),
     path("admin/users/", AdminUserListView.as_view(), name="admin-users-list"),

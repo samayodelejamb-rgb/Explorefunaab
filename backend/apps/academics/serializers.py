@@ -1,6 +1,15 @@
 import re
 from rest_framework import serializers
-from apps.academics.models import AssistantThread, College, Course, CourseMaterial, Department, TimetablePackage, TimetableSlot
+from apps.academics.models import (
+    AssistantThread,
+    ClassUpdate,
+    College,
+    Course,
+    CourseMaterial,
+    Department,
+    TimetablePackage,
+    TimetableSlot,
+)
 from apps.academics.timtec import enrich_venue_info
 from core.storage import ALLOWED_MATERIAL_MIME_TYPES
 
@@ -190,3 +199,61 @@ class AssistantThreadDetailSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError("Message must include parts or text content.")
             sanitized.append(item)
         return sanitized
+
+
+class ClassUpdateParseSerializer(serializers.Serializer):
+    raw_text = serializers.CharField(max_length=600)
+
+
+class ClassUpdateSerializer(serializers.ModelSerializer):
+    college_id = serializers.CharField(read_only=True)
+    venue_info = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ClassUpdate
+        fields = [
+            "id",
+            "college_id",
+            "department",
+            "level",
+            "course_code",
+            "status_type",
+            "expiry_scope",
+            "new_time",
+            "new_venue",
+            "venue_info",
+            "note",
+            "raw_text",
+            "expires_at",
+            "posted_by_name",
+            "is_active",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "college_id",
+            "department",
+            "level",
+            "expires_at",
+            "posted_by_name",
+            "is_active",
+            "created_at",
+        ]
+
+    def get_venue_info(self, obj):
+        return enrich_venue_info(obj.new_venue) if obj.new_venue else None
+
+    def validate_course_code(self, value):
+        return " ".join((value or "").upper().split())[:30]
+
+    def validate_new_time(self, value):
+        return " ".join((value or "").split())[:80]
+
+    def validate_new_venue(self, value):
+        return " ".join((value or "").split())[:150]
+
+    def validate_note(self, value):
+        clean = " ".join((value or "").split()).strip()
+        if not clean:
+            raise serializers.ValidationError("Please include a short note for students.")
+        return clean[:600]

@@ -13,20 +13,30 @@ import {
   ChevronRight,
   Compass,
   Trophy,
+  Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageHeader } from "@/components/page-header";
 import { SectionHeader } from "@/components/home/section-header";
-import { fetchWithSWR, unwrapList } from "@/lib/api";
+import { ClassUpdateComposer } from "@/components/academics/class-update-composer";
+import { apiRequest, fetchWithSWR, invalidateCachedApi, unwrapList } from "@/lib/api";
 import { mapApiAnnouncement } from "@/lib/media-utils";
 import {
   formatScopeLabel,
   materialMatchesScope,
   sortSlotsChronologically,
 } from "@/lib/academics-utils";
+import { useAuth } from "@/lib/auth-context";
 import { useAdminStore } from "@/lib/admin-store";
 import { useMyAcademics } from "@/lib/use-my-academics";
 import { getHallDirectionsUrl } from "@/lib/funaab-navigation";
+
+const UPDATE_BADGE = {
+  cancelled: { label: "Cancelled", cls: "bg-tagred-bg text-tagred-text" },
+  moved: { label: "Moved Venue", cls: "bg-amber-50 text-amber-800" },
+  rescheduled: { label: "Rescheduled", cls: "bg-brand-50 text-brand-700" },
+  notice: { label: "Notice", cls: "bg-surface-2 text-ink-soft" },
+};
 
 const BAR_COLORS = ["bg-brand-500", "bg-accent-500", "bg-violet-600"];
 
@@ -51,6 +61,9 @@ export default function AcademicsPage() {
   });
   const [notices, setNotices] = useState([]);
   const [loadingNotices, setLoadingNotices] = useState(true);
+  const [classUpdates, setClassUpdates] = useState([]);
+  const [cohortRep, setCohortRep] = useState(null);
+  const { session } = useAuth();
   const { courseMaterials, ensureMaterialsLoaded } = useAdminStore();
   const {
     college: studentCollege,
@@ -84,6 +97,71 @@ export default function AcademicsPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!studentCollege || !studentDepartment || !studentLevel) {
+      setClassUpdates([]);
+      setCohortRep(null);
+      return;
+    }
+    let active = true;
+    const params = new URLSearchParams({
+      college: studentCollege,
+      department: studentDepartment,
+      level: studentLevel,
+    });
+    const repParams = new URLSearchParams({
+      college_id: studentCollege,
+      department: studentDepartment,
+      level: studentLevel,
+    });
+
+    fetchWithSWR(`/academics/class-updates/?${params.toString()}`, {
+      ttlMs: 15_000,
+      onData: (data) => {
+        if (active && Array.isArray(data)) setClassUpdates(data);
+      },
+    });
+    fetchWithSWR(`/academics/cohort-rep/?${repParams.toString()}`, {
+      ttlMs: 60_000,
+      onData: (data) => {
+        if (active && data) setCohortRep(data);
+      },
+    });
+    return () => {
+      active = false;
+    };
+  }, [studentCollege, studentDepartment, studentLevel]);
+
+  async function handleDeleteClassUpdate(id) {
+    const res = await apiRequest(`/academics/class-updates/${id}/`, { method: "DELETE" });
+    if (res.ok) {
+      invalidateCachedApi("/academics/class-updates");
+      setClassUpdates((prev) => prev.filter((u) => u.id !== id));
+    }
+  }
+
+  const isCohortCourseRep =
+    session?.role === "course_rep" &&
+    session?.status === "approved" &&
+    session?.college === studentCollege &&
+    (session?.department || "").toLowerCase() === (studentDepartment || "").toLowerCase() &&
+    (session?.level || "").toUpperCase() === (studentLevel || "").toUpperCase();
+
+  const canModerateUpdates =
+    isCohortCourseRep ||
+    (session?.role === "college_president" &&
+      session?.status === "approved" &&
+      session?.college === studentCollege) ||
+    session?.role === "admin";
+
+  const updateByCourse = new Map();
+  for (const u of classUpdates) {
+    const codeKey = String(u.course_code || "").replace(/\s+/g, "").toUpperCase();
+    if (codeKey && !updateByCourse.has(codeKey)) {
+      updateByCourse.set(codeKey, u);
+    }
+  }
+
   const myCodes = registeredCourses.map((c) => c.code);
   const courseTitleMap = new Map(registeredCourses.map((c) => [c.code, c.title]));
   const myMaterialsCount = courseMaterials.filter((m) =>
@@ -112,10 +190,100 @@ export default function AcademicsPage() {
         eyebrow={scopeLabel || "Your semester"}
         title="Academics"
         subtitle={semesterSubtitle}
-      />
+      >
+        {studentCollege && studentDepartment && studentLevel && cohortRep && (
+          cohortRep.has_rep ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800">
+              <BadgeCheck className="h-3.5 w-3.5 text-brand-700" />
+              Verified Rep: {cohortRep.rep_name}
+            </span>
+          ) : (
+            <Link
+              href="/course-rep/apply"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+            >
+              No verified Rep yet · <span className="font-semibold text-brand-700">Claim this seat</span>
+            </Link>
+          )
+        )}
+      </PageHeader>
 
       <div className="grid gap-6 p-4 lg:grid-cols-[1fr_300px] lg:p-6">
         <div className="flex flex-col gap-6">
+          {isCohortCourseRep && (
+            <ClassUpdateComposer
+              college={studentCollege}
+              department={studentDepartment}
+              level={studentLevel}
+              onPublished={(item) => setClassUpdates((prev) => [item, ...prev])}
+            />
+          )}
+
+          {classUpdates.length > 0 && (
+            <section className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-1.5 font-display text-sm font-semibold text-ink">
+                  <AlertCircle className="h-4 w-4 text-amber-700" />
+                  Live Class Alerts ({classUpdates.length})
+                </h2>
+                <span className="text-[11px] text-ink-faint">{scopeLabel}</span>
+              </div>
+              <div className="flex flex-col gap-2">
+                {classUpdates.map((u) => {
+                  const badge = UPDATE_BADGE[u.status_type] || UPDATE_BADGE.notice;
+                  return (
+                    <div
+                      key={u.id}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {u.course_code && (
+                            <span className="text-xs font-bold text-ink">{u.course_code}</span>
+                          )}
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                          {(u.new_venue || u.new_time) && (
+                            <span className="text-xs font-semibold text-brand-700">
+                              {[u.new_venue, u.new_time].filter(Boolean).join(" · ")}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs text-ink-soft">{u.note}</p>
+                        <p className="mt-1 text-[11px] text-ink-faint">
+                          Updated by {u.posted_by_name} · {u.level} {u.department} Rep
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {u.new_venue && (
+                          <a
+                            href={getHallDirectionsUrl(u.new_venue, u.venue_info)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full border border-line bg-bg px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:border-brand-300"
+                          >
+                            <Compass className="h-3 w-3" /> Map
+                          </a>
+                        )}
+                        {canModerateUpdates && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteClassUpdate(u.id)}
+                            aria-label="Remove alert"
+                            className="rounded-lg p-1.5 text-ink-faint hover:bg-tagred-bg hover:text-tagred-text"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           <section className="card p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <SectionHeader
@@ -181,6 +349,8 @@ export default function AcademicsPage() {
                 <div className="flex flex-col divide-y divide-line">
                   {dayClasses.map((c, i) => {
                     const title = courseTitleMap.get(c.course);
+                    const liveUpdate = updateByCourse.get(String(c.course || "").replace(/\s+/g, "").toUpperCase());
+                    const liveBadge = liveUpdate ? UPDATE_BADGE[liveUpdate.status_type] || UPDATE_BADGE.notice : null;
                     return (
                       <div
                         key={c.id}
@@ -189,9 +359,15 @@ export default function AcademicsPage() {
                         <div className="flex min-w-0 flex-1 items-stretch gap-3">
                           <span className={`w-1 shrink-0 rounded-full ${BAR_COLORS[i % BAR_COLORS.length]}`} />
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span className="text-sm font-semibold text-ink">{c.course}</span>
                               <span className="text-xs font-medium text-brand-700">{c.time}</span>
+                              {liveBadge && (
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${liveBadge.cls}`}>
+                                  {liveBadge.label}
+                                  {liveUpdate.new_venue ? ` → ${liveUpdate.new_venue}` : ""}
+                                </span>
+                              )}
                             </div>
                             {title && (
                               <p className="mt-0.5 truncate text-xs text-ink-soft">

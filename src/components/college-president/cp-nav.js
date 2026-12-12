@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, CalendarClock, FolderUp, ArrowLeftRight } from "lucide-react";
+import { LayoutDashboard, Users, ArrowLeftRight } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/college-president", label: "Dashboard", short: "Home", icon: LayoutDashboard },
-  { href: "/college-president/timetables", label: "Timetables", short: "Timetables", icon: CalendarClock },
-  { href: "/college-president/materials", label: "Course Materials", short: "Materials", icon: FolderUp },
+  { href: "/college-president", label: "Reps & Moderation", short: "Reps", icon: LayoutDashboard },
+  { href: "/academics", label: "Student Schedule", short: "Academics", icon: Users },
 ];
 
 function isActive(pathname, href) {

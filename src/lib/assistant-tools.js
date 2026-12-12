@@ -207,11 +207,16 @@ export function buildFunaabTools({ bearerToken }) {
           return true;
         });
 
+        const liveClassUpdates = (ctx.class_updates || []).filter(
+          (u) => !codeFilter || compactCourseCode(`${u.course_code} ${u.note}`).includes(codeFilter)
+        );
+
         return {
           profile,
           dayFilter: targetDay || null,
           semesterLabel: timetable.package?.semester_label || null,
           packageNote: timetable.package?.note || "",
+          liveClassUpdates,
           courses,
           slots,
         };

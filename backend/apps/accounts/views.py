@@ -1,17 +1,19 @@
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import generics, status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from apps.accounts.models import UserProfile
-from apps.accounts.permissions import IsPlatformAdmin
+from apps.accounts.permissions import IsApprovedCollegePresidentOrAdmin, IsPlatformAdmin
 from apps.marketplace.models import StudentListing
 from apps.accounts.serializers import (
     AdminCollegePresidentDecisionSerializer,
     AdminUserStatusSerializer,
     CollegePresidentApplySerializer,
+    CollegePresidentCourseRepDecisionSerializer,
+    CourseRepApplySerializer,
     UserProfileSerializer,
 )
 from core.audit import record_audit_log
@@ -54,9 +56,9 @@ class CollegePresidentApplyView(APIView):
         data = serializer.validated_data
 
         profile = request.user
-        if profile.role in {UserProfile.Role.ADMIN, UserProfile.Role.BUSINESS}:
+        if profile.role in {UserProfile.Role.ADMIN, UserProfile.Role.BUSINESS, UserProfile.Role.COURSE_REP}:
             return Response(
-                {"error": "Business and Admin accounts cannot apply as College Presidents."},
+                {"error": "Business, Course Rep, and Admin accounts cannot apply as College Presidents."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if profile.role == UserProfile.Role.COLLEGE_PRESIDENT and profile.status == UserProfile.Status.APPROVED:
@@ -151,3 +153,161 @@ class AdminUserStatusView(APIView):
             request=request,
         )
         return Response(UserProfileSerializer(profile).data)
+
+
+class CourseRepApplyView(APIView):
+    """Submits a student's application to be the 1 Main Course Rep for their (College, Dept, Level)."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "sensitive"
+
+    def post(self, request):
+        serializer = CourseRepApplySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        profile = request.user
+        if profile.role in {UserProfile.Role.ADMIN, UserProfile.Role.BUSINESS, UserProfile.Role.COLLEGE_PRESIDENT}:
+            return Response(
+                {"error": "Admin, Business, and College President accounts cannot apply as Course Reps."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if profile.role == UserProfile.Role.COURSE_REP and profile.status == UserProfile.Status.APPROVED:
+            return Response(
+                {"error": "Your Course Rep account is already approved."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        profile.full_name = data.get("full_name", profile.full_name).strip() or profile.full_name
+        profile.role = UserProfile.Role.COURSE_REP
+        profile.status = UserProfile.Status.PENDING
+        profile.college_id = data["college_id"]
+        profile.department = data["department"]
+        profile.level = data["level"]
+        profile.position = f"{profile.level} {profile.department} Course Rep"
+        profile.review_note = ""
+        profile.save()
+
+        return Response(UserProfileSerializer(profile).data, status=status.HTTP_200_OK)
+
+
+class CollegePresidentCourseRepListView(generics.ListAPIView):
+    """Lists Course Rep applications/holders for the College President's own college."""
+
+    permission_classes = [IsApprovedCollegePresidentOrAdmin]
+    serializer_class = UserProfileSerializer
+    filterset_fields = ["status", "department", "level"]
+
+    def get_queryset(self):
+        qs = UserProfile.objects.filter(role=UserProfile.Role.COURSE_REP)
+        if self.request.user.role == UserProfile.Role.COLLEGE_PRESIDENT:
+            qs = qs.filter(college_id=self.request.user.college_id)
+        return qs
+
+
+class CollegePresidentCourseRepDecisionView(APIView):
+    """
+    Allows an approved College President (or Admin) to approve, replace, reject,
+    or revoke a Course Rep in their college. Enforces strictly 1 Main Rep per (college, dept, level).
+    """
+
+    permission_classes = [IsApprovedCollegePresidentOrAdmin]
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        profile = generics.get_object_or_404(
+            UserProfile,
+            pk=pk,
+            role=UserProfile.Role.COURSE_REP,
+        )
+        if request.user.role == UserProfile.Role.COLLEGE_PRESIDENT and profile.college_id != request.user.college_id:
+            return Response(
+                {"error": "You can only manage Course Reps in your own college."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = CollegePresidentCourseRepDecisionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        action = serializer.validated_data["action"]
+        note = serializer.validated_data.get("review_note", "").strip()
+
+        if action == "approve":
+            # Enforce strictly 1 Main Rep per (college, department, level): demote any prior holder.
+            prior_reps = UserProfile.objects.filter(
+                role=UserProfile.Role.COURSE_REP,
+                status=UserProfile.Status.APPROVED,
+                college_id=profile.college_id,
+                department__iexact=profile.department,
+                level__iexact=profile.level,
+            ).exclude(pk=profile.pk)
+            for old_rep in prior_reps:
+                old_rep.role = UserProfile.Role.STUDENT
+                old_rep.status = UserProfile.Status.ACTIVE
+                old_rep.position = ""
+                old_rep.review_note = f"Replaced as {profile.level} {profile.department} Course Rep."
+                old_rep.reviewed_at = timezone.now()
+                old_rep.save(update_fields=["role", "status", "position", "review_note", "reviewed_at", "updated_at"])
+
+            profile.status = UserProfile.Status.APPROVED
+            profile.review_note = note
+            profile.reviewed_at = timezone.now()
+            profile.save(update_fields=["status", "review_note", "reviewed_at", "updated_at"])
+            log_action = "Approved Course Rep:"
+        elif action == "revoke":
+            profile.role = UserProfile.Role.STUDENT
+            profile.status = UserProfile.Status.ACTIVE
+            profile.position = ""
+            profile.review_note = note or "Course Rep access revoked by College President."
+            profile.reviewed_at = timezone.now()
+            profile.save(update_fields=["role", "status", "position", "review_note", "reviewed_at", "updated_at"])
+            log_action = "Revoked Course Rep:"
+        else:
+            profile.status = UserProfile.Status.REJECTED
+            profile.review_note = note
+            profile.reviewed_at = timezone.now()
+            profile.save(update_fields=["status", "review_note", "reviewed_at", "updated_at"])
+            log_action = "Declined Course Rep:"
+
+        record_audit_log(
+            actor=request.user,
+            action=log_action,
+            target=f"{profile.full_name} ({profile.college_id} · {profile.department} · {profile.level})",
+            request=request,
+        )
+        return Response(UserProfileSerializer(profile).data)
+
+
+class CohortRepStatusView(APIView):
+    """Returns whether a (college_id, department, level) cohort has a verified Main Course Rep."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        college_id = (request.query_params.get("college_id") or "").strip().upper()
+        department = (request.query_params.get("department") or "").strip()
+        level = (request.query_params.get("level") or "").strip().upper()
+        if level.isdigit():
+            level = f"{level}L"
+
+        if not (college_id and department and level):
+            return Response({"has_rep": False, "rep_name": "", "rep_id": None})
+
+        rep = (
+            UserProfile.objects.filter(
+                role=UserProfile.Role.COURSE_REP,
+                status=UserProfile.Status.APPROVED,
+                college_id=college_id,
+                department__iexact=department,
+                level__iexact=level,
+            )
+            .only("id", "full_name")
+            .first()
+        )
+        return Response(
+            {
+                "has_rep": bool(rep),
+                "rep_name": rep.full_name if rep else "",
+                "rep_id": str(rep.id) if rep else None,
+            }
+        )

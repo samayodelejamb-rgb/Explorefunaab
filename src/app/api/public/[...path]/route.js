@@ -11,6 +11,12 @@ function getCachePolicy(cleanPath) {
   if (cleanPath === "academics/timetables") {
     return { maxAge: 15, sMaxage: 60, swr: 600 };
   }
+  if (cleanPath === "academics/class-updates") {
+    return { maxAge: 15, sMaxage: 30, swr: 60 };
+  }
+  if (cleanPath === "academics/cohort-rep") {
+    return { maxAge: 30, sMaxage: 60, swr: 300 };
+  }
   if (
     cleanPath === "features" ||
     cleanPath === "events" ||

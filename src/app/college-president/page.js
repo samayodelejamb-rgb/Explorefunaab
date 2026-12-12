@@ -1,151 +1,261 @@
 "use client";
 
-import { useEffect } from "react";
-import Link from "next/link";
-import { CalendarClock, FolderUp, BookOpen, Globe, ArrowRight, FileText } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Users, CheckCircle2, XCircle, Trash2, AlertTriangle, FileText, ShieldCheck } from "lucide-react";
 import { CPShell } from "@/components/college-president/cp-shell";
 import { PageHeader } from "@/components/page-header";
 import { SectionHeader } from "@/components/home/section-header";
 import { useAuth } from "@/lib/auth-context";
 import { useAdminStore } from "@/lib/admin-store";
+import { apiRequest, invalidateCachedApi } from "@/lib/api";
 import { colleges } from "@/lib/mock-data";
-import { plural } from "@/lib/plural";
 
 export default function CollegePresidentDashboard() {
   const { session } = useAuth();
-  const { timetableUpdates, courseMaterials, ensureTimetablesLoaded, ensureMaterialsLoaded } = useAdminStore();
+  const { courseMaterials, ensureMaterialsLoaded, deleteCourseMaterial } = useAdminStore();
 
-  useEffect(() => {
-    ensureTimetablesLoaded();
-    ensureMaterialsLoaded();
-  }, [ensureTimetablesLoaded, ensureMaterialsLoaded]);
+  const [courseReps, setCourseReps] = useState([]);
+  const [liveUpdates, setLiveUpdates] = useState([]);
+  const [loadingReps, setLoadingReps] = useState(true);
+  const [busyId, setBusyId] = useState(null);
 
   const collegeId = session?.college ?? "";
   const collegeName = colleges.find((c) => c.id === collegeId)?.name ?? collegeId;
 
-  const collegeUpdates = timetableUpdates.filter((u) => u.college === collegeId);
-  const activeUpdate = collegeUpdates[0];
+  const loadGovernance = useCallback(async () => {
+    if (!collegeId) return;
+    setLoadingReps(true);
+    const [repsRes, updatesRes] = await Promise.all([
+      apiRequest("/college-president/course-reps/"),
+      apiRequest(`/academics/class-updates/?college=${encodeURIComponent(collegeId)}`),
+    ]);
+    if (repsRes.ok) {
+      const list = Array.isArray(repsRes.data) ? repsRes.data : repsRes.data?.results ?? [];
+      setCourseReps(list);
+    }
+    if (updatesRes.ok && Array.isArray(updatesRes.data)) {
+      setLiveUpdates(updatesRes.data);
+    }
+    setLoadingReps(false);
+  }, [collegeId]);
 
-  const collegeMaterials = courseMaterials.filter(
-    (m) => m.college === collegeId || m.uploadedBy === session?.name
-  );
+  useEffect(() => {
+    ensureMaterialsLoaded({ bypassProxy: true });
+    loadGovernance();
+  }, [ensureMaterialsLoaded, loadGovernance]);
+
+  async function handleRepDecision(id, action) {
+    setBusyId(id);
+    const res = await apiRequest(`/college-president/course-reps/${id}/`, {
+      method: "PATCH",
+      body: { action },
+    });
+    setBusyId(null);
+    if (res.ok) {
+      invalidateCachedApi("/academics/cohort-rep");
+      await loadGovernance();
+    }
+  }
+
+  async function handleKillUpdate(id) {
+    setBusyId(id);
+    const res = await apiRequest(`/academics/class-updates/${id}/`, { method: "DELETE" });
+    setBusyId(null);
+    if (res.ok) {
+      invalidateCachedApi("/academics/class-updates");
+      setLiveUpdates((prev) => prev.filter((u) => u.id !== id));
+    }
+  }
+
+  const pendingReps = courseReps.filter((r) => r.status === "pending");
+  const approvedReps = courseReps.filter((r) => r.status === "approved");
+  const collegeMaterials = courseMaterials.filter((m) => m.college === collegeId);
 
   return (
     <CPShell>
       <PageHeader
         eyebrow="College President"
         title={`Welcome, ${session?.name?.split(" ")[0] ?? "President"}`}
-        subtitle={`${collegeName} · Direct academic publishing for your college`}
+        subtitle={`${collegeName} · Manage your Course Reps & moderate class updates`}
       />
 
       <div className="flex flex-col gap-6 p-4 lg:p-6">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-2xl border border-line bg-surface p-4">
-            <p className="text-xs text-ink-faint">Timetable packages</p>
-            <p className="mt-1 text-xl font-semibold text-ink">{collegeUpdates.length}</p>
+            <p className="text-xs text-ink-faint">Pending rep requests</p>
+            <p className="mt-1 text-xl font-semibold text-ink">{pendingReps.length}</p>
           </div>
           <div className="rounded-2xl border border-line bg-surface p-4">
-            <p className="text-xs text-ink-faint">Live courses</p>
-            <p className="mt-1 text-xl font-semibold text-ink">{activeUpdate?.courses.length ?? 0}</p>
+            <p className="text-xs text-ink-faint">Active Course Reps</p>
+            <p className="mt-1 text-xl font-semibold text-ink">{approvedReps.length}</p>
           </div>
           <div className="rounded-2xl border border-line bg-surface p-4">
-            <p className="text-xs text-ink-faint">Timetable slots</p>
-            <p className="mt-1 text-xl font-semibold text-ink">{activeUpdate?.timetable.length ?? 0}</p>
+            <p className="text-xs text-ink-faint">Live class alerts</p>
+            <p className="mt-1 text-xl font-semibold text-ink">{liveUpdates.length}</p>
           </div>
           <div className="rounded-2xl border border-line bg-surface p-4">
-            <p className="text-xs text-ink-faint">Course materials</p>
+            <p className="text-xs text-ink-faint">College materials</p>
             <p className="mt-1 text-xl font-semibold text-ink">{collegeMaterials.length}</p>
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <Link
-            href="/college-president/timetables"
-            className="card card-lift group flex items-start gap-4 p-5"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
-              <CalendarClock className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="font-display text-base font-semibold text-ink">Upload Timetable &amp; Courses</h2>
-              <p className="mt-1 text-sm text-ink-soft">
-                Publish semester courses and lecture schedules directly to students in {collegeId}.
-              </p>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 group-hover:underline">
-                Open timetable publisher <ArrowRight className="h-3.5 w-3.5" />
-              </span>
-            </div>
-          </Link>
-
-          <Link
-            href="/college-president/materials"
-            className="card card-lift group flex items-start gap-4 p-5"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-              <FolderUp className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="font-display text-base font-semibold text-ink">Upload Course Materials</h2>
-              <p className="mt-1 text-sm text-ink-soft">
-                Share verified lecture notes, slides, and past questions directly with your students.
-              </p>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 group-hover:underline">
-                Upload materials <ArrowRight className="h-3.5 w-3.5" />
-              </span>
-            </div>
-          </Link>
-        </div>
+        {/* Pending Course Rep Requests */}
+        <section className="card p-5">
+          <SectionHeader icon={Users} title="Course Rep Applications" />
+          {loadingReps ? (
+            <p className="py-4 text-sm text-ink-faint">Loading applications...</p>
+          ) : pendingReps.length === 0 ? (
+            <p className="py-4 text-sm text-ink-faint">
+              No pending Course Rep requests in {collegeId}. Share{" "}
+              <code className="rounded bg-bg px-1.5 py-0.5 text-xs">/course-rep/apply</code> with your reps to claim their level seat.
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {pendingReps.map((rep) => {
+                const existing = approvedReps.find(
+                  (a) =>
+                    a.department?.toLowerCase() === rep.department?.toLowerCase() &&
+                    a.level?.toUpperCase() === rep.level?.toUpperCase()
+                );
+                return (
+                  <li key={rep.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div>
+                      <p className="text-sm font-semibold text-ink">{rep.full_name}</p>
+                      <p className="text-xs text-ink-soft">
+                        {rep.level} · {rep.department} · {rep.email}
+                      </p>
+                      {existing && (
+                        <p className="mt-0.5 text-[11px] font-medium text-amber-700">
+                          Approving will replace current rep: {existing.full_name}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busyId === rep.id}
+                        onClick={() => handleRepDecision(rep.id, "approve")}
+                        className="inline-flex items-center gap-1 rounded-full bg-brand-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {existing ? "Approve & Replace" : "Approve"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === rep.id}
+                        onClick={() => handleRepDecision(rep.id, "reject")}
+                        className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-soft hover:border-tagred-text hover:text-tagred-text disabled:opacity-50"
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> Decline
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
         <div className="grid gap-6 lg:grid-cols-2">
+          {/* Active Main Course Reps */}
           <section className="card p-5">
-            <SectionHeader
-              icon={Globe}
-              title={`Active Timetable (${collegeId})`}
-              viewAllHref="/college-president/timetables"
-            />
-            {activeUpdate ? (
-              <div className="mt-2 flex flex-col gap-2">
-                <p className="text-sm font-semibold text-ink">{activeUpdate.semesterLabel}</p>
-                <p className="text-xs text-ink-faint">
-                  {plural(activeUpdate.courses.length, "course")} · {plural(activeUpdate.timetable.length, "slot")} ·{" "}
-                  {activeUpdate.author ? `Published by ${activeUpdate.author}` : "Published by Admin"} ({activeUpdate.publishedAt})
-                </p>
-                {activeUpdate.note && <p className="text-sm text-ink-soft">{activeUpdate.note}</p>}
-              </div>
+            <SectionHeader icon={ShieldCheck} title={`Approved Main Course Reps (${approvedReps.length})`} />
+            {approvedReps.length === 0 ? (
+              <p className="py-4 text-sm text-ink-faint">No active Course Reps approved yet.</p>
             ) : (
-              <p className="py-4 text-sm text-ink-faint">
-                No timetable package has been published for {collegeId} yet.
-              </p>
+              <ul className="mt-3 divide-y divide-line">
+                {approvedReps.map((rep) => (
+                  <li key={rep.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ink">{rep.full_name}</p>
+                      <p className="text-xs text-ink-faint">
+                        {rep.level} · {rep.department}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyId === rep.id}
+                      onClick={() => handleRepDecision(rep.id, "revoke")}
+                      className="rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-soft hover:border-tagred-text hover:text-tagred-text"
+                    >
+                      Revoke
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
 
+          {/* 1-Tap Kill-Switch Moderation */}
           <section className="card p-5">
-            <SectionHeader
-              icon={BookOpen}
-              title="Recent Materials Uploaded"
-              viewAllHref="/college-president/materials"
-            />
-            {collegeMaterials.length > 0 ? (
-              <div className="mt-2 flex flex-col divide-y divide-line">
-                {collegeMaterials.slice(0, 4).map((m) => (
-                  <div key={m.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg text-brand-600">
-                      <FileText className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-ink">{m.title}</p>
-                      <p className="text-xs text-ink-faint">
-                        {m.courseCode} · {m.kind} · {m.format} {m.size}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+            <SectionHeader icon={AlertTriangle} title="Kill-Switch Moderation (Live Alerts & Materials)" />
+            <div className="mt-3 flex flex-col gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-ink-faint">
+                  Active Class Alerts ({liveUpdates.length})
+                </p>
+                {liveUpdates.length === 0 ? (
+                  <p className="mt-1.5 text-xs text-ink-faint">No active class updates in {collegeId}.</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-line">
+                    {liveUpdates.slice(0, 8).map((u) => (
+                      <li key={u.id} className="flex items-start justify-between gap-2 py-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-ink">
+                            {u.course_code || "Class"} · {u.level} {u.department}
+                          </p>
+                          <p className="truncate text-xs text-ink-soft">
+                            {u.note} — <span className="text-ink-faint">{u.posted_by_name}</span>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busyId === u.id}
+                          onClick={() => handleKillUpdate(u.id)}
+                          aria-label="Delete update"
+                          className="rounded-lg p-1.5 text-ink-faint hover:bg-tagred-bg hover:text-tagred-text"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-            ) : (
-              <p className="py-4 text-sm text-ink-faint">
-                No course materials uploaded for {collegeId} yet.
-              </p>
-            )}
+
+              <div className="border-t border-line pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-ink-faint">
+                  Recent Uploaded Materials ({collegeMaterials.length})
+                </p>
+                {collegeMaterials.length === 0 ? (
+                  <p className="mt-1.5 text-xs text-ink-faint">No materials uploaded in {collegeId} yet.</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-line">
+                    {collegeMaterials.slice(0, 6).map((m) => (
+                      <li key={m.id} className="flex items-center justify-between gap-2 py-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-medium text-ink">
+                            <FileText className="mr-1 inline h-3.5 w-3.5 text-brand-700" />
+                            {m.courseCode} — {m.title}
+                          </p>
+                          <p className="text-[11px] text-ink-faint">
+                            {m.level} {m.department} · by {m.uploadedBy}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => deleteCourseMaterial(m.id)}
+                          aria-label="Delete material"
+                          className="rounded-lg p-1.5 text-ink-faint hover:bg-tagred-bg hover:text-tagred-text"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
           </section>
         </div>
       </div>

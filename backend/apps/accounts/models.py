@@ -8,6 +8,7 @@ class UserProfile(models.Model):
     class Role(models.TextChoices):
         STUDENT = "student", "Student"
         BUSINESS = "business", "Business"
+        COURSE_REP = "course_rep", "Course Rep"
         COLLEGE_PRESIDENT = "college_president", "College President"
         ADMIN = "admin", "Platform Admin"
 

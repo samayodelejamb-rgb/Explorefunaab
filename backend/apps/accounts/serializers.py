@@ -78,3 +78,35 @@ class AdminCollegePresidentDecisionSerializer(serializers.Serializer):
 
 class AdminUserStatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=[UserProfile.Status.ACTIVE, UserProfile.Status.SUSPENDED])
+
+
+class CourseRepApplySerializer(serializers.Serializer):
+    full_name = serializers.CharField(max_length=150, required=False)
+    college_id = serializers.CharField(max_length=20)
+    department = serializers.CharField(max_length=150)
+    level = serializers.CharField(max_length=10)
+
+    def validate_college_id(self, value):
+        code = value.strip().upper()
+        if not College.objects.filter(id=code).exists():
+            raise serializers.ValidationError("Please select a valid FUNAAB college.")
+        return code
+
+    def validate_department(self, value):
+        clean = value.strip()
+        if not clean:
+            raise serializers.ValidationError("Please select or enter your department.")
+        return clean
+
+    def validate_level(self, value):
+        clean = value.strip().upper()
+        if clean.isdigit():
+            clean = f"{clean}L"
+        if clean not in {"100L", "200L", "300L", "400L", "500L", "600L"}:
+            raise serializers.ValidationError("Please select a valid level (100L - 600L).")
+        return clean
+
+
+class CollegePresidentCourseRepDecisionSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["approve", "reject", "revoke"])
+    review_note = serializers.CharField(required=False, allow_blank=True, default="")

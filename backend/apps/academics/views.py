@@ -12,13 +12,28 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.accounts.models import UserProfile
-from apps.accounts.permissions import IsApprovedCollegePresidentOrAdmin
+from apps.accounts.permissions import (
+    IsApprovedCollegePresidentOrAdmin,
+    IsApprovedCourseRep,
+    IsApprovedCourseRepOrCollegeModerator,
+)
 from apps.academics.assistant import extract_material_content
-from apps.academics.models import AssistantThread, College, Course, CourseMaterial, TimetablePackage, TimetableSlot
+from apps.academics.models import (
+    AssistantThread,
+    ClassUpdate,
+    College,
+    Course,
+    CourseMaterial,
+    TimetablePackage,
+    TimetableSlot,
+)
+from apps.academics.parser import compute_expiry_datetime, parse_class_update_text
 from apps.academics.timtec import search_master_timetable
 from apps.academics.serializers import (
     AssistantThreadDetailSerializer,
     AssistantThreadSummarySerializer,
+    ClassUpdateParseSerializer,
+    ClassUpdateSerializer,
     CollegeSerializer,
     CourseMaterialSerializer,
     MaterialUploadUrlSerializer,
@@ -165,7 +180,7 @@ class TimetablePublishListView(PublicCacheMixin, generics.ListCreateAPIView):
 
     def get_permissions(self):
         if self.request.method == "POST":
-            return [IsApprovedCollegePresidentOrAdmin()]
+            return [IsApprovedCourseRepOrCollegeModerator()]
         return [AllowAny()]
 
     def get_queryset(self):
@@ -182,8 +197,11 @@ class TimetablePublishListView(PublicCacheMixin, generics.ListCreateAPIView):
         data = serializer.validated_data
 
         user = request.user
-        # Force College Presidents to publish strictly for their own college
-        if user.role == UserProfile.Role.COLLEGE_PRESIDENT:
+        # Scope Course Reps strictly to their (college, department, level) and College Presidents to their college
+        if user.role == UserProfile.Role.COURSE_REP:
+            college_id = user.college_id
+            author_role = "Course Rep"
+        elif user.role == UserProfile.Role.COLLEGE_PRESIDENT:
             college_id = user.college_id
             author_role = "College President"
         else:
@@ -201,12 +219,24 @@ class TimetablePublishListView(PublicCacheMixin, generics.ListCreateAPIView):
             author_role=author_role,
         )
 
-        Course.objects.bulk_create(
-            [Course(package=package, **c) for c in data.get("courses", [])]
-        )
-        TimetableSlot.objects.bulk_create(
-            [TimetableSlot(package=package, **s) for s in data.get("timetable", [])]
-        )
+        courses_payload = []
+        for c in data.get("courses", []):
+            row = dict(c)
+            if user.role == UserProfile.Role.COURSE_REP:
+                row["department"] = user.department
+                row["level"] = normalize_level(user.level)
+            courses_payload.append(Course(package=package, **row))
+
+        slots_payload = []
+        for s in data.get("timetable", []):
+            row = dict(s)
+            if user.role == UserProfile.Role.COURSE_REP:
+                row["department"] = user.department
+                row["level"] = normalize_level(user.level)
+            slots_payload.append(TimetableSlot(package=package, **row))
+
+        Course.objects.bulk_create(courses_payload)
+        TimetableSlot.objects.bulk_create(slots_payload)
 
         hot_delete(f"academics:timetables:{college.id}")
         record_audit_log(
@@ -219,8 +249,16 @@ class TimetablePublishListView(PublicCacheMixin, generics.ListCreateAPIView):
 
 
 class TimetableDetailView(generics.DestroyAPIView):
-    permission_classes = [IsApprovedCollegePresidentOrAdmin]
+    permission_classes = [IsApprovedCourseRepOrCollegeModerator]
     queryset = TimetablePackage.objects.all()
+
+    def get_object(self):
+        obj = super().get_object()
+        if self.request.user.role == UserProfile.Role.COURSE_REP and obj.author_id != self.request.user.id:
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied("You can only remove timetable packages you published.")
+        return obj
 
     @transaction.atomic
     def perform_destroy(self, instance):
@@ -235,20 +273,16 @@ class TimetableDetailView(generics.DestroyAPIView):
 
 
 class MaterialUploadUrlView(APIView):
-    """Generates a 120s presigned POST URL to Neon Object Storage (funaab-private)."""
+    """Generates a 120s presigned POST URL to Neon Object Storage (funaab-private) for Course Reps."""
 
-    permission_classes = [IsApprovedCollegePresidentOrAdmin]
+    permission_classes = [IsApprovedCourseRep]
 
     def post(self, request):
         serializer = MaterialUploadUrlSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        college_id = (
-            request.user.college_id
-            if request.user.role == UserProfile.Role.COLLEGE_PRESIDENT
-            else (request.data.get("college_id") or "GENERAL").upper()
-        )
+        college_id = request.user.college_id
         prefix = f"materials/{college_id}/{data['course_code'].strip().upper().replace(' ', '')}"
         presigned = generate_presigned_upload(
             bucket=settings.NEON_PRIVATE_BUCKET,
@@ -270,7 +304,7 @@ class CourseMaterialListCreateView(PublicCacheMixin, generics.ListCreateAPIView)
 
     def get_permissions(self):
         if self.request.method == "POST":
-            return [IsApprovedCollegePresidentOrAdmin()]
+            return [IsApprovedCourseRep()]
         return [AllowAny()]
 
     def get_queryset(self):
@@ -279,20 +313,20 @@ class CourseMaterialListCreateView(PublicCacheMixin, generics.ListCreateAPIView)
     @transaction.atomic
     def perform_create(self, serializer):
         user = self.request.user
-        requested_college = serializer.validated_data.pop("college_id", None)
-        college_id = user.college_id if user.role == UserProfile.Role.COLLEGE_PRESIDENT else requested_college
-        college = College.objects.filter(id=college_id).first() if college_id else None
-        uploader_role = "College President" if user.role == UserProfile.Role.COLLEGE_PRESIDENT else "Admin"
+        serializer.validated_data.pop("college_id", None)
+        college = College.objects.filter(id=user.college_id).first()
         mime = serializer.validated_data.get("mime_type", "application/pdf")
         fmt = serializer.validated_data.get("format") or ALLOWED_MATERIAL_MIME_TYPES.get(mime, "PDF")
 
         material = serializer.save(
             college=college,
+            department=user.department,
+            level=normalize_level(user.level),
             course_code=serializer.validated_data["course_code"].strip().upper(),
             format=fmt,
             uploader=user,
             uploaded_by=user.full_name,
-            uploader_role=uploader_role,
+            uploader_role="Course Rep",
             verified=True,
             scan_status=CourseMaterial.ScanStatus.CLEAN if not settings.AWS_ENDPOINT_URL_S3 else CourseMaterial.ScanStatus.PENDING,
         )
@@ -311,7 +345,7 @@ class CourseMaterialListCreateView(PublicCacheMixin, generics.ListCreateAPIView)
 
 
 class CourseMaterialDetailView(generics.DestroyAPIView):
-    permission_classes = [IsApprovedCollegePresidentOrAdmin]
+    permission_classes = [IsApprovedCourseRepOrCollegeModerator]
     queryset = CourseMaterial.objects.all()
 
     @transaction.atomic
@@ -445,6 +479,19 @@ class AssistantContextView(APIView):
                     }
                 )
 
+        active_updates = []
+        if user.college_id:
+            updates_qs = ClassUpdate.objects.filter(
+                college_id=user.college_id,
+                is_active=True,
+                expires_at__gte=timezone.now(),
+            )
+            if user.department:
+                updates_qs = updates_qs.filter(department__iexact=user.department)
+            if user.level:
+                updates_qs = updates_qs.filter(level__iexact=normalize_level(user.level))
+            active_updates = ClassUpdateSerializer(updates_qs[:12], many=True).data
+
         return Response(
             {
                 "profile": {
@@ -455,6 +502,7 @@ class AssistantContextView(APIView):
                     "level": user.level,
                 },
                 "timetable": timetable_data,
+                "class_updates": active_updates,
                 "materials": materials_out,
             }
         )
@@ -625,3 +673,101 @@ class AssistantQuotaView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class ClassUpdateParseView(APIView):
+    """Parses a Course Rep's natural-language WhatsApp message into a preview ClassUpdate template."""
+
+    permission_classes = [IsApprovedCourseRep]
+
+    def post(self, request):
+        serializer = ClassUpdateParseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        parsed = parse_class_update_text(serializer.validated_data["raw_text"])
+        return Response(parsed, status=status.HTTP_200_OK)
+
+
+class ClassUpdateListCreateView(PublicCacheMixin, generics.ListCreateAPIView):
+    """
+    Lightweight, short-cached live ClassUpdate endpoint merged on top of base timetables.
+    POST is strictly scoped to the approved Course Rep's own (College, Dept, Level).
+    """
+
+    serializer_class = ClassUpdateSerializer
+    pagination_class = None
+    cache_max_age = 15
+    cache_s_maxage = 30
+    cache_swr = 60
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsApprovedCourseRep()]
+        return [AllowAny()]
+
+    def list(self, request, *args, **kwargs):
+        college = (request.query_params.get("college") or "").strip().upper()
+        department = (request.query_params.get("department") or "").strip()
+        level = normalize_level(request.query_params.get("level") or "")
+
+        cache_key = f"academics:class-updates:{college or 'all'}:{department.lower() or 'all'}:{level or 'all'}"
+        cached = hot_get(cache_key, hot_ttl=15)
+        if cached is not None:
+            return Response(cached)
+
+        qs = ClassUpdate.objects.filter(is_active=True, expires_at__gte=timezone.now())
+        if college:
+            qs = qs.filter(college_id=college)
+        if department:
+            qs = qs.filter(department__iexact=department)
+        if level:
+            qs = qs.filter(level__iexact=level)
+
+        data = ClassUpdateSerializer(qs[:40], many=True).data
+        hot_set(cache_key, data, hot_ttl=15, db_ttl=30)
+        return Response(data)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        user = self.request.user
+        college = generics.get_object_or_404(College, id=user.college_id)
+        level = normalize_level(user.level)
+        expiry_scope = serializer.validated_data.get("expiry_scope") or ClassUpdate.ExpiryScope.TODAY
+        update = serializer.save(
+            college=college,
+            department=user.department,
+            level=level,
+            expires_at=compute_expiry_datetime(expiry_scope),
+            posted_by=user,
+            posted_by_name=user.full_name,
+        )
+        hot_delete(f"academics:class-updates:{college.id}:{user.department.lower()}:{level}")
+        hot_delete(f"academics:class-updates:{college.id}:all:all")
+        hot_delete("academics:class-updates:all:all:all")
+        record_audit_log(
+            actor=user,
+            action="Posted live class update:",
+            target=f"{update.course_code or 'Class'} ({update.status_type}) · {level} {user.department}",
+            request=self.request,
+        )
+
+
+class ClassUpdateDetailView(generics.DestroyAPIView):
+    """Allows the cohort's Course Rep or their College President (1-tap kill-switch) to remove an update."""
+
+    permission_classes = [IsApprovedCourseRepOrCollegeModerator]
+    queryset = ClassUpdate.objects.all()
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        hot_delete(
+            f"academics:class-updates:{instance.college_id}:{instance.department.lower()}:{normalize_level(instance.level)}"
+        )
+        hot_delete(f"academics:class-updates:{instance.college_id}:all:all")
+        hot_delete("academics:class-updates:all:all:all")
+        record_audit_log(
+            actor=self.request.user,
+            action="Removed class update:",
+            target=f"{instance.course_code or 'Class'} · {instance.level} {instance.department}",
+            request=self.request,
+        )
+        instance.delete()
