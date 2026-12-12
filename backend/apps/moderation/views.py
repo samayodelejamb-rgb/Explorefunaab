@@ -3,6 +3,7 @@ from django.utils import timezone
 from rest_framework import generics, serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from apps.accounts.permissions import IsPlatformAdmin
 from apps.moderation.models import ModerationItem, Report
@@ -31,6 +32,8 @@ class AuditLogSerializer(serializers.ModelSerializer):
 
 class ReportCreateView(generics.CreateAPIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "sensitive"
     serializer_class = ReportSerializer
 
     def perform_create(self, serializer):

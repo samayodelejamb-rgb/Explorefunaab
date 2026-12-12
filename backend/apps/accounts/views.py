@@ -3,6 +3,7 @@ from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from apps.accounts.models import UserProfile
 from apps.accounts.permissions import IsPlatformAdmin
@@ -44,6 +45,8 @@ class CollegePresidentApplyView(APIView):
     """Submits a student leader's College President application for one-time Admin approval."""
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "sensitive"
 
     def post(self, request):
         serializer = CollegePresidentApplySerializer(data=request.data)
@@ -51,8 +54,16 @@ class CollegePresidentApplyView(APIView):
         data = serializer.validated_data
 
         profile = request.user
-        if profile.role == UserProfile.Role.ADMIN:
-            return Response({"error": "Admins cannot apply as College Presidents."}, status=status.HTTP_400_BAD_REQUEST)
+        if profile.role in {UserProfile.Role.ADMIN, UserProfile.Role.BUSINESS}:
+            return Response(
+                {"error": "Business and Admin accounts cannot apply as College Presidents."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if profile.role == UserProfile.Role.COLLEGE_PRESIDENT and profile.status == UserProfile.Status.APPROVED:
+            return Response(
+                {"error": "Your College President account is already approved."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         profile.full_name = data.get("full_name", profile.full_name).strip() or profile.full_name
         profile.role = UserProfile.Role.COLLEGE_PRESIDENT

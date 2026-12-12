@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth/server";
+import { fetchBackendJson } from "@/lib/assistant-tools";
 
 const ALLOWED_RATINGS = new Set(["up", "down"]);
 
@@ -13,10 +14,19 @@ function clip(value, maxLen) {
 export async function POST(req) {
   try {
     const authHeader = req.headers.get("authorization") || "";
-    const hasBearer = authHeader.startsWith("Bearer ") && authHeader.slice(7).trim().length > 0;
+    const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
     const { data: sessionData } = await auth.getSession().catch(() => ({ data: null }));
 
-    if (!sessionData?.user && !hasBearer) {
+    let verifiedUser = sessionData?.user || null;
+    if (!verifiedUser && bearerToken) {
+      try {
+        verifiedUser = await fetchBackendJson("/me/", { bearerToken });
+      } catch {
+        verifiedUser = null;
+      }
+    }
+
+    if (!verifiedUser) {
       return Response.json({ error: "Sign in to submit assistant feedback." }, { status: 401 });
     }
 
@@ -32,7 +42,7 @@ export async function POST(req) {
       reason: clip(body?.reason, 140),
       prompt: clip(body?.prompt, 240),
       reply: clip(body?.reply, 360),
-      userEmail: sessionData?.user?.email ? clip(sessionData.user.email, 80) : null,
+      userEmail: verifiedUser?.email ? clip(verifiedUser.email, 80) : null,
       at: new Date().toISOString(),
     };
 

@@ -359,16 +359,21 @@ export async function POST(req) {
       );
     }
 
-    // Verify caller against Django API when bearerToken is present so suspended/invalid tokens are rejected.
-    if (bearerToken) {
-      try {
-        await fetchBackendJson("/me/", { bearerToken });
-      } catch {
-        return Response.json(
-          { error: "Your session expired. Refresh or log in again to continue." },
-          { status: 401 }
-        );
-      }
+    if (!bearerToken) {
+      return Response.json(
+        { error: "Your session expired. Refresh or log in again to continue." },
+        { status: 401 }
+      );
+    }
+
+    // Verify caller against Django API so suspended or invalid accounts are always rejected.
+    try {
+      await fetchBackendJson("/me/", { bearerToken });
+    } catch {
+      return Response.json(
+        { error: "Your session expired. Refresh or log in again to continue." },
+        { status: 401 }
+      );
     }
 
     const body = await req.json().catch(() => null);

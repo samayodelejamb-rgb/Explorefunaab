@@ -5,6 +5,7 @@ from django.http import Http404
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from apps.accounts.models import UserProfile
 from apps.accounts.permissions import IsApprovedBusinessOwner, IsPlatformAdmin
@@ -105,6 +106,8 @@ class BusinessApplyView(APIView):
     """Creates a pending Business application for a signed-in user."""
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "sensitive"
 
     @transaction.atomic
     def post(self, request):
@@ -113,6 +116,19 @@ class BusinessApplyView(APIView):
         data = serializer.validated_data
 
         profile = request.user
+        if profile.role in {UserProfile.Role.ADMIN, UserProfile.Role.COLLEGE_PRESIDENT}:
+            return Response(
+                {"error": "Admins and College Presidents cannot apply for a business account."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if Business.objects.filter(
+            owner=profile, status__in=[Business.Status.PENDING, Business.Status.APPROVED]
+        ).exists():
+            return Response(
+                {"error": "You already have an active or pending business application."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         if profile.role == UserProfile.Role.STUDENT:
             profile.role = UserProfile.Role.BUSINESS
             profile.status = UserProfile.Status.PENDING
@@ -136,11 +152,17 @@ class StudentListingListCreateView(PublicCacheMixin, generics.ListCreateAPIView)
     cache_max_age = 30
     cache_s_maxage = 180
     cache_swr = 900
+    throttle_scope = "sensitive"
 
     def get_permissions(self):
         if self.request.method == "POST":
             return [IsAuthenticated()]
         return [AllowAny()]
+
+    def get_throttles(self):
+        if self.request.method == "POST":
+            return [ScopedRateThrottle()]
+        return super().get_throttles()
 
     def get_queryset(self):
         return StudentListing.objects.filter(status=StudentListing.Status.ACTIVE)
