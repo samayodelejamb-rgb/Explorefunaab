@@ -153,7 +153,7 @@ export default function NotificationsPage() {
         )}
       </PageHeader>
 
-      <div className="mx-auto flex max-w-3xl flex-col gap-5 p-4 lg:p-6">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 lg:p-6">
         {session && (
           <section className="rounded-2xl border border-brand-200 bg-surface p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -209,17 +209,17 @@ export default function NotificationsPage() {
           </section>
         )}
 
-        <div className="inline-flex w-fit gap-1 rounded-full border border-line bg-surface p-1">
+        <div className="grid w-full grid-cols-3 gap-1 rounded-2xl border border-line bg-surface p-1 sm:inline-flex sm:w-fit sm:rounded-full">
           {[
             { id: "all", label: `All (${allItems.length})` },
-            { id: "class", label: `Class Alerts (${classAlerts.length})` },
-            { id: "campus", label: `Campus Notices (${announcements.length})` },
+            { id: "class", label: `Class (${classAlerts.length})` },
+            { id: "campus", label: `Campus (${announcements.length})` },
           ].map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setFilter(t.id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`truncate rounded-xl px-2.5 py-1.5 text-center text-xs font-semibold transition sm:rounded-full sm:px-3.5 ${
                 filter === t.id ? "bg-brand-800 text-white" : "text-ink-soft hover:text-ink"
               }`}
             >
@@ -246,7 +246,7 @@ export default function NotificationsPage() {
                 <div
                   key={item.id}
                   onClick={() => setReadIds((prev) => ({ ...prev, [item.id]: true }))}
-                  className={`flex items-start justify-between gap-3 p-4 transition ${
+                  className={`flex flex-col gap-3 p-4 transition sm:flex-row sm:items-start sm:justify-between ${
                     isRead ? "bg-surface" : "bg-brand-50/40"
                   }`}
                 >

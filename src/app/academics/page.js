@@ -213,47 +213,49 @@ export default function AcademicsPage() {
         title="Academics"
         subtitle={semesterSubtitle}
       >
-        <div className="flex flex-wrap items-center gap-2">
-          {hasCohort && visibleCohortRep && (
-            visibleCohortRep.has_rep ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800">
-                <BadgeCheck className="h-3.5 w-3.5 text-brand-700" />
-                Verified Rep: {visibleCohortRep.rep_name}
-              </span>
-            ) : (
-              <Link
-                href="/course-rep/apply"
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
-              >
-                No verified Rep yet · <span className="font-semibold text-brand-700">Claim this seat</span>
-              </Link>
-            )
-          )}
-          {session && (
-            pushSubscribed ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800">
-                <CheckCircle2 className="h-3.5 w-3.5 text-brand-700" />
-                Phone alerts on
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={handleEnableAlertsClick}
-                className="inline-flex items-center gap-1.5 rounded-full bg-brand-800 px-3 py-1 text-xs font-semibold text-white transition hover:bg-brand-900"
-              >
-                <BellRing className="h-3.5 w-3.5" />
-                Get phone alerts
-              </button>
-            )
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2">
+            {hasCohort && visibleCohortRep && (
+              visibleCohortRep.has_rep ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-800">
+                  <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-brand-700" />
+                  <span className="truncate">Verified Rep: {visibleCohortRep.rep_name}</span>
+                </span>
+              ) : (
+                <Link
+                  href="/course-rep/apply"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+                >
+                  No verified Rep yet · <span className="font-semibold text-brand-700">Claim this seat</span>
+                </Link>
+              )
+            )}
+            {session && (
+              pushSubscribed ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-800">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-brand-700" />
+                  Phone alerts on
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleEnableAlertsClick}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-brand-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-900"
+                >
+                  <BellRing className="h-3.5 w-3.5 shrink-0" />
+                  Get phone alerts
+                </button>
+              )
+            )}
+          </div>
+          {pushPromptMsg && (
+            <p className="text-xs font-medium text-amber-800">{pushPromptMsg}</p>
           )}
         </div>
-        {pushPromptMsg && (
-          <p className="mt-1.5 text-xs font-medium text-amber-800">{pushPromptMsg}</p>
-        )}
       </PageHeader>
 
-      <div className="grid gap-6 p-4 lg:grid-cols-[1fr_300px] lg:p-6">
-        <div className="flex flex-col gap-6">
+      <div className="grid gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:p-6">
+        <div className="flex min-w-0 flex-col gap-6">
           {isCohortCourseRep && (
             <ClassUpdateComposer
               college={studentCollege}
@@ -279,7 +281,7 @@ export default function AcademicsPage() {
                   return (
                     <div
                       key={u.id}
-                      className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-3"
+                      className="flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-3 sm:flex-row sm:items-start sm:justify-between"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -295,33 +297,35 @@ export default function AcademicsPage() {
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-xs text-ink-soft">{u.note}</p>
+                        <p className="mt-1 break-words text-xs text-ink-soft">{u.note}</p>
                         <p className="mt-1 text-[11px] text-ink-faint">
                           Updated by {u.posted_by_name} · {u.level} {u.department} Rep
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {u.new_venue && (
-                          <a
-                            href={getHallDirectionsUrl(u.new_venue, u.venue_info)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-full border border-line bg-bg px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:border-brand-300"
-                          >
-                            <Compass className="h-3 w-3" /> Map
-                          </a>
-                        )}
-                        {canModerateUpdates && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteClassUpdate(u.id)}
-                            aria-label="Remove alert"
-                            className="rounded-lg p-1.5 text-ink-faint hover:bg-tagred-bg hover:text-tagred-text"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
+                      {(u.new_venue || canModerateUpdates) && (
+                        <div className="flex shrink-0 items-center justify-end gap-1.5">
+                          {u.new_venue && (
+                            <a
+                              href={getHallDirectionsUrl(u.new_venue, u.venue_info)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full border border-line bg-bg px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:border-brand-300"
+                            >
+                              <Compass className="h-3 w-3" /> Map
+                            </a>
+                          )}
+                          {canModerateUpdates && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteClassUpdate(u.id)}
+                              aria-label="Remove alert"
+                              className="rounded-lg p-1.5 text-ink-faint hover:bg-tagred-bg hover:text-tagred-text"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -329,37 +333,37 @@ export default function AcademicsPage() {
             </section>
           )}
 
-          <section className="card p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <SectionHeader
-                icon={activeTab === "schedule" ? Clock : BookOpen}
-                title={activeTab === "schedule" ? "My Schedule" : "Registered Courses"}
-              />
-              <div className="inline-flex rounded-full border border-line bg-bg p-1 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("schedule")}
-                  className={`rounded-full px-3.5 py-1.5 transition ${
-                    activeTab === "schedule"
-                      ? "bg-surface text-brand-700 shadow-xs"
-                      : "text-ink-faint hover:text-ink-soft"
-                  }`}
-                >
-                  Timetable
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("courses")}
-                  className={`rounded-full px-3.5 py-1.5 transition ${
-                    activeTab === "courses"
-                      ? "bg-surface text-brand-700 shadow-xs"
-                      : "text-ink-faint hover:text-ink-soft"
-                  }`}
-                >
-                  Courses ({registeredCourses.length})
-                </button>
-              </div>
-            </div>
+          <section className="card p-4 sm:p-5">
+            <SectionHeader
+              icon={activeTab === "schedule" ? Clock : BookOpen}
+              title={activeTab === "schedule" ? "My Schedule" : "Registered Courses"}
+              action={
+                <div className="inline-flex rounded-full border border-line bg-bg p-1 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("schedule")}
+                    className={`rounded-full px-3.5 py-1.5 transition ${
+                      activeTab === "schedule"
+                        ? "bg-surface text-brand-700 shadow-xs"
+                        : "text-ink-faint hover:text-ink-soft"
+                    }`}
+                  >
+                    Timetable
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("courses")}
+                    className={`rounded-full px-3.5 py-1.5 transition ${
+                      activeTab === "courses"
+                        ? "bg-surface text-brand-700 shadow-xs"
+                        : "text-ink-faint hover:text-ink-soft"
+                    }`}
+                  >
+                    Courses ({registeredCourses.length})
+                  </button>
+                </div>
+              }
+            />
 
             {activeTab === "schedule" ? (
               <>
@@ -489,7 +493,7 @@ export default function AcademicsPage() {
           </section>
         </div>
 
-        <div className="flex flex-col gap-8 lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <Link
             href="/academics/materials"
             className="card card-lift group flex items-center gap-3 p-4"

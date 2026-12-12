@@ -135,10 +135,10 @@ export default function CollegePresidentDashboard() {
                     a.level?.toUpperCase() === rep.level?.toUpperCase()
                 );
                 return (
-                  <li key={rep.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                    <div>
-                      <p className="text-sm font-semibold text-ink">{rep.full_name}</p>
-                      <p className="text-xs text-ink-soft">
+                  <li key={rep.id} className="flex flex-col gap-2.5 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-ink">{rep.full_name}</p>
+                      <p className="break-words text-xs text-ink-soft">
                         {rep.level} · {rep.department} · {rep.email}
                       </p>
                       {existing && (
@@ -147,7 +147,7 @@ export default function CollegePresidentDashboard() {
                         </p>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
                         disabled={busyId === rep.id}

@@ -3,8 +3,8 @@ import { ArrowRight } from "lucide-react";
 
 export function SectionHeader({ id, icon: Icon, iconClassName, title, subtitle, viewAllHref, action }) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-4">
-      <div className="flex items-center gap-3">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         {Icon && (
           <span
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-line/60 ${

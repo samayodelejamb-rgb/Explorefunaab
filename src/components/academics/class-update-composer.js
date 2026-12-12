@@ -347,7 +347,7 @@ export function ClassUpdateComposer({ college, department, level, onPublished, o
       {publishedItem && (
         <div className="mt-3 flex flex-col gap-2 rounded-xl border border-brand-200 bg-brand-50/70 px-3.5 py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-brand-900">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs text-brand-900">
               <span className="font-semibold">Live for {publishedItem.level} {publishedItem.department}!</span>
               {publishedItem.course_code && (
                 <span className="rounded-full bg-surface px-2 py-0.5 font-bold text-ink">
@@ -363,7 +363,7 @@ export function ClassUpdateComposer({ college, department, level, onPublished, o
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
               <button
                 type="button"
                 onClick={handleUndoPublished}

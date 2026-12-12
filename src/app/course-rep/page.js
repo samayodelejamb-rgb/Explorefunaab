@@ -199,8 +199,8 @@ export default function CourseRepDashboardPage() {
         subtitle={`${college} · Post live class alerts, upload materials, and maintain your permanent timetable`}
       />
 
-      <div className="flex flex-col gap-5 p-4 lg:p-6">
-        <div className="inline-flex w-fit flex-wrap gap-1 rounded-full border border-line bg-surface p-1">
+      <div className="flex min-w-0 flex-col gap-5 p-4 lg:p-6">
+        <div className="flex w-full flex-wrap gap-1 rounded-2xl border border-line bg-surface p-1 sm:inline-flex sm:w-fit sm:rounded-full">
           {[
             { id: "updates", label: "Quick Updates", icon: Sparkles },
             { id: "materials", label: "Upload Materials & PQs", icon: FolderUp },
@@ -210,11 +210,11 @@ export default function CourseRepDashboardPage() {
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:flex-none sm:rounded-full sm:px-4 ${
                 tab === id ? "bg-brand-800 text-white" : "text-ink-soft hover:text-ink"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" /> {label}
+              <Icon className="h-3.5 w-3.5 shrink-0" /> {label}
             </button>
           ))}
         </div>
