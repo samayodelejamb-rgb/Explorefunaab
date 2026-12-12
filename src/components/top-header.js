@@ -227,7 +227,20 @@ export function TopHeader() {
 
           <ThemeToggle />
 
-          <div ref={notifRef} className="relative">
+          <Link
+            href="/notifications"
+            aria-label="Notifications"
+            className="relative rounded-full p-2 text-ink-soft transition hover:bg-bg hover:text-brand-700 md:hidden"
+          >
+            <Bell className="h-5 w-5" />
+            {unreadCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-semibold text-white">
+                {unreadCount}
+              </span>
+            )}
+          </Link>
+
+          <div ref={notifRef} className="relative hidden md:block">
             <button
               aria-label="Notifications"
               aria-expanded={notifOpen}
@@ -345,6 +358,14 @@ export function TopHeader() {
                     })
                   )}
                 </div>
+
+                <Link
+                  href="/notifications"
+                  onClick={() => setNotifOpen(false)}
+                  className="mt-2.5 flex w-full items-center justify-center rounded-xl border border-line bg-bg/70 py-2 text-xs font-semibold text-brand-700 transition hover:border-brand-300 hover:bg-brand-50"
+                >
+                  View all notifications →
+                </Link>
               </div>
             )}
           </div>
