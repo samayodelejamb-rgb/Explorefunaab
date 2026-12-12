@@ -630,3 +630,45 @@ class EdgeCacheAndHeadersTests(TestCase):
             r3 = api.post("/api/v1/academics/assistant-quota/")
             self.assertEqual(r3.status_code, 429)
             self.assertEqual(r3.json()["reason"], "burst")
+
+    def test_public_reads_bypass_anon_throttle_burst(self):
+        # Simulate Vercel Edge CDN / campus NAT burst beyond anon rate limit (180/min)
+        for _ in range(190):
+            res = self.client.get("/api/v1/marketplace/businesses/")
+            self.assertEqual(res.status_code, 200)
+        health = self.client.get("/api/v1/health/")
+        self.assertEqual(health.status_code, 200)
+
+    def test_marketplace_cache_refreshes_immediately_after_listing_create(self):
+        from rest_framework.test import APIClient
+
+        before = self.client.get("/api/v1/marketplace/listings/")
+        self.assertEqual(before.status_code, 200)
+        self.assertEqual(len(before.json()["results"]), 0)
+
+        student = UserProfile.objects.create(
+            auth_user_id=uuid.uuid4(),
+            email="seller@funaab.edu.ng",
+            full_name="Student Seller",
+            role=UserProfile.Role.STUDENT,
+            status=UserProfile.Status.ACTIVE,
+        )
+        api = APIClient()
+        api.force_authenticate(user=student)
+        created = api.post(
+            "/api/v1/marketplace/listings/",
+            {
+                "title": "Surge Check Study Lamp",
+                "category": "Electronics",
+                "price_kobo": 500000,
+                "location": "Camp Gate",
+                "phone": "08012345678",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+
+        after = self.client.get("/api/v1/marketplace/listings/")
+        self.assertEqual(after.status_code, 200)
+        titles = [item["title"] for item in after.json()["results"]]
+        self.assertIn("Surge Check Study Lamp", titles)

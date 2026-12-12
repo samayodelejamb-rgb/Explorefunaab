@@ -2,13 +2,13 @@ name: Keep API Warm (Campus Hours)
 
 on:
   schedule:
-    # ~14-minute cadence across Nigerian campus hours (06:00 - 23:59 WAT / 05:00 - 22:59 UTC)
-    - cron: "7,21,35,49 5-22 * * *"
+    # 10-minute cadence across Nigerian campus waking hours (06:00 - 23:59 WAT / 05:00 - 22:59 UTC)
+    - cron: "*/10 5-22 * * *"
   workflow_dispatch:
 
 jobs:
   ping:
-    name: Wake Render API via Health Endpoint
+    name: Wake Render API and Pre-Warm Public Edge Cache
     runs-on: ubuntu-latest
     timeout-minutes: 2
 
@@ -17,3 +17,14 @@ jobs:
         run: |
           RESPONSE="$(curl -sS --max-time 55 -w "\n%{http_code}" https://explorefunaab.vercel.app/api/warmup || true)"
           echo "$RESPONSE"
+
+      - name: Pre-warm homepage and core public API edge caches
+        run: |
+          for url in \
+            "https://explorefunaab.vercel.app/" \
+            "https://explorefunaab.vercel.app/api/public/marketplace/businesses?page_size=10" \
+            "https://explorefunaab.vercel.app/api/public/events?page_size=8" \
+            "https://explorefunaab.vercel.app/api/public/places"; do
+            CODE="$(curl -sS -o /dev/null --max-time 25 -w "%{http_code}" "$url" || true)"
+            echo "$CODE $url"
+          done

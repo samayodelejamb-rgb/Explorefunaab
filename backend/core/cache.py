@@ -50,11 +50,16 @@ def apply_public_cache(response, *, max_age: int = 60, s_maxage: int = 300, swr:
 
 
 class PublicCacheMixin:
-    """Apply Cache-Control headers automatically on public GET/HEAD 200 responses."""
+    """Apply Cache-Control headers automatically and bypass anon read throttling on public GET/HEAD reads."""
 
     cache_max_age = 60
     cache_s_maxage = 300
     cache_swr = 1800
+
+    def get_throttles(self):
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return []
+        return super().get_throttles()
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)

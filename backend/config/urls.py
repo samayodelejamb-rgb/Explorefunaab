@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from core.cache import apply_public_cache
@@ -10,6 +10,7 @@ from core.cache import apply_public_cache
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+@throttle_classes([])
 def health_view(request):
     return apply_public_cache(
         Response({"status": "ok", "service": "explore-funaab-api"}),
@@ -21,6 +22,7 @@ def health_view(request):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+@throttle_classes([])
 def features_view(request):
     return apply_public_cache(Response(settings.FEATURES), max_age=60, s_maxage=600, swr=3600)
 

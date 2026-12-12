@@ -20,7 +20,7 @@ from apps.accounts.serializers import (
     UserProfileSerializer,
 )
 from core.audit import record_audit_log
-from core.cache import hot_get, hot_set
+from core.cache import PublicCacheMixin, hot_delete, hot_get, hot_set
 
 
 class MeView(generics.RetrieveUpdateAPIView):
@@ -292,6 +292,10 @@ class CollegePresidentCourseRepDecisionView(APIView):
             profile.save(update_fields=["status", "review_note", "reviewed_at", "updated_at"])
             log_action = "Declined Course Rep:"
 
+        dept_slug = (profile.department or "").strip().lower().replace(" ", "_")
+        hot_delete(
+            f"accounts:cohort_rep:{(profile.college_id or '').strip().upper()}:{dept_slug}:{(profile.level or '').strip().upper()}"
+        )
         record_audit_log(
             actor=request.user,
             action=log_action,
@@ -301,10 +305,13 @@ class CollegePresidentCourseRepDecisionView(APIView):
         return Response(UserProfileSerializer(profile).data)
 
 
-class CohortRepStatusView(APIView):
+class CohortRepStatusView(PublicCacheMixin, APIView):
     """Returns whether a (college_id, department, level) cohort has a verified Main Course Rep."""
 
     permission_classes = [AllowAny]
+    cache_max_age = 30
+    cache_s_maxage = 60
+    cache_swr = 300
 
     def get(self, request):
         college_id = (request.query_params.get("college_id") or "").strip().upper()
@@ -315,6 +322,12 @@ class CohortRepStatusView(APIView):
 
         if not (college_id and department and level):
             return Response({"has_rep": False, "rep_name": "", "rep_id": None})
+
+        dept_slug = department.lower().replace(" ", "_")
+        cache_key = f"accounts:cohort_rep:{college_id}:{dept_slug}:{level}"
+        cached = hot_get(cache_key, hot_ttl=30)
+        if cached is not None:
+            return Response(cached)
 
         rep = (
             UserProfile.objects.filter(
@@ -327,19 +340,22 @@ class CohortRepStatusView(APIView):
             .only("id", "full_name")
             .first()
         )
-        return Response(
-            {
-                "has_rep": bool(rep),
-                "rep_name": rep.full_name if rep else "",
-                "rep_id": str(rep.id) if rep else None,
-            }
-        )
+        payload = {
+            "has_rep": bool(rep),
+            "rep_name": rep.full_name if rep else "",
+            "rep_id": str(rep.id) if rep else None,
+        }
+        hot_set(cache_key, payload, hot_ttl=30, db_ttl=300)
+        return Response(payload)
 
 
-class VapidPublicKeyView(APIView):
+class VapidPublicKeyView(PublicCacheMixin, APIView):
     """Returns the VAPID public key needed by mobile browsers to subscribe to Web Push."""
 
     permission_classes = [AllowAny]
+    cache_max_age = 300
+    cache_s_maxage = 3600
+    cache_swr = 86400
 
     def get(self, request):
         cached = hot_get("notifications:vapid_public_key", hot_ttl=3600)

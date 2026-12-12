@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, Min, Prefetch, Q
 from django.http import Http404
@@ -20,10 +21,24 @@ from apps.marketplace.serializers import (
     StudentListingSerializer,
 )
 from core.audit import record_audit_log
-from core.cache import PublicCacheMixin
+from core.cache import PublicCacheMixin, hot_get, hot_set
 from core.storage import generate_presigned_upload, get_public_object_url
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+MKT_VER_KEY = "mkt:cache_version"
+
+
+def _get_mkt_version() -> int:
+    val = hot_get(MKT_VER_KEY, hot_ttl=5)
+    if val is None:
+        val = 1
+        hot_set(MKT_VER_KEY, val, hot_ttl=5, db_ttl=86400)
+    return int(val)
+
+
+def _bump_mkt_version() -> None:
+    next_ver = int(cache.get(MKT_VER_KEY) or 1) + 1
+    hot_set(MKT_VER_KEY, next_ver, hot_ttl=5, db_ttl=86400)
 
 
 def _get_owned_business(user: UserProfile) -> Business:
@@ -64,6 +79,22 @@ class PublicBusinessListView(PublicCacheMixin, generics.ListAPIView):
         # Searching across reverse FK `products__name` can produce duplicate businesses without distinct().
         return super().filter_queryset(queryset).distinct()
 
+    def list(self, request, *args, **kwargs):
+        if (request.query_params.get("search") or "").strip():
+            return super().list(request, *args, **kwargs)
+        ver = _get_mkt_version()
+        page = (request.query_params.get("page") or "1").strip()
+        page_size = (request.query_params.get("page_size") or "20").strip()
+        category = (request.query_params.get("category") or "").strip().lower()
+        verified = (request.query_params.get("verified") or "").strip().lower()
+        key = f"mkt:v{ver}:biz:{page}:{page_size}:{category}:{verified}"
+        cached = hot_get(key, hot_ttl=15)
+        if cached is not None:
+            return Response(cached)
+        response = super().list(request, *args, **kwargs)
+        hot_set(key, response.data, hot_ttl=15, db_ttl=180)
+        return response
+
 
 class PublicBusinessDetailView(PublicCacheMixin, APIView):
     """Returns a single approved business together with all currently available products."""
@@ -74,12 +105,17 @@ class PublicBusinessDetailView(PublicCacheMixin, APIView):
     cache_swr = 1800
 
     def get(self, request, pk):
+        key = f"mkt:v{_get_mkt_version()}:biz_detail:{pk}"
+        cached = hot_get(key, hot_ttl=15)
+        if cached is not None:
+            return Response(cached)
         biz = generics.get_object_or_404(Business, pk=pk, status=Business.Status.APPROVED)
         data = BusinessSerializer(biz).data
         data["products"] = ProductSerializer(
             biz.products.filter(is_available=True).order_by("-created_at", "price_kobo", "name"),
             many=True,
         ).data
+        hot_set(key, data, hot_ttl=15, db_ttl=180)
         return Response(data)
 
 
@@ -100,6 +136,23 @@ class PublicProductListView(PublicCacheMixin, generics.ListAPIView):
             .filter(is_available=True, business__status=Business.Status.APPROVED)
             .order_by("-business__verified", "-created_at", "price_kobo", "name")
         )
+
+    def list(self, request, *args, **kwargs):
+        if (request.query_params.get("search") or "").strip():
+            return super().list(request, *args, **kwargs)
+        ver = _get_mkt_version()
+        page = (request.query_params.get("page") or "1").strip()
+        page_size = (request.query_params.get("page_size") or "20").strip()
+        biz = (request.query_params.get("business") or "").strip()
+        biz_cat = (request.query_params.get("business__category") or "").strip().lower()
+        cat = (request.query_params.get("category") or "").strip().lower()
+        key = f"mkt:v{ver}:prods:{page}:{page_size}:{biz}:{biz_cat}:{cat}"
+        cached = hot_get(key, hot_ttl=15)
+        if cached is not None:
+            return Response(cached)
+        response = super().list(request, *args, **kwargs)
+        hot_set(key, response.data, hot_ttl=15, db_ttl=180)
+        return response
 
 
 class BusinessApplyView(APIView):
@@ -167,8 +220,24 @@ class StudentListingListCreateView(PublicCacheMixin, generics.ListCreateAPIView)
     def get_queryset(self):
         return StudentListing.objects.filter(status=StudentListing.Status.ACTIVE)
 
+    def list(self, request, *args, **kwargs):
+        if (request.query_params.get("search") or "").strip():
+            return super().list(request, *args, **kwargs)
+        ver = _get_mkt_version()
+        page = (request.query_params.get("page") or "1").strip()
+        page_size = (request.query_params.get("page_size") or "20").strip()
+        cat = (request.query_params.get("category") or "").strip().lower()
+        key = f"mkt:v{ver}:listings:{page}:{page_size}:{cat}"
+        cached = hot_get(key, hot_ttl=15)
+        if cached is not None:
+            return Response(cached)
+        response = super().list(request, *args, **kwargs)
+        hot_set(key, response.data, hot_ttl=15, db_ttl=120)
+        return response
+
     def perform_create(self, serializer):
         serializer.save(seller=self.request.user, seller_name=self.request.user.full_name)
+        _bump_mkt_version()
 
 
 class BusinessPortalProfileView(generics.RetrieveUpdateAPIView):
@@ -184,6 +253,7 @@ class BusinessPortalProfileView(generics.RetrieveUpdateAPIView):
         if biz.owner and biz.name and biz.owner.full_name != biz.name:
             biz.owner.full_name = biz.name
             biz.owner.save(update_fields=["full_name", "updated_at"])
+        _bump_mkt_version()
         record_audit_log(
             actor=self.request.user,
             action="Updated store profile for",
@@ -205,6 +275,7 @@ class BusinessPortalProductListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         biz = _get_owned_business(self.request.user)
         product = serializer.save(business=biz)
+        _bump_mkt_version()
         record_audit_log(
             actor=self.request.user,
             action="Added product",
@@ -223,6 +294,7 @@ class BusinessPortalProductDetailView(generics.RetrieveUpdateDestroyAPIView):
     @transaction.atomic
     def perform_update(self, serializer):
         product = serializer.save()
+        _bump_mkt_version()
         record_audit_log(
             actor=self.request.user,
             action="Updated product",
@@ -232,6 +304,7 @@ class BusinessPortalProductDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     @transaction.atomic
     def perform_destroy(self, instance):
+        _bump_mkt_version()
         record_audit_log(
             actor=self.request.user,
             action="Removed product",
@@ -286,6 +359,7 @@ class AdminBusinessDetailView(generics.RetrieveUpdateAPIView):
         biz.status = next_status
         biz.verified = next_status == Business.Status.APPROVED
         biz.save(update_fields=["status", "verified"])
+        _bump_mkt_version()
 
         if biz.owner and biz.owner.role == UserProfile.Role.BUSINESS:
             biz.owner.status = (
