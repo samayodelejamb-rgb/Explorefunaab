@@ -1,8 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, Send, Copy, Check, RefreshCw, MapPin, Clock3, AlertCircle } from "lucide-react";
-import { apiRequest, invalidateCachedApi } from "@/lib/api";
+import {
+  Sparkles,
+  Send,
+  Copy,
+  Check,
+  RefreshCw,
+  MapPin,
+  Clock3,
+  AlertCircle,
+  Undo2,
+  SlidersHorizontal,
+} from "lucide-react";
+import { apiRequest, getAuthToken, invalidateCachedApi } from "@/lib/api";
 
 const STATUS_OPTIONS = [
   { id: "cancelled", label: "Cancelled", pill: "bg-tagred-bg text-tagred-text" },
@@ -21,78 +32,120 @@ function buildWhatsAppBroadcast({ level, department, update }) {
   const cohort = [level, department].filter(Boolean).join(" ").trim() || "Class";
   const statusLabel =
     STATUS_OPTIONS.find((s) => s.id === update.status_type)?.label || "Update";
-  const parts = [];
-  if (update.course_code) parts.push(`*${update.course_code}* — ${statusLabel}`);
-  else parts.push(statusLabel);
+  const head = update.course_code ? `*${update.course_code}* — ${statusLabel}` : statusLabel;
 
   const meta = [update.new_venue, update.new_time].filter(Boolean).join(" · ");
-  const lines = [`📢 *[${cohort} Update]* ${parts.join("")}`];
+  const lines = [`📢 *[${cohort} Update]* ${head}`];
   if (meta) lines.push(`📍 ${meta}`);
   if (update.note) lines.push(`📝 ${update.note}`);
   lines.push(`🧭 Hall directions & full schedule: https://explorefunaab.vercel.app/academics`);
   return lines.join("\n");
 }
 
-export function ClassUpdateComposer({ college, department, level, onPublished }) {
+export function ClassUpdateComposer({ college, department, level, onPublished, onDeleted }) {
   const [rawText, setRawText] = useState("");
   const [draft, setDraft] = useState(null);
-  const [parsing, setParsing] = useState(false);
-  const [publishing, setPublishing] = useState(false);
+  const [busyMode, setBusyMode] = useState(null); // "smart" | "review" | "publish" | null
   const [error, setError] = useState(null);
   const [publishedItem, setPublishedItem] = useState(null);
   const [copied, setCopied] = useState(false);
 
-  async function handleParse(e) {
-    e?.preventDefault?.();
-    if (!rawText.trim()) return;
-    setParsing(true);
-    setError(null);
-    setPublishedItem(null);
-
-    const res = await apiRequest("/academics/class-updates/parse/", {
-      method: "POST",
-      body: { raw_text: rawText.trim() },
-    });
-    setParsing(false);
-
-    if (!res.ok || !res.data) {
-      setError(res.error || "Could not parse update. Try again.");
-      return;
-    }
-
-    setDraft({
-      course_code: res.data.course_code || "",
-      status_type: res.data.status_type || "notice",
-      new_time: res.data.new_time || "",
-      new_venue: res.data.new_venue || "",
-      expiry_scope: res.data.expiry_scope || "today",
-      note: res.data.note || rawText.trim(),
-      raw_text: rawText.trim(),
-    });
-  }
-
-  async function handlePublish() {
-    if (!draft) return;
-    setPublishing(true);
-    setError(null);
-
+  async function publishPayload(payload) {
     const res = await apiRequest("/academics/class-updates/", {
       method: "POST",
-      body: draft,
+      body: payload,
     });
-    setPublishing(false);
-
     if (!res.ok || !res.data) {
       setError(res.error || "Could not publish class update.");
-      return;
+      return null;
     }
-
     invalidateCachedApi("/academics/class-updates");
     setPublishedItem(res.data);
     setDraft(null);
     setRawText("");
     setCopied(false);
     onPublished?.(res.data);
+    return res.data;
+  }
+
+  async function runSmartParse({ forceReview = false } = {}) {
+    if (!rawText.trim()) return;
+    setBusyMode(forceReview ? "review" : "smart");
+    setError(null);
+    setPublishedItem(null);
+
+    try {
+      const token = await getAuthToken();
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const res = await fetch("/api/academics/smart-parse", {
+        method: "POST",
+        credentials: "include",
+        headers,
+        body: JSON.stringify({ raw_text: rawText.trim(), department, level }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok || !data) {
+        setBusyMode(null);
+        setError(data?.error || "Could not format update. Try again.");
+        return;
+      }
+
+      const candidate = {
+        course_code: data.course_code || "",
+        status_type: data.status_type || "notice",
+        new_time: data.new_time || "",
+        new_venue: data.new_venue || "",
+        expiry_scope: data.expiry_scope || "today",
+        note: data.note || rawText.trim(),
+        raw_text: rawText.trim(),
+        review_reason: data.review_reason || "",
+      };
+
+      if (!forceReview && !data.needs_review) {
+        await publishPayload(candidate);
+        setBusyMode(null);
+        return;
+      }
+
+      setDraft(candidate);
+      setBusyMode(null);
+    } catch {
+      setBusyMode(null);
+      setError("Network error while formatting update. Check your connection.");
+    }
+  }
+
+  async function handlePublishDraft() {
+    if (!draft) return;
+    setBusyMode("publish");
+    setError(null);
+    await publishPayload(draft);
+    setBusyMode(null);
+  }
+
+  async function handleUndoPublished() {
+    if (!publishedItem?.id) return;
+    const target = publishedItem;
+    const res = await apiRequest(`/academics/class-updates/${target.id}/`, { method: "DELETE" });
+    if (res.ok) {
+      invalidateCachedApi("/academics/class-updates");
+      onDeleted?.(target.id);
+      setPublishedItem(null);
+      setRawText(target.raw_text || target.note || "");
+      setDraft({
+        course_code: target.course_code || "",
+        status_type: target.status_type || "notice",
+        new_time: target.new_time || "",
+        new_venue: target.new_venue || "",
+        expiry_scope: target.expiry_scope || "today",
+        note: target.note || "",
+        raw_text: target.raw_text || target.note || "",
+        review_reason: "Adjust details and tap Publish Live Update.",
+      });
+    }
   }
 
   async function handleCopyWhatsApp() {
@@ -111,43 +164,65 @@ export function ClassUpdateComposer({ college, department, level, onPublished })
     }
   }
 
+  const isBusy = busyMode !== null;
+
   return (
     <div className="rounded-2xl border border-brand-200 bg-surface p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
-            <Sparkles className="h-4 w-4" />
-          </span>
-          <div>
-            <h3 className="font-display text-sm font-semibold text-ink">
-              Quick Class Update ({[level, department].filter(Boolean).join(" ") || college})
-            </h3>
-            <p className="text-xs text-ink-faint">
-              Paste your WhatsApp message — we format it into a live alert without changing your permanent timetable.
-            </p>
-          </div>
+      <div className="flex items-center gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+          <Sparkles className="h-4 w-4" />
+        </span>
+        <div>
+          <h3 className="font-display text-sm font-semibold text-ink">
+            Smart Class Update ({[level, department].filter(Boolean).join(" ") || college})
+          </h3>
+          <p className="text-xs text-ink-faint">
+            Paste your WhatsApp message &amp; hit Smart Post — clear updates publish automatically; only ambiguous ones ask to confirm.
+          </p>
         </div>
       </div>
 
-      <form onSubmit={handleParse} className="mt-3 flex flex-col gap-2.5">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          runSmartParse({ forceReview: false });
+        }}
+        className="mt-3 flex flex-col gap-2.5"
+      >
         <textarea
           rows={2}
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
-          placeholder='e.g. "Guys CSC 305 today moved to MP 01 at 2pm, bring your lab manual"'
+          onKeyDown={(e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+              e.preventDefault();
+              runSmartParse({ forceReview: false });
+            }
+          }}
+          placeholder='e.g. "No CSC 305 today, lecturer travelling" or "CSC 305 moved to MP 01 at 2pm"'
           className="w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-brand-600 focus:outline-none"
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] text-ink-faint">
-            Auto-expires after Today, Tomorrow, or This Week.
-          </span>
+          <button
+            type="button"
+            disabled={isBusy || !rawText.trim()}
+            onClick={() => runSmartParse({ forceReview: true })}
+            className="inline-flex items-center gap-1 text-xs font-medium text-ink-faint hover:text-brand-700 disabled:opacity-40"
+          >
+            <SlidersHorizontal className="h-3 w-3" />
+            {busyMode === "review" ? "Preparing..." : "Review first"}
+          </button>
           <button
             type="submit"
-            disabled={parsing || !rawText.trim()}
+            disabled={isBusy || !rawText.trim()}
             className="inline-flex items-center gap-1.5 rounded-full bg-brand-800 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-900 disabled:opacity-50"
           >
-            {parsing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-            {parsing ? "Formatting..." : "Preview Template"}
+            {busyMode === "smart" ? (
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            {busyMode === "smart" ? "Posting..." : "Smart Post"}
           </button>
         </div>
       </form>
@@ -159,10 +234,10 @@ export function ClassUpdateComposer({ college, department, level, onPublished })
       )}
 
       {draft && (
-        <div className="mt-3 rounded-xl border border-line bg-bg p-3.5">
+        <div className="mt-3 rounded-xl border border-amber-200 bg-bg p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">
-              Confirm Preview (edit any field)
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">
+              Needs Quick Context Check
             </span>
             <button
               type="button"
@@ -172,6 +247,9 @@ export function ClassUpdateComposer({ college, department, level, onPublished })
               Discard
             </button>
           </div>
+          {draft.review_reason && (
+            <p className="mt-1 text-xs text-amber-800">{draft.review_reason}</p>
+          )}
 
           <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-xs font-medium text-ink-soft">
@@ -243,7 +321,7 @@ export function ClassUpdateComposer({ college, department, level, onPublished })
           </div>
 
           <label className="mt-2.5 flex flex-col gap-1 text-xs font-medium text-ink-soft">
-            Student Note
+            Student Summary
             <textarea
               rows={2}
               value={draft.note}
@@ -255,30 +333,54 @@ export function ClassUpdateComposer({ college, department, level, onPublished })
           <div className="mt-3 flex justify-end">
             <button
               type="button"
-              disabled={publishing}
-              onClick={handlePublish}
+              disabled={isBusy}
+              onClick={handlePublishDraft}
               className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
-              {publishing ? "Publishing..." : "Publish Live Update"}
+              {busyMode === "publish" ? "Publishing..." : "Publish Live Update"}
             </button>
           </div>
         </div>
       )}
 
       {publishedItem && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50/70 px-3.5 py-2.5">
-          <div className="text-xs text-brand-900">
-            <span className="font-semibold">Live for your class!</span> Drop it in your WhatsApp group so everyone sees the link.
+        <div className="mt-3 flex flex-col gap-2 rounded-xl border border-brand-200 bg-brand-50/70 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-brand-900">
+              <span className="font-semibold">Live for {publishedItem.level} {publishedItem.department}!</span>
+              {publishedItem.course_code && (
+                <span className="rounded-full bg-surface px-2 py-0.5 font-bold text-ink">
+                  {publishedItem.course_code}
+                </span>
+              )}
+              <span className="rounded-full bg-surface px-2 py-0.5 font-medium capitalize text-brand-800">
+                {publishedItem.status_type}
+              </span>
+              {(publishedItem.new_venue || publishedItem.new_time) && (
+                <span className="font-medium">
+                  {[publishedItem.new_venue, publishedItem.new_time].filter(Boolean).join(" · ")}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleUndoPublished}
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-soft hover:text-ink"
+              >
+                <Undo2 className="h-3 w-3" /> Edit / Undo
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyWhatsApp}
+                className="inline-flex items-center gap-1.5 rounded-full bg-brand-800 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-900"
+              >
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? "Copied!" : "Copy WhatsApp Broadcast"}
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={handleCopyWhatsApp}
-            className="inline-flex items-center gap-1.5 rounded-full bg-brand-800 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-900"
-          >
-            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? "Copied!" : "Copy WhatsApp Broadcast"}
-          </button>
         </div>
       )}
     </div>

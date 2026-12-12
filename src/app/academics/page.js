@@ -216,6 +216,7 @@ export default function AcademicsPage() {
               department={studentDepartment}
               level={studentLevel}
               onPublished={(item) => setClassUpdates((prev) => [item, ...prev])}
+              onDeleted={(id) => setClassUpdates((prev) => prev.filter((u) => u.id !== id))}
             />
           )}
 

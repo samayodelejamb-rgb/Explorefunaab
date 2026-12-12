@@ -476,7 +476,7 @@ class ExploreFunaabBackendTests(TestCase):
         self.assertTrue(cohort.data["has_rep"])
         self.assertEqual(cohort.data["rep_name"], "First Rep")
 
-        # Approved Rep parses + publishes a Text-to-Template ClassUpdate
+        # Approved Rep parses + publishes a Text-to-Template ClassUpdate (high confidence -> no review needed)
         self.student.refresh_from_db()
         self.client.force_authenticate(user=self.student)
         parsed = self.client.post(
@@ -489,6 +489,18 @@ class ExploreFunaabBackendTests(TestCase):
         self.assertEqual(parsed.data["status_type"], "moved")
         self.assertEqual(parsed.data["new_venue"], "MP 01")
         self.assertEqual(parsed.data["expiry_scope"], "tomorrow")
+        self.assertFalse(parsed.data["needs_review"])
+        self.assertEqual(parsed.data["confidence"], "high")
+        self.assertTrue(parsed.data["note"].startswith("AEC 301"))
+
+        # Ambiguous deadline wording should flag needs_review=True so rep confirms context
+        ambiguous = self.client.post(
+            "/api/v1/academics/class-updates/parse/",
+            {"raw_text": "Submit AEC 301 assignment before 2pm, class might hold later"},
+            format="json",
+        )
+        self.assertEqual(ambiguous.status_code, 200)
+        self.assertTrue(ambiguous.data["needs_review"])
 
         created = self.client.post("/api/v1/academics/class-updates/", parsed.data, format="json")
         self.assertEqual(created.status_code, 201)

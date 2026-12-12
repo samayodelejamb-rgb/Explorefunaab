@@ -225,6 +225,7 @@ export default function CourseRepDashboardPage() {
               department={department}
               level={level}
               onPublished={(item) => setLiveUpdates((prev) => [item, ...prev])}
+              onDeleted={(id) => setLiveUpdates((prev) => prev.filter((u) => u.id !== id))}
             />
 
             <section className="card p-5">

@@ -10,6 +10,7 @@ LAGOS_TZ = ZoneInfo("Africa/Lagos")
 COURSE_CODE_RE = re.compile(r"\b([A-Za-z]{2,4})\s*-?\s*(\d{3})\b")
 TIME_RE = re.compile(
     r"\b((?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:am|pm)(?:\s*[-–to]+\s*(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:am|pm))?|"
+    r"(?:1[0-2]|0?[1-9])\s*[-–]\s*(?:1[0-2]|0?[1-9])\s*(?:am|pm)|"
     r"(?:[01]?\d|2[0-3]):[0-5]\d)\b",
     re.IGNORECASE,
 )
@@ -24,6 +25,9 @@ CANCEL_KEYWORDS = (
     "wont hold",
     "not holding",
     "no more holding",
+    "no dey hold",
+    "no go hold",
+    "class is off",
     "off today",
     "lecturer traveling",
     "lecturer travelled",
@@ -31,6 +35,8 @@ CANCEL_KEYWORDS = (
 )
 MOVED_KEYWORDS = (
     "moved to",
+    "move to",
+    "move reach",
     "shifted to",
     "relocated",
     "holding at",
@@ -50,6 +56,25 @@ RESCHEDULE_KEYWORDS = (
     "instead of",
 )
 
+AMBIGUOUS_CONTEXT_MARKERS = (
+    "submit",
+    "assignment",
+    "deadline",
+    "before ",
+    "maybe",
+    "might ",
+    "if ",
+    "unless ",
+    "either ",
+    " or ",
+    "instead of",
+)
+
+CHAT_NOISE_PREFIX_RE = re.compile(
+    r"^(?:good\s+(?:morning|afternoon|evening)|hello|hi|hey|guys+|everyone|class|abeg|pls|please|fyi|announcement|update|attention)\b[\s,!.:;-]*",
+    re.IGNORECASE,
+)
+
 
 def compute_expiry_datetime(expiry_scope: str) -> datetime:
     """Computes an Africa/Lagos end-of-day expiry timestamp for momentary class updates."""
@@ -59,7 +84,6 @@ def compute_expiry_datetime(expiry_scope: str) -> datetime:
     if expiry_scope == "tomorrow":
         target_date = today + timedelta(days=1)
     elif expiry_scope == "this_week":
-        # End of Sunday (weekday 6) of the current week
         days_until_sunday = max(0, 6 - today.weekday())
         target_date = today + timedelta(days=days_until_sunday)
     else:
@@ -68,58 +92,100 @@ def compute_expiry_datetime(expiry_scope: str) -> datetime:
     return datetime.combine(target_date, time(23, 59, 59), tzinfo=LAGOS_TZ)
 
 
-def _match_campus_venue(text: str) -> str:
+def _clean_student_note(raw_text: str) -> str:
+    """Strips conversational WhatsApp greetings/fillers into a crisp student-facing summary."""
+    text = " ".join((raw_text or "").split()).strip()
+    for _ in range(3):
+        stripped = CHAT_NOISE_PREFIX_RE.sub("", text).strip()
+        if stripped == text or not stripped:
+            break
+        text = stripped
+    if text:
+        text = text[0].upper() + text[1:]
+    return text[:600]
+
+
+def _normalize_venue_shorthand(token: str) -> str:
+    clean = " ".join(token.upper().split())
+    mp_match = re.match(r"^MP\s*-?\s*0?([1-9])$", clean)
+    if mp_match:
+        return f"MP 0{mp_match.group(1)}"
+    return clean
+
+
+def _match_campus_venues(text: str) -> list[str]:
     """Matches known FUNAAB TIMTEC venue codes or CampusPlace names inside raw rep text."""
     clean_lower = f" {text.lower()} "
     candidates = []
 
     timtec_venues = get_timtec_data().get("venues", {})
     for code in timtec_venues.keys():
-        if code:
-            candidates.append((len(code), code.strip().lower(), code))
-            compact = code.replace(" ", "").strip().lower()
-            if compact != code.strip().lower():
-                candidates.append((len(compact), compact, code))
+        if not code:
+            continue
+        low = code.strip().lower()
+        candidates.append((len(low), low, code))
+        compact = low.replace(" ", "")
+        if compact != low:
+            candidates.append((len(compact), compact, code))
+        # Also match MP1 / MP 1 shorthand for MP 01..09
+        mp_short = re.match(r"^mp\s*0([1-9])$", low)
+        if mp_short:
+            n = mp_short.group(1)
+            candidates.append((len(f"mp {n}"), f"mp {n}", code))
+            candidates.append((len(f"mp{n}"), f"mp{n}", code))
 
     for place_name in CampusPlace.objects.values_list("name", flat=True):
         if place_name:
             candidates.append((len(place_name), place_name.strip().lower(), place_name))
 
-    # Prefer longest match first so "MP 01" beats "MP"
     candidates.sort(key=lambda item: item[0], reverse=True)
 
+    found = []
+    seen = set()
     for _, needle, label in candidates:
         escaped = re.escape(needle)
         if escaped and re.search(rf"(?<![a-z0-9]){escaped}(?![a-z0-9])", clean_lower):
-            return label
+            norm = label.strip().upper()
+            if norm not in seen:
+                seen.add(norm)
+                found.append(label)
 
-    # Fallback regex for common FUNAAB hall abbreviations not yet in directory
-    hall_match = re.search(
-        r"\b((?:MP|JAO|NLT|SLT|COLENG|COLPHYS|COLBIOS|COLPLANT|COLAMRUD|COLANIM|COLMAS|COLFHEC|COLERM|COBFAS|VET|LAB)\s*[-]?\s*\d{0,2}[A-Za-z]?)\b",
-        text,
-        re.IGNORECASE,
-    )
-    if hall_match:
-        return " ".join(hall_match.group(1).upper().split())
-    return ""
+    if not found:
+        for hall_match in re.finditer(
+            r"\b((?:MP|JAO|NLT|SLT|COLENG|COLPHYS|COLBIOS|COLPLANT|COLAMRUD|COLANIM|COLMAS|COLFHEC|COLERM|COBFAS|VET|LAB)\s*[-]?\s*\d{0,2}[A-Za-z]?)\b",
+            text,
+            re.IGNORECASE,
+        ):
+            normalized = _normalize_venue_shorthand(hall_match.group(1))
+            if normalized not in seen:
+                seen.add(normalized)
+                found.append(normalized)
+
+    return found
 
 
 def parse_class_update_text(raw_text: str) -> dict:
     """
     Deterministically parses a Course Rep's natural WhatsApp-style update into
-    a structured ClassUpdate preview template in milliseconds.
+    a structured ClassUpdate template and decides whether human review is needed.
     """
     cleaned = " ".join((raw_text or "").split()).strip()
     lower = cleaned.lower()
 
-    course_code = ""
-    code_match = COURSE_CODE_RE.search(cleaned)
-    if code_match:
-        course_code = f"{code_match.group(1).upper()} {code_match.group(2)}"
+    codes = []
+    seen_codes = set()
+    for dept, num in COURSE_CODE_RE.findall(cleaned):
+        formatted = f"{dept.upper()} {num}"
+        if formatted not in seen_codes:
+            seen_codes.add(formatted)
+            codes.append(formatted)
+    course_code = codes[0] if codes else ""
 
-    time_match = TIME_RE.search(cleaned)
-    new_time = " ".join(time_match.group(1).split()).upper() if time_match else ""
-    new_venue = _match_campus_venue(cleaned)
+    times = [" ".join(m.split()).upper() for m in TIME_RE.findall(cleaned)]
+    new_time = times[0] if times else ""
+
+    venues = _match_campus_venues(cleaned)
+    new_venue = venues[0] if venues else ""
 
     if any(kw in lower for kw in CANCEL_KEYWORDS):
         status_type = "cancelled"
@@ -144,11 +210,36 @@ def parse_class_update_text(raw_text: str) -> dict:
     else:
         expiry_scope = "today"
 
+    review_reason = ""
+    if len(codes) > 1:
+        review_reason = "Multiple course codes found — confirm which course this alert belongs to."
+    elif len(times) > 1 or len(venues) > 1:
+        review_reason = "Multiple times or venues mentioned — confirm the final venue/time."
+    elif any(marker in lower for marker in AMBIGUOUS_CONTEXT_MARKERS):
+        review_reason = "Conditional or deadline wording detected — confirm the details before posting."
+    elif not course_code:
+        review_reason = "Course code wasn't explicitly detected — add it or post as a general notice."
+    elif status_type == "notice":
+        review_reason = "General notice detected — review summary before publishing."
+    elif status_type == "moved" and not new_venue:
+        review_reason = "Venue change detected without a clear hall name — confirm destination."
+
+    needs_review = bool(review_reason)
+    if not needs_review:
+        confidence = "high"
+    elif course_code and status_type != "notice":
+        confidence = "medium"
+    else:
+        confidence = "low"
+
     return {
         "course_code": course_code,
         "status_type": status_type,
         "new_time": new_time,
         "new_venue": new_venue,
         "expiry_scope": expiry_scope,
-        "note": cleaned,
+        "note": _clean_student_note(cleaned),
+        "confidence": confidence,
+        "needs_review": needs_review,
+        "review_reason": review_reason,
     }
