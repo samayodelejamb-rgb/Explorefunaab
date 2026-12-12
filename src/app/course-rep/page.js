@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Sparkles,
   FolderUp,
@@ -39,7 +39,7 @@ export default function CourseRepDashboardPage() {
 
   const [tab, setTab] = useState("updates");
   const [liveUpdates, setLiveUpdates] = useState([]);
-  const [loadingUpdates, setLoadingUpdates] = useState(false);
+  const [loadingUpdates, setLoadingUpdates] = useState(true);
 
   const [courseCode, setCourseCode] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
@@ -65,25 +65,26 @@ export default function CourseRepDashboardPage() {
   const department = session?.department ?? "";
   const level = session?.level ?? "";
 
-  const loadUpdates = useCallback(async () => {
-    if (!college) return;
-    setLoadingUpdates(true);
+  useEffect(() => {
+    if (session?.role !== "course_rep" || session?.status !== "approved" || !college) {
+      return undefined;
+    }
+    ensureMaterialsLoaded({ bypassProxy: true });
+    let active = true;
     const params = new URLSearchParams({ college });
     if (department) params.set("department", department);
     if (level) params.set("level", level);
-    const res = await apiRequest(`/academics/class-updates/?${params.toString()}`);
-    if (res.ok && Array.isArray(res.data)) {
-      setLiveUpdates(res.data);
-    }
-    setLoadingUpdates(false);
-  }, [college, department, level]);
-
-  useEffect(() => {
-    if (session?.role === "course_rep" && session?.status === "approved") {
-      loadUpdates();
-      ensureMaterialsLoaded({ bypassProxy: true });
-    }
-  }, [session?.role, session?.status, loadUpdates, ensureMaterialsLoaded]);
+    apiRequest(`/academics/class-updates/?${params.toString()}`).then((res) => {
+      if (!active) return;
+      if (res.ok && Array.isArray(res.data)) {
+        setLiveUpdates(res.data);
+      }
+      setLoadingUpdates(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [session?.role, session?.status, college, department, level, ensureMaterialsLoaded]);
 
   async function handleDeleteUpdate(id) {
     const res = await apiRequest(`/academics/class-updates/${id}/`, { method: "DELETE" });

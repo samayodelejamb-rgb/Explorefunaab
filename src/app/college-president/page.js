@@ -24,7 +24,6 @@ export default function CollegePresidentDashboard() {
 
   const loadGovernance = useCallback(async () => {
     if (!collegeId) return;
-    setLoadingReps(true);
     const [repsRes, updatesRes] = await Promise.all([
       apiRequest("/college-president/course-reps/"),
       apiRequest(`/academics/class-updates/?college=${encodeURIComponent(collegeId)}`),
@@ -41,8 +40,26 @@ export default function CollegePresidentDashboard() {
 
   useEffect(() => {
     ensureMaterialsLoaded({ bypassProxy: true });
-    loadGovernance();
-  }, [ensureMaterialsLoaded, loadGovernance]);
+    let active = true;
+    if (!collegeId) return undefined;
+    Promise.all([
+      apiRequest("/college-president/course-reps/"),
+      apiRequest(`/academics/class-updates/?college=${encodeURIComponent(collegeId)}`),
+    ]).then(([repsRes, updatesRes]) => {
+      if (!active) return;
+      if (repsRes.ok) {
+        const list = Array.isArray(repsRes.data) ? repsRes.data : repsRes.data?.results ?? [];
+        setCourseReps(list);
+      }
+      if (updatesRes.ok && Array.isArray(updatesRes.data)) {
+        setLiveUpdates(updatesRes.data);
+      }
+      setLoadingReps(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [collegeId, ensureMaterialsLoaded]);
 
   async function handleRepDecision(id, action) {
     setBusyId(id);

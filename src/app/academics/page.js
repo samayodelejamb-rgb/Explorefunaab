@@ -116,11 +116,11 @@ export default function AcademicsPage() {
     };
   }, []);
 
+  const hasCohort = Boolean(studentCollege && studentDepartment && studentLevel);
+
   useEffect(() => {
-    if (!studentCollege || !studentDepartment || !studentLevel) {
-      setClassUpdates([]);
-      setCohortRep(null);
-      return;
+    if (!hasCohort) {
+      return undefined;
     }
     let active = true;
     const params = new URLSearchParams({
@@ -149,7 +149,10 @@ export default function AcademicsPage() {
     return () => {
       active = false;
     };
-  }, [studentCollege, studentDepartment, studentLevel]);
+  }, [hasCohort, studentCollege, studentDepartment, studentLevel]);
+
+  const visibleClassUpdates = hasCohort ? classUpdates : [];
+  const visibleCohortRep = hasCohort ? cohortRep : null;
 
   async function handleDeleteClassUpdate(id) {
     const res = await apiRequest(`/academics/class-updates/${id}/`, { method: "DELETE" });
@@ -174,7 +177,7 @@ export default function AcademicsPage() {
     session?.role === "admin";
 
   const updateByCourse = new Map();
-  for (const u of classUpdates) {
+  for (const u of visibleClassUpdates) {
     const codeKey = String(u.course_code || "").replace(/\s+/g, "").toUpperCase();
     if (codeKey && !updateByCourse.has(codeKey)) {
       updateByCourse.set(codeKey, u);
@@ -211,11 +214,11 @@ export default function AcademicsPage() {
         subtitle={semesterSubtitle}
       >
         <div className="flex flex-wrap items-center gap-2">
-          {studentCollege && studentDepartment && studentLevel && cohortRep && (
-            cohortRep.has_rep ? (
+          {hasCohort && visibleCohortRep && (
+            visibleCohortRep.has_rep ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800">
                 <BadgeCheck className="h-3.5 w-3.5 text-brand-700" />
-                Verified Rep: {cohortRep.rep_name}
+                Verified Rep: {visibleCohortRep.rep_name}
               </span>
             ) : (
               <Link
@@ -261,17 +264,17 @@ export default function AcademicsPage() {
             />
           )}
 
-          {classUpdates.length > 0 && (
+          {visibleClassUpdates.length > 0 && (
             <section className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
               <div className="mb-2.5 flex items-center justify-between gap-2">
                 <h2 className="flex items-center gap-1.5 font-display text-sm font-semibold text-ink">
                   <AlertCircle className="h-4 w-4 text-amber-700" />
-                  Live Class Alerts ({classUpdates.length})
+                  Live Class Alerts ({visibleClassUpdates.length})
                 </h2>
                 <span className="text-[11px] text-ink-faint">{scopeLabel}</span>
               </div>
               <div className="flex flex-col gap-2">
-                {classUpdates.map((u) => {
+                {visibleClassUpdates.map((u) => {
                   const badge = UPDATE_BADGE[u.status_type] || UPDATE_BADGE.notice;
                   return (
                     <div
