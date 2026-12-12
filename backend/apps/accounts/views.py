@@ -33,9 +33,14 @@ class MeView(generics.RetrieveUpdateAPIView):
         profile = self.get_object()
         prev_name = profile.full_name
         extra = {}
-        # Approved College Presidents keep their approved college/position locked.
+        # Approved College Presidents and Course Reps keep their approved academic scope locked.
         if profile.role == UserProfile.Role.COLLEGE_PRESIDENT and profile.status == UserProfile.Status.APPROVED:
             extra["college_id"] = profile.college_id
+            extra["position"] = profile.position
+        elif profile.role == UserProfile.Role.COURSE_REP and profile.status == UserProfile.Status.APPROVED:
+            extra["college_id"] = profile.college_id
+            extra["department"] = profile.department
+            extra["level"] = profile.level
             extra["position"] = profile.position
 
         updated = serializer.save(**extra)

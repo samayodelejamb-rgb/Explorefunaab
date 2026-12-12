@@ -238,7 +238,7 @@ export default function CourseRepDashboardPage() {
   );
 
   return (
-    <RequireAuth allowedRoles={["course_rep"]}>
+    <RequireAuth roles={["course_rep"]} portalName="Course Reps" homeHref="/">
       <div className="min-h-screen bg-bg pb-14">
         <PageHeader
           eyebrow="Course Rep"

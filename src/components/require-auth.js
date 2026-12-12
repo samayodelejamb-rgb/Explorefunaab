@@ -10,12 +10,14 @@ import { useAuth } from "@/lib/auth-context";
 const ROLE_HOME = {
   student: "/",
   business: "/business",
+  course_rep: "/course-rep",
   college_president: "/college-president",
   admin: "/admin",
 };
 
 const HOME_LABELS = {
   "/business": "Go to Business Portal",
+  "/course-rep": "Go to Course Rep Portal",
   "/college-president": "Go to College President Portal",
   "/admin": "Go to Admin Portal",
 };

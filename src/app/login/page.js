@@ -14,7 +14,13 @@ import {
   EmailVerificationStep,
 } from "@/components/auth/ui";
 
-const ROLE_HOME = { student: "/", business: "/business", college_president: "/college-president", admin: "/admin" };
+const ROLE_HOME = {
+  student: "/",
+  business: "/business",
+  course_rep: "/course-rep",
+  college_president: "/college-president",
+  admin: "/admin",
+};
 
 // The ?next= handling lives in its own component because useSearchParams()
 // forces the page dynamic during static prerendering — a Suspense boundary

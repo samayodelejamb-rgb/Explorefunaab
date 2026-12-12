@@ -6,10 +6,11 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { PageHeader } from "@/components/page-header";
 import { useAdminStore } from "@/lib/admin-store";
 
-const ROLE_FILTERS = ["All", "Student", "Business", "College President", "Admin"];
+const ROLE_FILTERS = ["All", "Student", "Course Rep", "Business", "College President", "Admin"];
 
 const ROLE_STYLES = {
   student: "bg-tagblue-bg text-tagblue-text",
+  course_rep: "bg-brand-50 text-brand-700",
   business: "bg-taggreen-bg text-taggreen-text",
   college_president: "bg-amber-50 text-amber-600",
   admin: "bg-violet-50 text-violet-600",

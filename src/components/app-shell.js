@@ -7,7 +7,7 @@ import { RequireAuth } from "@/components/require-auth";
 
 export function AppShell({ children }) {
   return (
-    <RequireAuth roles={["student", "college_president", "admin"]} portalName="Students" homeHref="/business">
+    <RequireAuth roles={["student", "course_rep", "college_president", "admin"]} portalName="Students" homeHref="/business">
       <div className="flex min-h-screen w-full flex-col bg-bg">
         <TopHeader />
         <div className="flex flex-1">

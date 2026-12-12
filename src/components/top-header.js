@@ -10,6 +10,7 @@ import {
   UserRound,
   LogOut,
   BookOpen,
+  GraduationCap,
   Wallet,
   CalendarCheck,
 } from "lucide-react";
@@ -113,7 +114,9 @@ export function TopHeader() {
         ? "Platform Admin"
         : session.role === "college_president"
           ? `${session.college ? `${session.college} · ` : ""}College President`
-          : session.department || session.college || "FUNAAB Student"
+          : session.role === "course_rep"
+            ? `${session.level || ""} ${session.department || ""} · Course Rep`.trim()
+            : session.department || session.college || "FUNAAB Student"
     : "FUNAAB Student";
 
   const initials = getInitials(displayName);
@@ -263,6 +266,16 @@ export function TopHeader() {
                 >
                   <UserRound className="h-4 w-4" /> View Profile
                 </Link>
+
+                {session?.role === "course_rep" && (
+                  <Link
+                    href="/course-rep"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50"
+                  >
+                    <GraduationCap className="h-4 w-4" /> Course Rep Portal
+                  </Link>
+                )}
 
                 <div className="my-1 border-t border-line" />
 
