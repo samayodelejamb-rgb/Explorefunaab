@@ -12,3 +12,4 @@ gunicorn>=23.0
 whitenoise>=6.8,<7.0
 python-dotenv>=1.0
 pypdf>=5.0,<6.0
+pywebpush>=2.0

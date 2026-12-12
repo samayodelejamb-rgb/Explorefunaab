@@ -110,3 +110,13 @@ class CourseRepApplySerializer(serializers.Serializer):
 class CollegePresidentCourseRepDecisionSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=["approve", "reject", "revoke"])
     review_note = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class PushSubscribeSerializer(serializers.Serializer):
+    endpoint = serializers.URLField(max_length=1500)
+    p256dh = serializers.CharField(max_length=255)
+    auth = serializers.CharField(max_length=255)
+
+
+class PushUnsubscribeSerializer(serializers.Serializer):
+    endpoint = serializers.URLField(max_length=1500)

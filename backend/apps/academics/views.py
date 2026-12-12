@@ -17,6 +17,7 @@ from apps.accounts.permissions import (
     IsApprovedCourseRep,
     IsApprovedCourseRepOrCollegeModerator,
 )
+from apps.accounts.push import send_cohort_push
 from apps.academics.assistant import extract_material_content
 from apps.academics.models import (
     AssistantThread,
@@ -341,6 +342,21 @@ class CourseMaterialListCreateView(PublicCacheMixin, generics.ListCreateAPIView)
             action="Uploaded course material:",
             target=f"{material.course_code} — {material.title}",
             request=self.request,
+        )
+        dept = user.department
+        lvl = normalize_level(user.level)
+        col_id = user.college_id
+        transaction.on_commit(
+            lambda: send_cohort_push(
+                col_id,
+                dept,
+                lvl,
+                title=f"New {material.course_code} {material.kind}",
+                body=f"{material.title} uploaded by {user.full_name}",
+                url="/academics/materials",
+                tag=f"material-{material.id}",
+                exclude_user_id=user.id,
+            )
         )
 
 
@@ -749,6 +765,28 @@ class ClassUpdateListCreateView(PublicCacheMixin, generics.ListCreateAPIView):
             action="Posted live class update:",
             target=f"{update.course_code or 'Class'} ({update.status_type}) · {level} {user.department}",
             request=self.request,
+        )
+        status_labels = {
+            "cancelled": "Cancelled",
+            "moved": "Moved Venue",
+            "rescheduled": "Rescheduled",
+            "notice": "Class Notice",
+        }
+        headline_parts = [update.course_code or "Class Alert", status_labels.get(update.status_type, "Update")]
+        loc_parts = [p for p in [update.new_venue, update.new_time] if p]
+        body_text = f"{' · '.join(loc_parts)} — {update.note}" if loc_parts else update.note
+        dept = user.department
+        transaction.on_commit(
+            lambda: send_cohort_push(
+                college.id,
+                dept,
+                level,
+                title=" · ".join(headline_parts),
+                body=body_text,
+                url="/academics",
+                tag=f"class-update-{update.id}",
+                exclude_user_id=user.id,
+            )
         )
 
 

@@ -14,12 +14,15 @@ import {
   Compass,
   Trophy,
   Trash2,
+  BellRing,
+  CheckCircle2,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageHeader } from "@/components/page-header";
 import { SectionHeader } from "@/components/home/section-header";
 import { ClassUpdateComposer } from "@/components/academics/class-update-composer";
 import { apiRequest, fetchWithSWR, invalidateCachedApi, unwrapList } from "@/lib/api";
+import { enablePushNotifications, getPushStatus } from "@/lib/push-notifications";
 import { mapApiAnnouncement } from "@/lib/media-utils";
 import {
   formatScopeLabel,
@@ -63,8 +66,24 @@ export default function AcademicsPage() {
   const [loadingNotices, setLoadingNotices] = useState(true);
   const [classUpdates, setClassUpdates] = useState([]);
   const [cohortRep, setCohortRep] = useState(null);
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushPromptMsg, setPushPromptMsg] = useState("");
   const { session } = useAuth();
   const { courseMaterials, ensureMaterialsLoaded } = useAdminStore();
+
+  useEffect(() => {
+    getPushStatus().then((st) => setPushSubscribed(Boolean(st.subscribed)));
+  }, []);
+
+  async function handleEnableAlertsClick() {
+    setPushPromptMsg("");
+    const res = await enablePushNotifications();
+    const next = await getPushStatus();
+    setPushSubscribed(Boolean(next.subscribed));
+    if (!res.ok) {
+      setPushPromptMsg(res.error || "Could not enable alerts.");
+    }
+  }
   const {
     college: studentCollege,
     department: studentDepartment,
@@ -191,20 +210,42 @@ export default function AcademicsPage() {
         title="Academics"
         subtitle={semesterSubtitle}
       >
-        {studentCollege && studentDepartment && studentLevel && cohortRep && (
-          cohortRep.has_rep ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800">
-              <BadgeCheck className="h-3.5 w-3.5 text-brand-700" />
-              Verified Rep: {cohortRep.rep_name}
-            </span>
-          ) : (
-            <Link
-              href="/course-rep/apply"
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
-            >
-              No verified Rep yet · <span className="font-semibold text-brand-700">Claim this seat</span>
-            </Link>
-          )
+        <div className="flex flex-wrap items-center gap-2">
+          {studentCollege && studentDepartment && studentLevel && cohortRep && (
+            cohortRep.has_rep ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800">
+                <BadgeCheck className="h-3.5 w-3.5 text-brand-700" />
+                Verified Rep: {cohortRep.rep_name}
+              </span>
+            ) : (
+              <Link
+                href="/course-rep/apply"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+              >
+                No verified Rep yet · <span className="font-semibold text-brand-700">Claim this seat</span>
+              </Link>
+            )
+          )}
+          {session && (
+            pushSubscribed ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800">
+                <CheckCircle2 className="h-3.5 w-3.5 text-brand-700" />
+                Phone alerts on
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleEnableAlertsClick}
+                className="inline-flex items-center gap-1.5 rounded-full bg-brand-800 px-3 py-1 text-xs font-semibold text-white transition hover:bg-brand-900"
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                Get phone alerts
+              </button>
+            )
+          )}
+        </div>
+        {pushPromptMsg && (
+          <p className="mt-1.5 text-xs font-medium text-amber-800">{pushPromptMsg}</p>
         )}
       </PageHeader>
 

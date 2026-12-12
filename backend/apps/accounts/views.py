@@ -5,8 +5,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from apps.accounts.models import UserProfile
+from apps.accounts.models import PushSubscription, UserProfile
 from apps.accounts.permissions import IsApprovedCollegePresidentOrAdmin, IsPlatformAdmin
+from apps.accounts.push import get_vapid_keys, send_user_push
 from apps.marketplace.models import StudentListing
 from apps.accounts.serializers import (
     AdminCollegePresidentDecisionSerializer,
@@ -14,9 +15,12 @@ from apps.accounts.serializers import (
     CollegePresidentApplySerializer,
     CollegePresidentCourseRepDecisionSerializer,
     CourseRepApplySerializer,
+    PushSubscribeSerializer,
+    PushUnsubscribeSerializer,
     UserProfileSerializer,
 )
 from core.audit import record_audit_log
+from core.cache import hot_get, hot_set
 
 
 class MeView(generics.RetrieveUpdateAPIView):
@@ -46,6 +50,11 @@ class MeView(generics.RetrieveUpdateAPIView):
         updated = serializer.save(**extra)
         if updated.full_name != prev_name:
             StudentListing.objects.filter(seller=updated).update(seller_name=updated.full_name)
+        PushSubscription.objects.filter(user=updated).update(
+            college_id=(updated.college_id or "").strip().upper(),
+            department=(updated.department or "").strip(),
+            level=(updated.level or "").strip().upper(),
+        )
 
 
 class CollegePresidentApplyView(APIView):
@@ -259,6 +268,15 @@ class CollegePresidentCourseRepDecisionView(APIView):
             profile.reviewed_at = timezone.now()
             profile.save(update_fields=["status", "review_note", "reviewed_at", "updated_at"])
             log_action = "Approved Course Rep:"
+            transaction.on_commit(
+                lambda uid=profile.id, lvl=profile.level, dept=profile.department: send_user_push(
+                    uid,
+                    title="Course Rep Approved",
+                    body=f"You're now the verified {lvl} {dept} Course Rep. Open your workspace to post updates.",
+                    url="/course-rep",
+                    tag="course-rep-approved",
+                )
+            )
         elif action == "revoke":
             profile.role = UserProfile.Role.STUDENT
             profile.status = UserProfile.Status.ACTIVE
@@ -316,3 +334,87 @@ class CohortRepStatusView(APIView):
                 "rep_id": str(rep.id) if rep else None,
             }
         )
+
+
+class VapidPublicKeyView(APIView):
+    """Returns the VAPID public key needed by mobile browsers to subscribe to Web Push."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        cached = hot_get("notifications:vapid_public_key", hot_ttl=3600)
+        if cached:
+            return Response({"public_key": cached})
+        public_key, _ = get_vapid_keys()
+        hot_set("notifications:vapid_public_key", public_key, hot_ttl=3600, db_ttl=86400)
+        return Response({"public_key": public_key})
+
+
+class PushSubscribeView(APIView):
+    """Registers or refreshes a student's mobile/desktop Web Push subscription."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = PushSubscribeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = request.user
+        lvl = (user.level or "").strip().upper()
+        if lvl.isdigit():
+            lvl = f"{lvl}L"
+
+        sub, _ = PushSubscription.objects.update_or_create(
+            endpoint=data["endpoint"],
+            defaults={
+                "user": user,
+                "p256dh": data["p256dh"],
+                "auth": data["auth"],
+                "college_id": (user.college_id or "").strip().upper(),
+                "department": (user.department or "").strip(),
+                "level": lvl,
+                "user_agent": (request.META.get("HTTP_USER_AGENT") or "")[:255],
+                "is_active": True,
+            },
+        )
+        return Response({"ok": True, "id": str(sub.id)}, status=status.HTTP_200_OK)
+
+
+class PushUnsubscribeView(APIView):
+    """Deactivates a device's Web Push subscription."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = PushUnsubscribeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        PushSubscription.objects.filter(
+            user=request.user,
+            endpoint=serializer.validated_data["endpoint"],
+        ).update(is_active=False)
+        return Response({"ok": True}, status=status.HTTP_200_OK)
+
+
+class PushTestView(APIView):
+    """Sends a real Web Push test notification to the signed-in user's subscribed devices."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "sensitive"
+
+    def post(self, request):
+        user = request.user
+        cohort = " ".join(p for p in [user.level, user.department] if p) or "your campus account"
+        result = send_user_push(
+            user.id,
+            title="Explore FUNAAB Alerts Active",
+            body=f"Real-time class updates & past question alerts are active for {cohort}.",
+            url="/academics",
+            tag="funaab-test",
+        )
+        if result["sent"] == 0 and result["failed"] == 0:
+            return Response(
+                {"error": "No active push subscription found for this device yet."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response({"ok": True, **result}, status=status.HTTP_200_OK)

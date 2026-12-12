@@ -542,3 +542,67 @@ class ExploreFunaabBackendTests(TestCase):
         self.assertEqual(self.student.role, UserProfile.Role.STUDENT)
         self.assertEqual(student2.role, UserProfile.Role.COURSE_REP)
         self.assertEqual(student2.status, UserProfile.Status.APPROVED)
+
+    def test_web_push_subscribe_vapid_and_cohort_dispatch(self):
+        # VAPID key endpoint works out of the box without manual env setup
+        key_res = self.client.get("/api/v1/notifications/vapid-key/")
+        self.assertEqual(key_res.status_code, 200)
+        self.assertTrue(len(key_res.data["public_key"]) >= 80)
+
+        # Student subscribes with mobile Web Push credentials
+        self.student.college_id = "COLAMRUD"
+        self.student.department = "Agricultural Economics"
+        self.student.level = "300L"
+        self.student.save()
+
+        self.client.force_authenticate(user=self.student)
+        sub_res = self.client.post(
+            "/api/v1/notifications/subscribe/",
+            {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/test-device-1",
+                "p256dh": "BTestP256dhKeyValue",
+                "auth": "TestAuthSecret",
+            },
+            format="json",
+        )
+        self.assertEqual(sub_res.status_code, 200)
+
+        # Approved Course Rep in the same cohort posts a ClassUpdate -> triggers Web Push to student
+        rep = UserProfile.objects.create(
+            auth_user_id=uuid.uuid4(),
+            email="pushrep@funaab.edu.ng",
+            full_name="Push Rep",
+            role=UserProfile.Role.COURSE_REP,
+            status=UserProfile.Status.APPROVED,
+            college_id="COLAMRUD",
+            department="Agricultural Economics",
+            level="300L",
+        )
+        self.client.force_authenticate(user=rep)
+        with (
+            patch("apps.accounts.push.webpush") as mock_webpush,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            post_res = self.client.post(
+                "/api/v1/academics/class-updates/",
+                {
+                    "course_code": "AEC 301",
+                    "status_type": "moved",
+                    "expiry_scope": "today",
+                    "new_venue": "MP 01",
+                    "new_time": "2:00 PM",
+                    "note": "AEC 301 moved to MP 01 at 2:00 PM.",
+                },
+                format="json",
+            )
+            self.assertEqual(post_res.status_code, 201)
+        mock_webpush.assert_called_once()
+
+        # Student can unsubscribe cleanly
+        self.client.force_authenticate(user=self.student)
+        unsub = self.client.post(
+            "/api/v1/notifications/unsubscribe/",
+            {"endpoint": "https://fcm.googleapis.com/fcm/send/test-device-1"},
+            format="json",
+        )
+        self.assertEqual(unsub.status_code, 200)

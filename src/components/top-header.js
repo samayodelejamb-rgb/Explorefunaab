@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Search,
   Bell,
+  BellRing,
   ChevronDown,
   UserRound,
   LogOut,
@@ -13,10 +14,18 @@ import {
   GraduationCap,
   Wallet,
   CalendarCheck,
+  CheckCircle2,
+  Send,
 } from "lucide-react";
 import { fetchWithSWR, unwrapList } from "@/lib/api";
 import { mapApiAnnouncement } from "@/lib/media-utils";
 import { useAuth } from "@/lib/auth-context";
+import {
+  disablePushNotifications,
+  enablePushNotifications,
+  getPushStatus,
+  sendTestPushNotification,
+} from "@/lib/push-notifications";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getInitials } from "@/lib/format";
@@ -58,33 +67,87 @@ export function TopHeader() {
   const [notifications, setNotifications] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [pushState, setPushState] = useState({ subscribed: false, supported: true, iosNeedsInstall: false });
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushFeedback, setPushFeedback] = useState("");
 
   const notifRef = useRef(null);
   const profileRef = useRef(null);
 
   useEffect(() => {
+    getPushStatus().then((st) => setPushState(st));
+  }, []);
+
+  useEffect(() => {
     let active = true;
-    fetchWithSWR("/announcements/?page_size=8", {
-      ttlMs: 120_000,
-      onData: (data) => {
-        if (!active) return;
-        const rows = unwrapList(data).map(mapApiAnnouncement);
-        setNotifications(
-          rows.map((a) => ({
-            id: a.id,
-            title: a.title,
-            body: a.body || a.source,
-            time: a.postedAt,
-            tag: a.tag,
+    const noticePromise = fetchWithSWR("/announcements/?page_size=8", { ttlMs: 120_000 });
+    const hasCohort = Boolean(session?.college && session?.department && session?.level);
+    const updatePromise = hasCohort
+      ? fetchWithSWR(
+          `/academics/class-updates/?college=${encodeURIComponent(session.college)}&department=${encodeURIComponent(session.department)}&level=${encodeURIComponent(session.level)}`,
+          { ttlMs: 15_000 }
+        )
+      : Promise.resolve(null);
+
+    Promise.all([noticePromise, updatePromise]).then(([noticeRes, updateRes]) => {
+      if (!active) return;
+      const alertItems = Array.isArray(updateRes?.data)
+        ? updateRes.data.map((u) => ({
+            id: `cu-${u.id}`,
+            title: `${u.course_code || "Class Alert"} · ${u.status_type}`,
+            body: [u.new_venue, u.new_time, u.note].filter(Boolean).join(" · "),
+            time: u.posted_by_name ? `by ${u.posted_by_name}` : "Live update",
+            tag: "Academic",
+            href: "/academics",
             read: false,
           }))
-        );
-      },
+        : [];
+      const announcementItems = unwrapList(noticeRes?.data).map(mapApiAnnouncement).map((a) => ({
+        id: a.id,
+        title: a.title,
+        body: a.body || a.source,
+        time: a.postedAt,
+        tag: a.tag,
+        href: "/academics",
+        read: false,
+      }));
+      setNotifications([...alertItems, ...announcementItems]);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [session?.college, session?.department, session?.level]);
+
+  async function handleEnablePush() {
+    setPushBusy(true);
+    setPushFeedback("");
+    const res = await enablePushNotifications();
+    const next = await getPushStatus();
+    setPushState(next);
+    setPushBusy(false);
+    if (!res.ok) {
+      setPushFeedback(res.error || "Could not enable alerts.");
+    } else {
+      setPushFeedback("Phone alerts enabled!");
+    }
+  }
+
+  async function handleDisablePush() {
+    setPushBusy(true);
+    setPushFeedback("");
+    await disablePushNotifications();
+    const next = await getPushStatus();
+    setPushState(next);
+    setPushBusy(false);
+  }
+
+  async function handleTestPush() {
+    setPushBusy(true);
+    setPushFeedback("");
+    const res = await sendTestPushNotification();
+    setPushBusy(false);
+    setPushFeedback(res.ok ? "Test notification sent to this phone!" : res.error || "Could not send test.");
+  }
 
   useEffect(() => {
     function handleClickOutside(e) {
@@ -198,6 +261,54 @@ export function TopHeader() {
                   )}
                 </div>
 
+                {session && (
+                  <div className="mb-2.5 rounded-xl border border-line bg-bg/80 p-2.5">
+                    {pushState.subscribed ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Phone alerts active
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={pushBusy}
+                            onClick={handleTestPush}
+                            className="inline-flex items-center gap-1 rounded-full bg-brand-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-900 disabled:opacity-50"
+                          >
+                            <Send className="h-3 w-3" /> Test
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pushBusy}
+                            onClick={handleDisablePush}
+                            className="text-[11px] font-medium text-ink-faint hover:text-ink"
+                          >
+                            Mute
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-ink-soft">
+                          Get instant class &amp; PQ push alerts on your phone
+                        </span>
+                        <button
+                          type="button"
+                          disabled={pushBusy}
+                          onClick={handleEnablePush}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                        >
+                          <BellRing className="h-3 w-3" />
+                          {pushBusy ? "..." : "Enable"}
+                        </button>
+                      </div>
+                    )}
+                    {pushFeedback && (
+                      <p className="mt-1.5 text-[11px] font-medium text-brand-700">{pushFeedback}</p>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
                   {notifications.length === 0 ? (
                     <p className="py-6 text-center text-xs text-ink-faint">No notifications yet.</p>
@@ -207,7 +318,13 @@ export function TopHeader() {
                       return (
                         <button
                           key={n.id}
-                          onClick={() => markOneRead(n.id)}
+                          onClick={() => {
+                            markOneRead(n.id);
+                            if (n.href) {
+                              setNotifOpen(false);
+                              router.push(n.href);
+                            }
+                          }}
                           className={`flex items-start gap-2.5 rounded-xl p-2 text-left transition ${
                             n.read ? "hover:bg-bg" : "bg-brand-50/60 hover:bg-brand-50"
                           }`}
