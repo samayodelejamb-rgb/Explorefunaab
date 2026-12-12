@@ -544,30 +544,41 @@ class ExploreFunaabBackendTests(TestCase):
         self.assertEqual(student2.status, UserProfile.Status.APPROVED)
 
     def test_web_push_subscribe_vapid_and_cohort_dispatch(self):
+        import base64
+        import os
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
         # VAPID key endpoint works out of the box without manual env setup
         key_res = self.client.get("/api/v1/notifications/vapid-key/")
         self.assertEqual(key_res.status_code, 200)
         self.assertTrue(len(key_res.data["public_key"]) >= 80)
 
-        # Student subscribes with mobile Web Push credentials
+        # Student subscribes with real-format ECDH P-256 mobile Web Push credentials
         self.student.college_id = "COLAMRUD"
         self.student.department = "Agricultural Economics"
         self.student.level = "300L"
         self.student.save()
+
+        client_pub = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+            Encoding.X962, PublicFormat.UncompressedPoint
+        )
+        p256dh = base64.urlsafe_b64encode(client_pub).rstrip(b"=").decode("ascii")
+        auth_secret = base64.urlsafe_b64encode(os.urandom(16)).rstrip(b"=").decode("ascii")
 
         self.client.force_authenticate(user=self.student)
         sub_res = self.client.post(
             "/api/v1/notifications/subscribe/",
             {
                 "endpoint": "https://fcm.googleapis.com/fcm/send/test-device-1",
-                "p256dh": "BTestP256dhKeyValue",
-                "auth": "TestAuthSecret",
+                "p256dh": p256dh,
+                "auth": auth_secret,
             },
             format="json",
         )
         self.assertEqual(sub_res.status_code, 200)
 
-        # Approved Course Rep in the same cohort posts a ClassUpdate -> triggers Web Push to student
+        # Approved Course Rep in the same cohort posts a ClassUpdate -> runs full real pywebpush encryption + VAPID signing
         rep = UserProfile.objects.create(
             auth_user_id=uuid.uuid4(),
             email="pushrep@funaab.edu.ng",
@@ -579,8 +590,9 @@ class ExploreFunaabBackendTests(TestCase):
             level="300L",
         )
         self.client.force_authenticate(user=rep)
+        fake_resp = SimpleNamespace(status_code=201, reason="Created", text="", headers={})
         with (
-            patch("apps.accounts.push.webpush") as mock_webpush,
+            patch("requests.post", return_value=fake_resp) as mock_http_post,
             self.captureOnCommitCallbacks(execute=True),
         ):
             post_res = self.client.post(
@@ -596,7 +608,9 @@ class ExploreFunaabBackendTests(TestCase):
                 format="json",
             )
             self.assertEqual(post_res.status_code, 201)
-        mock_webpush.assert_called_once()
+        mock_http_post.assert_called_once()
+        sent_headers = mock_http_post.call_args.kwargs.get("headers", {})
+        self.assertIn("authorization", {k.lower() for k in sent_headers.keys()})
 
         # Student can unsubscribe cleanly
         self.client.force_authenticate(user=self.student)

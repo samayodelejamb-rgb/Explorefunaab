@@ -56,15 +56,24 @@ def get_vapid_keys() -> tuple[str, str]:
         return cfg.public_key, cfg.private_pem
 
 
+def _build_vapid_signer(private_key: str) -> Vapid02:
+    """Builds a Vapid02 signer from either a PEM block or raw base64url key string."""
+    if "BEGIN" in private_key:
+        return Vapid02.from_pem(private_key.encode("utf-8"))
+    return Vapid02.from_string(private_key)
+
+
 def _deliver_batch(sub_rows: list[dict], payload: dict) -> dict:
     """Sends Web Push payloads and deactivates gone/unsubscribed endpoints."""
     if not sub_rows:
-        return {"sent": 0, "failed": 0, "removed": 0}
+        return {"sent": 0, "failed": 0, "removed": 0, "last_error": ""}
 
     _, private_key = get_vapid_keys()
+    vapid_signer = _build_vapid_signer(private_key)
     body = json.dumps(payload)
     sent = 0
     failed = 0
+    last_error = ""
     stale_ids = []
 
     for sub in sub_rows:
@@ -75,7 +84,7 @@ def _deliver_batch(sub_rows: list[dict], payload: dict) -> dict:
                     "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]},
                 },
                 data=body,
-                vapid_private_key=private_key,
+                vapid_private_key=vapid_signer,
                 vapid_claims={"sub": VAPID_SUBJECT},
                 ttl=3600,
                 timeout=8,
@@ -87,15 +96,17 @@ def _deliver_batch(sub_rows: list[dict], payload: dict) -> dict:
                 stale_ids.append(sub["id"])
             else:
                 failed += 1
+                last_error = f"Push service returned HTTP {status_code or 'error'}."
                 logger.warning("WebPush delivery failed (%s): %s", status_code, exc)
         except Exception as exc:
             failed += 1
+            last_error = str(exc)
             logger.warning("WebPush error: %s", exc)
 
     if stale_ids:
         PushSubscription.objects.filter(id__in=stale_ids).update(is_active=False)
 
-    return {"sent": sent, "failed": failed, "removed": len(stale_ids)}
+    return {"sent": sent, "failed": failed, "removed": len(stale_ids), "last_error": last_error}
 
 
 def _dispatch_async(sub_rows: list[dict], payload: dict) -> None:

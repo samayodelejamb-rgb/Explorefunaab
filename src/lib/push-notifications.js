@@ -83,14 +83,29 @@ export async function enablePushNotifications() {
     let reg = await navigator.serviceWorker.getRegistration();
     if (!reg) {
       reg = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
+    } else {
+      reg.update().catch(() => {});
     }
-    await navigator.serviceWorker.ready;
+    reg = await navigator.serviceWorker.ready;
 
+    const appServerKey = urlBase64ToUint8Array(publicKey);
     let sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      const existingKeyBuf = sub.options?.applicationServerKey;
+      const existingBytes = existingKeyBuf ? new Uint8Array(existingKeyBuf) : null;
+      const keyMatches =
+        existingBytes &&
+        existingBytes.length === appServerKey.length &&
+        existingBytes.every((b, idx) => b === appServerKey[idx]);
+      if (!keyMatches) {
+        await sub.unsubscribe().catch(() => {});
+        sub = null;
+      }
+    }
     if (!sub) {
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
+        applicationServerKey: appServerKey,
       });
     }
 

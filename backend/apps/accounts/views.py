@@ -412,9 +412,14 @@ class PushTestView(APIView):
             url="/academics",
             tag="funaab-test",
         )
-        if result["sent"] == 0 and result["failed"] == 0:
+        if result["sent"] == 0 and result["failed"] == 0 and result.get("removed", 0) == 0:
             return Response(
                 {"error": "No active push subscription found for this device yet."},
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+        if result["sent"] == 0:
+            return Response(
+                {"error": result.get("last_error") or "Push subscription expired. Tap Mute and Enable again."},
+                status=status.HTTP_502_BAD_GATEWAY,
             )
         return Response({"ok": True, **result}, status=status.HTTP_200_OK)
