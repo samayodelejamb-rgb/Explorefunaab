@@ -6,6 +6,7 @@ import { BusinessShell } from "@/components/business/business-shell";
 import { Photo } from "@/components/photo";
 import { marketplaceCategories } from "@/lib/mock-data";
 import { useBusinessPortal } from "@/lib/business-portal-context";
+import { resolveBusinessImage } from "@/lib/media-utils";
 
 const VENDOR_CATEGORIES = marketplaceCategories.filter((c) => c !== "Student to Student");
 
@@ -102,7 +103,7 @@ function BusinessProfileContent() {
       <div className="border-b border-line bg-surface px-4 py-6 lg:px-6">
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
           <Photo
-            src={business.image_url}
+            src={resolveBusinessImage(business)}
             alt={business.name}
             icon={Store}
             compact

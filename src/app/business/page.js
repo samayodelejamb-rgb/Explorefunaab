@@ -19,6 +19,7 @@ import { PageHeader } from "@/components/page-header";
 import { SectionHeader } from "@/components/home/section-header";
 import { Photo } from "@/components/photo";
 import { formatNaira, useBusinessPortal } from "@/lib/business-portal-context";
+import { resolveBusinessImage, resolveProductImage } from "@/lib/media-utils";
 
 function BusinessDashboardContent() {
   const { business, products, loading, error, reload, updateBusiness } = useBusinessPortal();
@@ -132,7 +133,7 @@ function BusinessDashboardContent() {
                       <div key={p.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                         <div className="flex min-w-0 items-center gap-3">
                           <Photo
-                            src={p.image_url}
+                            src={resolveProductImage(p, resolveBusinessImage(business), business?.category)}
                             alt={p.name}
                             icon={ShoppingBag}
                             compact
@@ -190,7 +191,7 @@ function BusinessDashboardContent() {
                     <article className="overflow-hidden rounded-2xl border border-line bg-bg/50">
                       <div className="relative">
                         <Photo
-                          src={business.image_url}
+                          src={resolveBusinessImage(business)}
                           alt={business.name}
                           icon={Store}
                           className="h-40 w-full"

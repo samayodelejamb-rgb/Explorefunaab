@@ -136,24 +136,28 @@ export function HomeDashboard() {
       title: e.title,
       meta: `${e.venue} · ${e.date}`,
       interested: e.interested,
+      image: e.image,
     })),
     Vendors: businesses.slice(0, 4).map((b) => ({
       id: b.id,
       title: b.title,
       meta: b.category,
       interested: b.productsCount > 0 ? `${b.productsCount} items` : b.status,
+      image: b.image,
     })),
     Places: places.slice(0, 4).map((p) => ({
       id: p.id,
       title: p.name,
       meta: p.category,
       interested: p.note || "Campus",
+      image: p.image,
     })),
     Listings: listings.slice(0, 4).map((l) => ({
       id: l.id,
       title: l.title,
       meta: l.seller,
       interested: l.price,
+      image: l.image,
     })),
   };
 

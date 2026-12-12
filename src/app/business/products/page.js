@@ -6,6 +6,7 @@ import { BusinessShell } from "@/components/business/business-shell";
 import { PageHeader } from "@/components/page-header";
 import { Photo } from "@/components/photo";
 import { formatNaira, useBusinessPortal } from "@/lib/business-portal-context";
+import { resolveBusinessImage, resolveProductImage } from "@/lib/media-utils";
 
 const EMPTY_FORM = {
   name: "",
@@ -18,7 +19,7 @@ const EMPTY_FORM = {
 };
 
 function ProductCatalogContent() {
-  const { products, loading, error, createProduct, updateProduct, deleteProduct, uploadBusinessImage } =
+  const { business, products, loading, error, createProduct, updateProduct, deleteProduct, uploadBusinessImage } =
     useBusinessPortal();
 
   const [showForm, setShowForm] = useState(false);
@@ -305,7 +306,7 @@ function ProductCatalogContent() {
           <div key={p.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <Photo
-                src={p.image_url}
+                src={resolveProductImage(p, resolveBusinessImage(business), business?.category)}
                 alt={p.name}
                 icon={Package}
                 compact

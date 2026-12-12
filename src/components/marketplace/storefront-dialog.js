@@ -5,7 +5,7 @@ import { Store, X, MapPin, Clock, MessageCircle, Globe, Package, Plus, Minus, Co
 import { FilterChip } from "@/components/filter-chip";
 import { Photo } from "@/components/photo";
 import { formatNaira } from "@/lib/business-portal-context";
-import { buildWhatsAppUrl, resolveMediaImage } from "@/lib/media-utils";
+import { buildWhatsAppUrl, resolveMediaImage, resolveProductImage } from "@/lib/media-utils";
 
 function toProductSummary(p) {
   return {
@@ -45,8 +45,9 @@ export function StorefrontModalContent({
   const shownHours = storeDetail?.hours || business?.hours || "";
   const shownWebsite = storeDetail?.website || business?.website || "";
   const shownOpen = storeDetail ? storeDetail.is_open : business?.status === "Open";
-  const shownImage =
-    resolveMediaImage(storeDetail?.image_url, storeDetail?.image_key, "vendors", shownName) || business?.image;
+  const shownImage = storeDetail
+    ? resolveMediaImage(storeDetail.image_url, storeDetail.image_key, "vendors", shownName, shownCategory)
+    : business?.image || resolveMediaImage("", "", "vendors", shownName, shownCategory);
 
   const shownProducts = useMemo(() => {
     if (storeDetail?.products) return storeDetail.products;
@@ -228,7 +229,7 @@ export function StorefrontModalContent({
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <Photo
-                      src={p.image_url}
+                      src={resolveProductImage(p, shownImage, shownCategory)}
                       alt={p.name}
                       icon={Package}
                       compact

@@ -122,7 +122,7 @@ export function ProductCatalogCard({ product, index, onOrderFromStore }) {
     <article className={`rise rise-${Math.min(index + 1, 4)} card card-lift group flex flex-col overflow-hidden`}>
       <div className="relative">
         <Photo
-          src={product.imageUrl}
+          src={product.imageUrl || product.businessImage}
           alt={product.name}
           icon={ShoppingBag}
           tone={TONES[index % TONES.length]}

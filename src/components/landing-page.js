@@ -80,9 +80,9 @@ const CATEGORIES = ALL_CATEGORIES.filter((c) => routeEnabled(c.href));
 const POPULAR_SEARCHES = ["Suya", "Past questions", "Jollof rice", "Events", "Laptop", "Textbooks"];
 
 const CAMPUS_SPOTS = [
-  { label: "Food Spots", icon: UtensilsCrossed, tone: "amber" },
-  { label: "Hangouts", icon: Sofa, tone: "violet" },
-  { label: "Sport Facilities", icon: Trophy, tone: "brand" },
+  { label: "Food Spots", icon: UtensilsCrossed, tone: "amber", image: "/images/categories/food" },
+  { label: "Hangouts", icon: Sofa, tone: "violet", image: "/images/categories/hangouts" },
+  { label: "Sport Facilities", icon: Trophy, tone: "brand", image: "/images/categories/sports" },
 ];
 
 const CARD_TONES = ["brand", "amber", "violet", "rose", "brand"];
@@ -362,9 +362,11 @@ export function LandingPage() {
                 className="card card-lift group relative h-36 overflow-hidden sm:h-40"
               >
                 <Photo
+                  src={spot.image}
                   alt={spot.label}
                   icon={spot.icon}
                   tone={spot.tone}
+                  sizes="(min-width: 640px) 320px, 100vw"
                   className="h-full w-full"
                   imgClassName="transition-transform duration-500 motion-safe:group-hover:scale-105"
                 />

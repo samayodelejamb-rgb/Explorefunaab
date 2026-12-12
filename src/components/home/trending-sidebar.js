@@ -42,6 +42,8 @@ export function TrendingSidebar({ trending, loading = false }) {
             <div key={item.id} className="flex items-center gap-3">
               <span className="relative">
                 <Photo
+                  src={item.image}
+                  alt={item.title}
                   icon={TrendingUp}
                   tone={TONES[i % TONES.length]}
                   compact
