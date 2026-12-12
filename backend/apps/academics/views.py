@@ -355,7 +355,6 @@ class CourseMaterialListCreateView(PublicCacheMixin, generics.ListCreateAPIView)
                 body=f"{material.title} uploaded by {user.full_name}",
                 url="/academics/materials",
                 tag=f"material-{material.id}",
-                exclude_user_id=user.id,
             )
         )
 
@@ -785,7 +784,6 @@ class ClassUpdateListCreateView(PublicCacheMixin, generics.ListCreateAPIView):
                 body=body_text,
                 url="/academics",
                 tag=f"class-update-{update.id}",
-                exclude_user_id=user.id,
             )
         )
 

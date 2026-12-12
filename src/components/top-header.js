@@ -15,7 +15,6 @@ import {
   Wallet,
   CalendarCheck,
   CheckCircle2,
-  Send,
 } from "lucide-react";
 import { fetchWithSWR, unwrapList } from "@/lib/api";
 import { mapApiAnnouncement } from "@/lib/media-utils";
@@ -24,7 +23,6 @@ import {
   disablePushNotifications,
   enablePushNotifications,
   getPushStatus,
-  sendTestPushNotification,
 } from "@/lib/push-notifications";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -139,14 +137,6 @@ export function TopHeader() {
     const next = await getPushStatus();
     setPushState(next);
     setPushBusy(false);
-  }
-
-  async function handleTestPush() {
-    setPushBusy(true);
-    setPushFeedback("");
-    const res = await sendTestPushNotification();
-    setPushBusy(false);
-    setPushFeedback(res.ok ? "Test notification sent to this phone!" : res.error || "Could not send test.");
   }
 
   useEffect(() => {
@@ -281,24 +271,14 @@ export function TopHeader() {
                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700">
                           <CheckCircle2 className="h-3.5 w-3.5" /> Phone alerts active
                         </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={pushBusy}
-                            onClick={handleTestPush}
-                            className="inline-flex items-center gap-1 rounded-full bg-brand-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-900 disabled:opacity-50"
-                          >
-                            <Send className="h-3 w-3" /> Test
-                          </button>
-                          <button
-                            type="button"
-                            disabled={pushBusy}
-                            onClick={handleDisablePush}
-                            className="text-[11px] font-medium text-ink-faint hover:text-ink"
-                          >
-                            Mute
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          disabled={pushBusy}
+                          onClick={handleDisablePush}
+                          className="rounded-full border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink-soft hover:text-ink"
+                        >
+                          Mute
+                        </button>
                       </div>
                     ) : (
                       <div className="flex items-center justify-between gap-2">

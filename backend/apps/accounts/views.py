@@ -7,7 +7,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from apps.accounts.models import PushSubscription, UserProfile
 from apps.accounts.permissions import IsApprovedCollegePresidentOrAdmin, IsPlatformAdmin
-from apps.accounts.push import get_vapid_keys, send_user_push
+from apps.accounts.push import _dispatch_async, get_vapid_keys, send_user_push
 from apps.marketplace.models import StudentListing
 from apps.accounts.serializers import (
     AdminCollegePresidentDecisionSerializer,
@@ -364,6 +364,9 @@ class PushSubscribeView(APIView):
         if lvl.isdigit():
             lvl = f"{lvl}L"
 
+        existing = PushSubscription.objects.filter(endpoint=data["endpoint"]).only("id", "is_active").first()
+        was_inactive = existing is None or not existing.is_active
+
         sub, _ = PushSubscription.objects.update_or_create(
             endpoint=data["endpoint"],
             defaults={
@@ -377,6 +380,17 @@ class PushSubscribeView(APIView):
                 "is_active": True,
             },
         )
+        if was_inactive and "test" not in __import__("sys").argv:
+            cohort = " ".join(p for p in [lvl, (user.department or "").strip()] if p) or "your classes"
+            _dispatch_async(
+                [{"id": sub.id, "endpoint": sub.endpoint, "p256dh": sub.p256dh, "auth": sub.auth}],
+                {
+                    "title": "Explore FUNAAB Alerts On",
+                    "body": f"You'll receive class updates and past questions for {cohort} right here.",
+                    "url": "/academics",
+                    "tag": "funaab-welcome",
+                },
+            )
         return Response({"ok": True, "id": str(sub.id)}, status=status.HTTP_200_OK)
 
 
