@@ -19,7 +19,7 @@ import {
 
 export default function CourseRepApplyPage() {
   const router = useRouter();
-  const { session, signup, refreshProfile } = useAuth();
+  const { session, signup, logout, refreshProfile } = useAuth();
 
   const [name, setName] = useState(session?.name || "");
   const [college, setCollege] = useState(session?.college || colleges[0].id);
@@ -161,7 +161,27 @@ export default function CourseRepApplyPage() {
             ))}
           </SelectField>
 
-          {!isSignedIn && (
+          {isSignedIn ? (
+            <div className="rounded-xl border border-line bg-bg px-3.5 py-2.5 text-xs text-ink-soft">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Applying as <strong className="text-ink">{session.email}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => logout()}
+                  className="font-semibold text-brand-700 hover:underline"
+                >
+                  Use another email
+                </button>
+              </div>
+              {["admin", "business", "college_president"].includes(session.role) && (
+                <p className="mt-1.5 text-[11px] font-medium text-tagred-text">
+                  You&apos;re currently signed in as a {session.role.replace("_", " ")}. Click &ldquo;Use another email&rdquo; to apply as a Course Rep.
+                </p>
+              )}
+            </div>
+          ) : (
             <>
               <TextField
                 id="email"
