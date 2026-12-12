@@ -77,15 +77,36 @@ class ExploreFunaabBackendTests(TestCase):
         self.assertEqual(pub_res.data["college_id"], "COLAMRUD")
         self.assertEqual(TimetablePackage.objects.filter(college_id="COLENG").count(), 0)
 
-    def test_approved_president_can_upload_material_for_own_college_only(self):
+    def test_approved_course_rep_can_upload_material_for_own_cohort_only(self):
+        rep = UserProfile.objects.create(
+            auth_user_id=uuid.uuid4(),
+            email="rep@funaab.edu.ng",
+            full_name="Adebayo Rep",
+            role=UserProfile.Role.COURSE_REP,
+            status=UserProfile.Status.APPROVED,
+            college_id="COLAMRUD",
+            department="Agricultural Economics",
+            level="300L",
+        )
+        # College Presidents no longer upload materials directly (403)
         self.president.status = UserProfile.Status.APPROVED
         self.president.save()
         self.client.force_authenticate(user=self.president)
+        cp_res = self.client.post(
+            "/api/v1/academics/materials/",
+            {"course_code": "AEC 301", "course_title": "Farm Mgmt", "title": "Notes", "kind": "Lecture notes", "session": "2025/2026"},
+            format="json",
+        )
+        self.assertEqual(cp_res.status_code, 403)
 
+        # Approved Course Rep uploads strictly for their own cohort even if another college/level is passed
+        self.client.force_authenticate(user=rep)
         res = self.client.post(
             "/api/v1/academics/materials/",
             {
-                "college_id": "COLENG",  # Attempted cross-college override should be ignored
+                "college_id": "COLENG",
+                "department": "Civil Engineering",
+                "level": "500L",
                 "course_code": "aec 301",
                 "course_title": "Farm Management",
                 "title": "Week 1 Lecture Notes",
@@ -98,6 +119,8 @@ class ExploreFunaabBackendTests(TestCase):
         )
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.data["college_id"], "COLAMRUD")
+        self.assertEqual(res.data["department"], "Agricultural Economics")
+        self.assertEqual(res.data["level"], "300L")
         self.assertEqual(res.data["course_code"], "AEC 301")
         self.assertTrue(CourseMaterial.objects.filter(college_id="COLAMRUD").exists())
 
@@ -205,12 +228,21 @@ class ExploreFunaabBackendTests(TestCase):
         self.assertEqual([c["code"] for c in res_200.data["courses"]], ["AEC 201"])
         self.assertEqual([s["course"] for s in res_200.data["timetable"]], ["AEC 201"])
 
-        # Upload materials tagged with different departments and levels
+        # Approved 200L Course Rep uploads materials tagged to their own department and level
+        rep_200 = UserProfile.objects.create(
+            auth_user_id=uuid.uuid4(),
+            email="rep200@funaab.edu.ng",
+            full_name="200L Agric Rep",
+            role=UserProfile.Role.COURSE_REP,
+            status=UserProfile.Status.APPROVED,
+            college_id="COLAMRUD",
+            department="Agricultural Economics",
+            level="200L",
+        )
+        self.client.force_authenticate(user=rep_200)
         m_200 = self.client.post(
             "/api/v1/academics/materials/",
             {
-                "department": "Agricultural Economics",
-                "level": "200L",
                 "course_code": "AEC 201",
                 "course_title": "Intro Agric Economics",
                 "title": "200L Week 1 Notes",
@@ -228,9 +260,17 @@ class ExploreFunaabBackendTests(TestCase):
         self.assertEqual([m["course_code"] for m in filtered.data["results"]], ["AEC 201"])
 
     def test_course_material_upload_with_file_key_verifies_inline(self):
-        self.president.status = UserProfile.Status.APPROVED
-        self.president.save()
-        self.client.force_authenticate(user=self.president)
+        rep_300 = UserProfile.objects.create(
+            auth_user_id=uuid.uuid4(),
+            email="rep300@funaab.edu.ng",
+            full_name="300L Agric Rep",
+            role=UserProfile.Role.COURSE_REP,
+            status=UserProfile.Status.APPROVED,
+            college_id="COLAMRUD",
+            department="Agricultural Economics",
+            level="300L",
+        )
+        self.client.force_authenticate(user=rep_300)
 
         with (
             override_settings(AWS_ENDPOINT_URL_S3="https://storage.example"),
@@ -395,3 +435,98 @@ class ExploreFunaabBackendTests(TestCase):
         self.assertEqual(res.data["full_name"], "Tunde Updated")
         self.assertEqual(res.data["college_id"], "COLAMRUD")
         self.assertEqual(res.data["bio"], "COLAMRUD Lead")
+
+    def test_course_rep_apply_cp_governance_replace_and_class_updates(self):
+        self.president.status = UserProfile.Status.APPROVED
+        self.president.save()
+
+        # Student 1 applies as 300L Agricultural Economics Course Rep
+        self.client.force_authenticate(user=self.student)
+        apply1 = self.client.post(
+            "/api/v1/course-reps/apply/",
+            {"full_name": "First Rep", "college_id": "COLAMRUD", "department": "Agricultural Economics", "level": "300L"},
+            format="json",
+        )
+        self.assertEqual(apply1.status_code, 200)
+        self.assertEqual(apply1.data["role"], "course_rep")
+        self.assertEqual(apply1.data["status"], "pending")
+
+        # Pending rep cannot parse or publish class updates yet
+        self.assertEqual(
+            self.client.post("/api/v1/academics/class-updates/parse/", {"raw_text": "No AEC 301 today"}, format="json").status_code,
+            403,
+        )
+
+        # College President approves Student 1
+        self.client.force_authenticate(user=self.president)
+        approve1 = self.client.patch(
+            f"/api/v1/college-president/course-reps/{self.student.id}/",
+            {"action": "approve"},
+            format="json",
+        )
+        self.assertEqual(approve1.status_code, 200)
+        self.assertEqual(approve1.data["status"], "approved")
+
+        # Cohort status shows Verified Rep
+        self.client.force_authenticate(user=None)
+        cohort = self.client.get(
+            "/api/v1/academics/cohort-rep/?college_id=COLAMRUD&department=Agricultural+Economics&level=300L"
+        )
+        self.assertEqual(cohort.status_code, 200)
+        self.assertTrue(cohort.data["has_rep"])
+        self.assertEqual(cohort.data["rep_name"], "First Rep")
+
+        # Approved Rep parses + publishes a Text-to-Template ClassUpdate
+        self.student.refresh_from_db()
+        self.client.force_authenticate(user=self.student)
+        parsed = self.client.post(
+            "/api/v1/academics/class-updates/parse/",
+            {"raw_text": "Guys AEC 301 moved to MP 01 by 2pm tomorrow, bring your note"},
+            format="json",
+        )
+        self.assertEqual(parsed.status_code, 200)
+        self.assertEqual(parsed.data["course_code"], "AEC 301")
+        self.assertEqual(parsed.data["status_type"], "moved")
+        self.assertEqual(parsed.data["new_venue"], "MP 01")
+        self.assertEqual(parsed.data["expiry_scope"], "tomorrow")
+
+        created = self.client.post("/api/v1/academics/class-updates/", parsed.data, format="json")
+        self.assertEqual(created.status_code, 201)
+        update_id = created.data["id"]
+
+        # College President can delete via 1-tap kill-switch
+        self.client.force_authenticate(user=self.president)
+        killed = self.client.delete(f"/api/v1/academics/class-updates/{update_id}/")
+        self.assertEqual(killed.status_code, 204)
+
+        # Student 2 applies for the same (COLAMRUD, Agricultural Economics, 300L) slot and CP approves & replaces Student 1
+        student2 = UserProfile.objects.create(
+            auth_user_id=uuid.uuid4(),
+            email="rep2@funaab.edu.ng",
+            full_name="Second Rep",
+            role=UserProfile.Role.STUDENT,
+            status=UserProfile.Status.ACTIVE,
+        )
+        self.client.force_authenticate(user=student2)
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/course-reps/apply/",
+                {"college_id": "COLAMRUD", "department": "Agricultural Economics", "level": "300L"},
+                format="json",
+            ).status_code,
+            200,
+        )
+        self.client.force_authenticate(user=self.president)
+        self.assertEqual(
+            self.client.patch(
+                f"/api/v1/college-president/course-reps/{student2.id}/",
+                {"action": "approve"},
+                format="json",
+            ).status_code,
+            200,
+        )
+        self.student.refresh_from_db()
+        student2.refresh_from_db()
+        self.assertEqual(self.student.role, UserProfile.Role.STUDENT)
+        self.assertEqual(student2.role, UserProfile.Role.COURSE_REP)
+        self.assertEqual(student2.status, UserProfile.Status.APPROVED)

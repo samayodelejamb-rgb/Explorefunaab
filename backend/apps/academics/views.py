@@ -709,7 +709,8 @@ class ClassUpdateListCreateView(PublicCacheMixin, generics.ListCreateAPIView):
         department = (request.query_params.get("department") or "").strip()
         level = normalize_level(request.query_params.get("level") or "")
 
-        cache_key = f"academics:class-updates:{college or 'all'}:{department.lower() or 'all'}:{level or 'all'}"
+        dept_slug = department.lower().replace(" ", "_") or "all"
+        cache_key = f"academics:class-updates:{college or 'all'}:{dept_slug}:{level or 'all'}"
         cached = hot_get(cache_key, hot_ttl=15)
         if cached is not None:
             return Response(cached)
@@ -740,7 +741,7 @@ class ClassUpdateListCreateView(PublicCacheMixin, generics.ListCreateAPIView):
             posted_by=user,
             posted_by_name=user.full_name,
         )
-        hot_delete(f"academics:class-updates:{college.id}:{user.department.lower()}:{level}")
+        hot_delete(f"academics:class-updates:{college.id}:{user.department.lower().replace(' ', '_')}:{level}")
         hot_delete(f"academics:class-updates:{college.id}:all:all")
         hot_delete("academics:class-updates:all:all:all")
         record_audit_log(
@@ -760,7 +761,7 @@ class ClassUpdateDetailView(generics.DestroyAPIView):
     @transaction.atomic
     def perform_destroy(self, instance):
         hot_delete(
-            f"academics:class-updates:{instance.college_id}:{instance.department.lower()}:{normalize_level(instance.level)}"
+            f"academics:class-updates:{instance.college_id}:{instance.department.lower().replace(' ', '_')}:{normalize_level(instance.level)}"
         )
         hot_delete(f"academics:class-updates:{instance.college_id}:all:all")
         hot_delete("academics:class-updates:all:all:all")

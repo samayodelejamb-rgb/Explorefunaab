@@ -25,6 +25,8 @@ const PUBLIC_PROXY_EXACT = new Set([
   "academics/timetables",
   "academics/timtec",
   "academics/materials",
+  "academics/class-updates",
+  "academics/cohort-rep",
   "marketplace/businesses",
   "marketplace/products",
   "marketplace/listings",

@@ -2,6 +2,7 @@ from datetime import datetime, time, timedelta
 import re
 from zoneinfo import ZoneInfo
 from django.utils import timezone
+from apps.academics.timtec import get_timtec_data
 from apps.places.models import CampusPlace
 
 LAGOS_TZ = ZoneInfo("Africa/Lagos")
@@ -68,24 +69,31 @@ def compute_expiry_datetime(expiry_scope: str) -> datetime:
 
 
 def _match_campus_venue(text: str) -> str:
-    """Matches known FUNAAB CampusPlace codes or names inside raw rep text."""
+    """Matches known FUNAAB TIMTEC venue codes or CampusPlace names inside raw rep text."""
     clean_lower = f" {text.lower()} "
-    places = list(CampusPlace.objects.only("code", "name").order_by("code"))
-    # Prefer longest code/name match first so "MP 01" wins over "MP"
     candidates = []
-    for place in places:
-        if place.code:
-            candidates.append((len(place.code), place.code, place.code))
-        if place.name:
-            candidates.append((len(place.name), place.name, place.code or place.name))
+
+    timtec_venues = get_timtec_data().get("venues", {})
+    for code in timtec_venues.keys():
+        if code:
+            candidates.append((len(code), code.strip().lower(), code))
+            compact = code.replace(" ", "").strip().lower()
+            if compact != code.strip().lower():
+                candidates.append((len(compact), compact, code))
+
+    for place_name in CampusPlace.objects.values_list("name", flat=True):
+        if place_name:
+            candidates.append((len(place_name), place_name.strip().lower(), place_name))
+
+    # Prefer longest match first so "MP 01" beats "MP"
     candidates.sort(key=lambda item: item[0], reverse=True)
 
     for _, needle, label in candidates:
-        escaped = re.escape(needle.strip().lower())
+        escaped = re.escape(needle)
         if escaped and re.search(rf"(?<![a-z0-9]){escaped}(?![a-z0-9])", clean_lower):
             return label
 
-    # Fallback regex for common FUNAAB hall abbreviations not yet in CampusPlace
+    # Fallback regex for common FUNAAB hall abbreviations not yet in directory
     hall_match = re.search(
         r"\b((?:MP|JAO|NLT|SLT|COLENG|COLPHYS|COLBIOS|COLPLANT|COLAMRUD|COLANIM|COLMAS|COLFHEC|COLERM|COBFAS|VET|LAB)\s*[-]?\s*\d{0,2}[A-Za-z]?)\b",
         text,

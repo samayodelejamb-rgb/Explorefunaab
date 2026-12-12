@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Store,
   Crown,
+  GraduationCap,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { FEATURES } from "@/lib/features";
@@ -230,6 +231,15 @@ export default function SignupPage() {
         {FEATURES.collegePresidents && (
           <>
             <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">Student leader?</p>
+            <a
+              href="/course-rep/apply"
+              className="flex items-center justify-between rounded-xl px-1 py-1.5 text-sm text-ink-soft transition hover:text-brand-700"
+            >
+              <span className="flex items-center gap-2.5">
+                <GraduationCap className="h-4 w-4 text-ink-faint" /> Apply as a Course Rep
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </a>
             <a
               href="/college-president/apply"
               className="flex items-center justify-between rounded-xl px-1 py-1.5 text-sm text-ink-soft transition hover:text-brand-700"
