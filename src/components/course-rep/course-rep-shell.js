@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   CalendarDays,
   FolderOpen,
-  ArrowLeftRight,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -104,13 +103,6 @@ function CourseRepSidebarNav() {
           })}
         </nav>
       </div>
-
-      <Link
-        href="/"
-        className="mt-auto flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-ink-soft hover:border-brand-300 hover:text-brand-700"
-      >
-        <ArrowLeftRight className="h-3.5 w-3.5" /> Back to Explore FUNAAB
-      </Link>
     </aside>
   );
 }
@@ -177,12 +169,6 @@ function StatusGate({ status, reviewNote, onRefresh, onSignOut }) {
         >
           <LogOut className="h-3.5 w-3.5" /> Sign out
         </button>
-        <Link
-          href="/"
-          className="flex min-h-11 items-center rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-soft hover:border-brand-300 hover:text-brand-700"
-        >
-          Back to home
-        </Link>
       </div>
     </div>
   );
@@ -227,7 +213,7 @@ function CourseRepShellInner({ children }) {
 
 export function CourseRepShell({ children }) {
   return (
-    <RequireAuth roles={["course_rep"]} portalName="Course Reps" homeHref="/">
+    <RequireAuth roles={["course_rep"]} portalName="Course Reps" homeHref="/course-rep">
       <CourseRepShellInner>{children}</CourseRepShellInner>
     </RequireAuth>
   );

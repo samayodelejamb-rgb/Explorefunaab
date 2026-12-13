@@ -5,7 +5,7 @@ import { RequireAuth } from "@/components/require-auth";
 
 export function AdminShell({ children }) {
   return (
-    <RequireAuth roles={["admin"]} portalName="Platform Admins" homeHref="/">
+    <RequireAuth roles={["admin"]} portalName="Platform Admins" homeHref="/admin">
       <div className="flex min-h-screen w-full flex-col bg-bg">
         <AdminTopHeader />
         <div className="flex flex-1">

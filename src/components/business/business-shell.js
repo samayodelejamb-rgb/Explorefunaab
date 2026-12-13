@@ -108,7 +108,7 @@ function BusinessShellInner({ children }) {
 
 export function BusinessShell({ children }) {
   return (
-    <RequireAuth roles={["business"]} portalName="Business Owners" homeHref="/">
+    <RequireAuth roles={["business"]} portalName="Business Owners" homeHref="/business">
       <BusinessShellInner>{children}</BusinessShellInner>
     </RequireAuth>
   );

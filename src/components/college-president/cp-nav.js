@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, ArrowLeftRight } from "lucide-react";
+import { LayoutDashboard, ListChecks } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/college-president", label: "Reps & Moderation", short: "Reps", icon: LayoutDashboard },
-  { href: "/academics", label: "Student Schedule", short: "Academics", icon: Users },
+  { href: "/college-president/timetables", label: "Timetables", short: "Timetables", icon: ListChecks },
 ];
 
 function isActive(pathname, href) {
@@ -40,13 +40,6 @@ export function CPSidebarNav() {
           })}
         </nav>
       </div>
-
-      <Link
-        href="/"
-        className="mt-auto flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-ink-soft hover:border-brand-300 hover:text-brand-700"
-      >
-        <ArrowLeftRight className="h-3.5 w-3.5" /> Back to Explore FUNAAB
-      </Link>
     </aside>
   );
 }

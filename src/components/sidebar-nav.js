@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Home, Sparkles, GraduationCap, CalendarDays, ShoppingBag, Compass, Users } from "lucide-react";
 import { Photo } from "@/components/photo";
 import { routeEnabled } from "@/lib/features";
+import { useAuth } from "@/lib/auth-context";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
 
 export function SidebarNav() {
   const pathname = usePathname();
+  const { session } = useAuth();
 
   return (
     <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-64 shrink-0 flex-col gap-5 self-start overflow-y-auto border-r border-line bg-surface px-3.5 py-5 lg:flex">
@@ -25,11 +27,12 @@ export function SidebarNav() {
 
       <nav className="-mt-3 flex flex-col gap-1">
         {NAV_ITEMS.filter((item) => routeEnabled(item.href)).map(({ href, label, icon: Icon }) => {
-          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const targetHref = session?.role === "course_rep" && href === "/" ? "/course-rep" : href;
+          const active = targetHref === "/" || targetHref === "/course-rep" ? pathname === targetHref : pathname.startsWith(targetHref);
           return (
             <Link
               key={href}
-              href={href}
+              href={targetHref}
               aria-current={active ? "page" : undefined}
               className={`group relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition ${
                 active

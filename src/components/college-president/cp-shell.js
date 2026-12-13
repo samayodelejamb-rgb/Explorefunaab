@@ -62,7 +62,7 @@ function CPTopHeader() {
   );
 }
 
-function StatusGate({ status, reviewNote, onRefresh }) {
+function StatusGate({ status, reviewNote, onRefresh, onSignOut }) {
   const isRejected = status === "rejected";
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-16 text-center">
@@ -86,24 +86,31 @@ function StatusGate({ status, reviewNote, onRefresh }) {
           <button
             type="button"
             onClick={onRefresh}
-            className="flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+            className="flex min-h-11 items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Check status
           </button>
         )}
-        <Link
-          href="/"
-          className="rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-soft hover:border-brand-300 hover:text-brand-700"
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="flex min-h-11 items-center gap-1.5 rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-soft hover:border-brand-300 hover:text-brand-700"
         >
-          Back to home
-        </Link>
+          <LogOut className="h-3.5 w-3.5" /> Sign out
+        </button>
       </div>
     </div>
   );
 }
 
 function CPShellInner({ children }) {
-  const { session, refreshSession } = useAuth();
+  const router = useRouter();
+  const { session, refreshSession, logout } = useAuth();
+
+  async function handleSignOut() {
+    await logout();
+    router.push("/login");
+  }
 
   if (!FEATURES.collegePresidents) {
     return (
@@ -113,6 +120,8 @@ function CPShellInner({ children }) {
           <ComingSoonCard
             title="Not open just yet"
             message="College President publishing tools are not open right now."
+            backHref="/college-president"
+            backLabel="Refresh"
           />
         </main>
       </div>
@@ -128,6 +137,7 @@ function CPShellInner({ children }) {
             status={session?.status}
             reviewNote={session?.reviewNote}
             onRefresh={refreshSession}
+            onSignOut={handleSignOut}
           />
         </main>
       </div>
@@ -148,7 +158,7 @@ function CPShellInner({ children }) {
 
 export function CPShell({ children }) {
   return (
-    <RequireAuth roles={["college_president"]} portalName="College Presidents" homeHref="/">
+    <RequireAuth roles={["college_president"]} portalName="College Presidents" homeHref="/college-president">
       <CPShellInner>{children}</CPShellInner>
     </RequireAuth>
   );

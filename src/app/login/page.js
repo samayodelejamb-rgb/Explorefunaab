@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Mail, ArrowRight } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { resolveLoginDestination } from "@/lib/role-routing";
 import {
   AuthShell,
   TextField,
@@ -13,14 +14,6 @@ import {
   ErrorAlert,
   EmailVerificationStep,
 } from "@/components/auth/ui";
-
-const ROLE_HOME = {
-  student: "/",
-  business: "/business",
-  course_rep: "/course-rep",
-  college_president: "/college-president",
-  admin: "/admin",
-};
 
 // The ?next= handling lives in its own component because useSearchParams()
 // forces the page dynamic during static prerendering — a Suspense boundary
@@ -61,7 +54,7 @@ function LoginForm() {
           return;
         }
 
-        router.push(nextDestination ?? ROLE_HOME[result.account.role] ?? "/");
+        router.push(resolveLoginDestination(result.account.role, nextDestination));
       })
       .catch((err) => {
         setLoading(false);
@@ -83,7 +76,7 @@ function LoginForm() {
       {pendingVerifyEmail ? (
         <EmailVerificationStep
           email={pendingVerifyEmail}
-          onVerified={(account) => router.push(nextDestination ?? ROLE_HOME[account.role] ?? "/")}
+          onVerified={(account) => router.push(resolveLoginDestination(account.role, nextDestination))}
           onBack={() => setPendingVerifyEmail(null)}
         />
       ) : (

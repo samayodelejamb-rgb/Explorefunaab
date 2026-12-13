@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Sparkles, GraduationCap, CalendarDays, ShoppingBag, Compass, Users } from "lucide-react";
 import { routeEnabled } from "@/lib/features";
+import { useAuth } from "@/lib/auth-context";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
@@ -17,6 +18,7 @@ const NAV_ITEMS = [
 
 export function MobileNav() {
   const pathname = usePathname();
+  const { session } = useAuth();
 
   return (
     <nav
@@ -25,11 +27,12 @@ export function MobileNav() {
     >
       <div className="mx-auto flex max-w-md items-center justify-around">
         {NAV_ITEMS.filter((item) => routeEnabled(item.href)).map(({ href, label, icon: Icon }) => {
-          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const targetHref = session?.role === "course_rep" && href === "/" ? "/course-rep" : href;
+          const active = targetHref === "/" || targetHref === "/course-rep" ? pathname === targetHref : pathname.startsWith(targetHref);
           return (
             <Link
               key={href}
-              href={href}
+              href={targetHref}
               aria-current={active ? "page" : undefined}
               className={`flex min-w-14 flex-col items-center gap-0.5 text-[10.5px] font-medium transition ${
                 active ? "text-brand-700" : "text-ink-faint"

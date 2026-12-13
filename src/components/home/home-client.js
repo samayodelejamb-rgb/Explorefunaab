@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { LandingPage } from "@/components/landing-page";
 import { BrandMark } from "@/components/brand-mark";
+import { ROLE_HOME } from "@/lib/role-routing";
 
 const HomeDashboard = dynamic(
   () => import("@/components/home/home-dashboard").then((mod) => mod.HomeDashboard),
@@ -16,15 +17,15 @@ export function HomeClient({ initialBusinesses = null, initialEvents = null }) {
   const { session } = useAuth();
   const router = useRouter();
 
-  const isBusiness = session?.role === "business";
+  const portalHome = session?.role && session.role !== "student" ? ROLE_HOME[session.role] : null;
 
   useEffect(() => {
-    if (isBusiness) {
-      router.replace("/business");
+    if (portalHome) {
+      router.replace(portalHome);
     }
-  }, [isBusiness, router]);
+  }, [portalHome, router]);
 
-  if (isBusiness) {
+  if (portalHome) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-bg">
         <div className="h-10 w-10 animate-pulse">

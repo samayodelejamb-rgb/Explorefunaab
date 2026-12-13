@@ -12,7 +12,6 @@ import {
   ScrollText,
   FileClock,
   Crown,
-  ArrowLeftRight,
 } from "lucide-react";
 import { routeEnabled } from "@/lib/features";
 import { useAdminBadges } from "@/lib/use-admin-badges";
@@ -59,13 +58,6 @@ export function AdminSidebarNav() {
           );
         })}
       </nav>
-
-      <Link
-        href="/"
-        className="mt-auto flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-ink-soft hover:border-brand-300 hover:text-brand-700"
-      >
-        <ArrowLeftRight className="h-3.5 w-3.5" /> Back to Explore FUNAAB
-      </Link>
     </aside>
   );
 }

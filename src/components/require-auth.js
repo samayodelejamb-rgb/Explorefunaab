@@ -6,14 +6,7 @@ import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { useAuth } from "@/lib/auth-context";
-
-const ROLE_HOME = {
-  student: "/",
-  business: "/business",
-  course_rep: "/course-rep",
-  college_president: "/college-president",
-  admin: "/admin",
-};
+import { ROLE_HOME } from "@/lib/role-routing";
 
 const HOME_LABELS = {
   "/business": "Go to Business Portal",
