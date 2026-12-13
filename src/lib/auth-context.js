@@ -195,28 +195,36 @@ export function AuthProvider({ children }) {
     }
 
     try {
-      const token = await getAuthToken({ forceRefresh: !useCachedPreview });
-      if (!token) {
-        let hasSessionUser = null;
-        if (hadSignedInState) {
+      let token = await getAuthToken({ forceRefresh: !useCachedPreview });
+      let authSession = null;
+
+      if (!useCachedPreview || (!token && hadSignedInState)) {
+        if (!useCachedPreview) {
+          const client = await getAuthClient();
+          const sessionResult = await client.getSession().catch(() => ({ data: null }));
+          authSession = sessionResult?.data ?? null;
+          if (!token && authSession?.user) {
+            token = await getAuthToken({ forceRefresh: true });
+          }
+        } else {
           const sessionRes = await fetch("/api/auth/get-session", {
             method: "GET",
             credentials: "include",
             cache: "no-store",
           }).catch(() => null);
           const sessionJson = sessionRes?.ok ? await sessionRes.json().catch(() => null) : null;
-          hasSessionUser = sessionJson?.user || sessionJson?.data?.user || null;
+          authSession = sessionJson?.data ?? sessionJson ?? null;
         }
+      }
 
-        if (!hasSessionUser) {
-          writeCachedProfile(null);
-          setAuthHint("out");
-          if (hadSignedInState) {
-            clearAllApiCaches();
-          }
-          setSession(null);
-          return null;
+      if (!authSession?.user && !token) {
+        writeCachedProfile(null);
+        setAuthHint("out");
+        if (hadSignedInState) {
+          clearAllApiCaches();
         }
+        setSession(null);
+        return null;
       }
 
       const res = await apiRequest("/me/");
@@ -265,6 +273,7 @@ export function AuthProvider({ children }) {
     }
 
     clearAuthTokenCache();
+    writeCachedProfile(null);
     const { error } = await runAuthCall(
       (client) => client.signIn.email({ email: cleanEmail, password }),
       "Incorrect email or password."
@@ -381,6 +390,7 @@ export function AuthProvider({ children }) {
     }
 
     clearAuthTokenCache();
+    writeCachedProfile(null);
     const { error } = await runAuthCall(
       (client) =>
         client.emailOtp.verifyEmail({
