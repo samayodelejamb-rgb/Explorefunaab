@@ -9,6 +9,7 @@ import {
   RefreshCw,
   LogOut,
   LayoutDashboard,
+  ListChecks,
   CalendarDays,
   FolderOpen,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import { useAuth } from "@/lib/auth-context";
 
 const NAV_ITEMS = [
   { href: "/course-rep", label: "Workspace", short: "Home", icon: LayoutDashboard },
+  { href: "/course-rep/timetables", label: "Timetables", short: "Timetables", icon: ListChecks },
   { href: "/academics", label: "Student Schedule", short: "Schedule", icon: CalendarDays },
   { href: "/academics/materials", label: "Materials", short: "Materials", icon: FolderOpen },
 ];

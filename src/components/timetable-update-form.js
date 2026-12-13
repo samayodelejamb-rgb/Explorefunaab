@@ -13,11 +13,13 @@ function emptySlot(department, level) {
   return { id: `t-${Date.now()}-${Math.random()}`, day: "Monday", time: "", course: "", venue: "", department, level };
 }
 
-// The course + timetable form shared by Admin and approved College
-// Presidents. `fixedCollege` locks the college for a president; `onSubmit(data)`
-// decides what happens next.
+// The course + timetable form shared by Admin, College Presidents, and Course
+// Reps. `fixedCollege`, `fixedDepartment`, and `fixedLevel` lock scope when set;
+// `onSubmit(data)` decides what happens next.
 export function TimetableUpdateForm({
   fixedCollege = null,
+  fixedDepartment = null,
+  fixedLevel = null,
   onSubmit,
   title,
   description,
@@ -27,10 +29,12 @@ export function TimetableUpdateForm({
 }) {
   const initialCollege = fixedCollege ?? colleges[0].id;
   const initialDepartments = colleges.find((c) => c.id === initialCollege)?.departments ?? [];
+  const initialDepartment = fixedDepartment || initialDepartments[0] || "";
+  const initialLevel = fixedLevel || levels[0];
 
   const [college, setCollege] = useState(initialCollege);
-  const [department, setDepartment] = useState(initialDepartments[0] ?? "");
-  const [level, setLevel] = useState(levels[0]);
+  const [department, setDepartment] = useState(initialDepartment);
+  const [level, setLevel] = useState(initialLevel);
   const [semesterLabel, setSemesterLabel] = useState("");
   const [note, setNote] = useState("");
   const [courses, setCourses] = useState(null);
@@ -43,6 +47,8 @@ export function TimetableUpdateForm({
   const [submitError, setSubmitError] = useState(null);
 
   const departments = colleges.find((c) => c.id === college)?.departments ?? [];
+  const activeDept = fixedDepartment || department || departments[0] || "";
+  const activeLevel = fixedLevel || level;
 
   function switchCollege(id) {
     setCollege(id);
@@ -76,8 +82,8 @@ export function TimetableUpdateForm({
   }
 
   function startEditing() {
-    if (!courses) setCourses([emptyCourse(department || departments[0] || "", level)]);
-    if (!timetable) setTimetable([emptySlot(department || departments[0] || "", level)]);
+    if (!courses) setCourses([emptyCourse(activeDept, activeLevel)]);
+    if (!timetable) setTimetable([emptySlot(activeDept, activeLevel)]);
   }
 
   function updateRow(setter, id, field, value) {
@@ -86,7 +92,7 @@ export function TimetableUpdateForm({
   }
   function addRow(setter, factory) {
     startEditing();
-    setter((prev) => [...(prev ?? []), factory(department || departments[0] || "", level)]);
+    setter((prev) => [...(prev ?? []), factory(activeDept, activeLevel)]);
   }
   function removeRow(setter, id) {
     if (!setter) return;
@@ -100,15 +106,23 @@ export function TimetableUpdateForm({
     setJustPublished(null);
     try {
       const result = await onSubmit({
-        college,
+        college: fixedCollege || college,
         semesterLabel,
         note,
         courses: (courses ?? [])
           .filter((c) => c.code.trim())
-          .map((c) => ({ ...c, department: c.department || department, level: c.level || level })),
+          .map((c) => ({
+            ...c,
+            department: fixedDepartment || c.department || activeDept,
+            level: fixedLevel || c.level || activeLevel,
+          })),
         timetable: (timetable ?? [])
           .filter((t) => t.course.trim())
-          .map((t) => ({ ...t, department: t.department || department, level: t.level || level })),
+          .map((t) => ({
+            ...t,
+            department: fixedDepartment || t.department || activeDept,
+            level: fixedLevel || t.level || activeLevel,
+          })),
       });
       setJustPublished(successMessage(result));
       setSemesterLabel("");
@@ -175,35 +189,53 @@ export function TimetableUpdateForm({
           />
         </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-ink-soft">Department</span>
-          <select
-            value={department}
-            onChange={(e) => switchDepartment(e.target.value)}
-            className="rounded-lg border border-line bg-bg px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
-          >
-            {departments.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </label>
+        {fixedDepartment ? (
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-ink-soft">Department</span>
+            <p className="rounded-lg border border-line bg-bg px-3 py-2 text-sm text-ink">
+              {fixedDepartment}
+            </p>
+          </div>
+        ) : (
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-ink-soft">Department</span>
+            <select
+              value={department}
+              onChange={(e) => switchDepartment(e.target.value)}
+              className="rounded-lg border border-line bg-bg px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+            >
+              {departments.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-ink-soft">Level</span>
-          <select
-            value={level}
-            onChange={(e) => switchLevel(e.target.value)}
-            className="rounded-lg border border-line bg-bg px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
-          >
-            {levels.map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
+        {fixedLevel ? (
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-ink-soft">Level</span>
+            <p className="rounded-lg border border-line bg-bg px-3 py-2 text-sm text-ink">
+              {fixedLevel}
+            </p>
+          </div>
+        ) : (
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-ink-soft">Level</span>
+            <select
+              value={level}
+              onChange={(e) => switchLevel(e.target.value)}
+              className="rounded-lg border border-line bg-bg px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+            >
+              {levels.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       <label className="flex flex-col gap-1">
@@ -233,24 +265,36 @@ export function TimetableUpdateForm({
         <div className="flex flex-col gap-3">
           {(courses ?? []).map((c) => (
             <div key={c.id} className="grid grid-cols-1 gap-2 rounded-xl border border-line bg-bg p-3 sm:grid-cols-[1.2fr_0.65fr_0.9fr_1.5fr_0.55fr_1.1fr_auto]">
-              <select
-                value={c.department}
-                onChange={(e) => updateRow(setCourses, c.id, "department", e.target.value)}
-                className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs focus:border-brand-500 focus:outline-none"
-              >
-                {departments.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
-              <select
-                value={c.level}
-                onChange={(e) => updateRow(setCourses, c.id, "level", e.target.value)}
-                className="rounded-lg border border-line bg-surface px-2 py-1.5 text-xs focus:border-brand-500 focus:outline-none"
-              >
-                {levels.map((l) => (
-                  <option key={l} value={l}>{l}</option>
-                ))}
-              </select>
+              {fixedDepartment ? (
+                <span className="flex items-center truncate rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink-soft">
+                  {fixedDepartment}
+                </span>
+              ) : (
+                <select
+                  value={c.department}
+                  onChange={(e) => updateRow(setCourses, c.id, "department", e.target.value)}
+                  className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs focus:border-brand-500 focus:outline-none"
+                >
+                  {departments.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              )}
+              {fixedLevel ? (
+                <span className="flex items-center rounded-lg border border-line bg-surface px-2 py-1.5 text-xs text-ink-soft">
+                  {fixedLevel}
+                </span>
+              ) : (
+                <select
+                  value={c.level}
+                  onChange={(e) => updateRow(setCourses, c.id, "level", e.target.value)}
+                  className="rounded-lg border border-line bg-surface px-2 py-1.5 text-xs focus:border-brand-500 focus:outline-none"
+                >
+                  {levels.map((l) => (
+                    <option key={l} value={l}>{l}</option>
+                  ))}
+                </select>
+              )}
               <input placeholder="Code (CSC 301)" value={c.code} onChange={(e) => updateRow(setCourses, c.id, "code", e.target.value)} className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm focus:border-brand-500 focus:outline-none" />
               <input placeholder="Title" value={c.title} onChange={(e) => updateRow(setCourses, c.id, "title", e.target.value)} className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm focus:border-brand-500 focus:outline-none" />
               <input type="number" min="0" placeholder="Units" value={c.units} onChange={(e) => updateRow(setCourses, c.id, "units", e.target.value)} className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm focus:border-brand-500 focus:outline-none" />
@@ -279,24 +323,36 @@ export function TimetableUpdateForm({
         <div className="flex flex-col gap-3">
           {(timetable ?? []).map((t) => (
             <div key={t.id} className="grid grid-cols-1 gap-2 rounded-xl border border-line bg-bg p-3 sm:grid-cols-[1.2fr_0.65fr_0.8fr_0.95fr_0.95fr_1.15fr_auto]">
-              <select
-                value={t.department}
-                onChange={(e) => updateRow(setTimetable, t.id, "department", e.target.value)}
-                className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs focus:border-brand-500 focus:outline-none"
-              >
-                {departments.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
-              <select
-                value={t.level}
-                onChange={(e) => updateRow(setTimetable, t.id, "level", e.target.value)}
-                className="rounded-lg border border-line bg-surface px-2 py-1.5 text-xs focus:border-brand-500 focus:outline-none"
-              >
-                {levels.map((l) => (
-                  <option key={l} value={l}>{l}</option>
-                ))}
-              </select>
+              {fixedDepartment ? (
+                <span className="flex items-center truncate rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink-soft">
+                  {fixedDepartment}
+                </span>
+              ) : (
+                <select
+                  value={t.department}
+                  onChange={(e) => updateRow(setTimetable, t.id, "department", e.target.value)}
+                  className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs focus:border-brand-500 focus:outline-none"
+                >
+                  {departments.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              )}
+              {fixedLevel ? (
+                <span className="flex items-center rounded-lg border border-line bg-surface px-2 py-1.5 text-xs text-ink-soft">
+                  {fixedLevel}
+                </span>
+              ) : (
+                <select
+                  value={t.level}
+                  onChange={(e) => updateRow(setTimetable, t.id, "level", e.target.value)}
+                  className="rounded-lg border border-line bg-surface px-2 py-1.5 text-xs focus:border-brand-500 focus:outline-none"
+                >
+                  {levels.map((l) => (
+                    <option key={l} value={l}>{l}</option>
+                  ))}
+                </select>
+              )}
               <select value={t.day} onChange={(e) => updateRow(setTimetable, t.id, "day", e.target.value)} className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm focus:border-brand-500 focus:outline-none">
                 {DAYS.map((d) => (
                   <option key={d} value={d}>{d}</option>

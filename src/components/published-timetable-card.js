@@ -72,13 +72,15 @@ export function PublishedTimetableCard({ update, onDelete }) {
           >
             Details <ChevronDown className={`h-3.5 w-3.5 transition ${expanded ? "rotate-180" : ""}`} />
           </button>
-          <button
-            type="button"
-            onClick={() => onDelete(update.id)}
-            className="flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-ink-soft hover:border-red-300 hover:text-red-600"
-          >
-            <Trash2 className="h-3.5 w-3.5" /> Remove
-          </button>
+          {onDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(update.id)}
+              className="flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-ink-soft hover:border-red-300 hover:text-red-600"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Remove
+            </button>
+          )}
         </div>
       </div>
 
